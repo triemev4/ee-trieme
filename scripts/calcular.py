@@ -3,6 +3,7 @@
 Uso:
     python calcular.py <contas.json> [--ficha <ficha.md>] [--saida <resultado.json>]
     python calcular.py --funil <csv> | --midia <csv> [<csv>...] | --motivos <csv> | --tabela <_texto/arquivo.txt> --pagina N
+                       | --teto-aquisicao <teto.json>
                        [--ficha <ficha.md>] [--rotulo ...] [--periodo ...] [--dono ...] [--usado-em ...] [--decisivo sim]
 
 O QUE O AGENTE OU O GUIA ESCREVE (contas.json):
@@ -14,7 +15,7 @@ O QUE O AGENTE OU O GUIA ESCREVE (contas.json):
        "populacao": {"valor": "116.725", "unidade": "habitantes", "origem": "N03"},
        "preco":     {"valor": "R$ 54,50", "unidade": "R$", "origem": "dados-pesquisa.json#D07"}}}]}
   - `id` é opcional. Sem id, a conta é reconhecida pelo texto de `dado`; conta nova ganha o próximo Nxx.
-  - `formula`: só + - * / ( ), números com PONTO decimal, os nomes das entradas e as funções min, max, round, soma.
+  - `formula`: só + - * / ( ), números com PONTO decimal, os nomes das entradas e min, max, round, ceil, soma.
     Qualquer outra coisa (potência, atributo, chamada, vírgula decimal) é recusada.
   - `valor` da entrada: número, ou texto no padrão brasileiro ("1.234,56", "R$ 54,50", "12,5%", "7,6 milhões").
     Percentual entra como número em pontos percentuais (12,5% vale 12.5): a fórmula divide por 100 quando precisar.
@@ -37,19 +38,22 @@ com a fórmula e a origem na coluna de fonte. Valor que muda vira linha nova (pr
 Escreve também o resultado em JSON (padrão: ao lado do contas.json, `<nome>.resultado.json`) para o deck.
 
 RECEITAS (uma por chamada; leem CSV, TSV ou XLSX; sem --ficha só calculam):
-  --funil <csv>    contagem por etapa e conversão entre etapas (tabela etapa+quantidade, ou um registro por oportunidade
-                   com coluna de etapa; --ordem "A,B,C" fixa a ordem; --acumulado conta quem passou da etapa)
-  --midia <csv>... gasto, resultados, custo por resultado e divisão por canal (colunas do Meta e do Google, em português
-                   e em inglês; --canal "Meta" "Google" na mesma ordem dos arquivos; --por-campanha grava também por campanha)
+  --funil <csv>    distribuição por etapa registrada; --ordem "A,B,C" seleciona etapas; --acumulado conta quantas
+                   estão na etapa ou adiante entre as selecionadas. Para taxa de passagem comprovada, use contas.json.
+  --midia <csv>... gasto por campanha, canal e total; volume e custo por evento no recorte compatível.
+                   --canal "Meta" "Google" na ordem dos arquivos; --por-campanha grava também por campanha.
   --motivos <csv>  contagem e % por motivo de perda
   --tabela <arquivo de _texto> --pagina N   soma e % de uma tabela já extraída (--coluna nome ou número)
+  --teto-aquisicao <teto.json>   exige contribuicao_antes_da_midia e reserva_por_pedido (por primeiro pedido)
+                   e investimento_adicional (verba total a testar). Cada entrada tem valor, unidade "R$" e origem.
 Requer só a biblioteca padrão (openpyxl para XLSX).
 """
 import sys
 sys.dont_write_bytecode = True
 import argparse, ast, csv, io, json, os, re, unicodedata
+from collections import Counter
 from datetime import datetime
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP, localcontext
 from pathlib import Path
 
 try:
@@ -61,7 +65,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 HOJE = datetime.now().strftime("%d/%m/%Y")
 COLUNAS_FICHA = ["id", "dado", "valor", "unidade", "periodo", "dono do numero", "fonte e data", "situacao", "decisivo", "usado em"]
-FUNCOES = {"min", "max", "round", "soma"}
+FUNCOES = {"min", "max", "round", "ceil", "soma"}
 ESCALAS = {"mil": (Decimal(1000), "mil"), "milhoes": (Decimal(1000000), "milhões"), "bilhoes": (Decimal(10) ** 9, "bilhões")}
 
 
@@ -191,7 +195,7 @@ def formato_da_unidade(unidade):
 # ---------------------------------------------------------------- avaliador seguro
 
 def avaliar(formula, valores, unidades=None):
-    """Avalia só + - * / ( ), números, nomes de `valores` e min, max, round, soma. Decimal do começo ao fim."""
+    """Avalia a fórmula com Decimal do começo ao fim."""
     return avaliar_u(formula, valores, unidades)[0]
 
 
@@ -255,12 +259,16 @@ def avaliar_u(formula, valores, unidades=None):
                 raise ErroConta("divisão por zero")
         if isinstance(n, ast.Call):
             if not isinstance(n.func, ast.Name) or n.func.id not in FUNCOES or n.keywords:
-                raise ErroConta("função não permitida (só min, max, round, soma)")
+                raise ErroConta("função não permitida (só min, max, round, ceil, soma)")
             if any(isinstance(x, ast.Starred) for x in n.args):
                 raise ErroConta("argumento com * não é permitido")
             pares = [no(x) for x in n.args]
             args = [p[0] for p in pares]
             f = n.func.id
+            if f == "ceil":
+                if len(args) != 1:
+                    raise ErroConta("ceil(valor) arredonda para cima ao inteiro")
+                return args[0].to_integral_value(rounding=ROUND_CEILING), pares[0][1]
             if f == "round":
                 if len(args) not in (1, 2):
                     raise ErroConta("round(valor) ou round(valor, casas)")
@@ -274,7 +282,7 @@ def avaliar_u(formula, valores, unidades=None):
                 raise ErroConta(f"{f}() sem argumentos")
             u = junta([p[1] for p in pares], "soma" if f == "soma" else f)
             return (sum(args, Decimal(0)) if f == "soma" else (min(args) if f == "min" else max(args))), u
-        raise ErroConta(f"construção não permitida na fórmula ({type(n).__name__}); só + - * / ( ), números, nomes e min, max, round, soma")
+        raise ErroConta(f"construção não permitida na fórmula ({type(n).__name__}); só + - * / ( ), números, nomes e min, max, round, ceil, soma")
 
     with localcontext() as ctx:
         ctx.prec = 40
@@ -370,8 +378,11 @@ class Ficha:
                     break
         if alvo is None and not c.get("id"):
             chave = sem_acento(c["dado"])
+            referencia = c.get("_referencia_receita")
             for i, d in linhas:
                 if sem_acento(d["dado"]) == chave and sem_acento(d["situacao"]) == "vigente":
+                    if referencia and (referencia not in d.get("fonte e data", "") or not mesmo_periodo(d, c.get("periodo", ""))):
+                        continue
                     alvo = (i, d)
                     break
         nova = {k: "" for k in self.cab}
@@ -386,6 +397,9 @@ class Ficha:
                 return nova["id"], "nova"
             if self.mesmo_valor(velha["valor"], valor_txt):
                 nova["id"] = velha["id"]
+                anterior = re.search(r" · substitui N\d+$", velha.get("fonte e data", ""))
+                if anterior:
+                    nova["fonte e data"] += anterior[0]
                 igual = all(velha.get(k, "") == nova.get(k, "") for k in self.cab)
                 self.escreve(i, nova)
                 return nova["id"], "sem mudança" if igual else "atualizada"
@@ -426,6 +440,44 @@ class Ficha:
         tmp = self.caminho.with_name(self.caminho.name + ".tmp")
         tmp.write_bytes(self.nl.join(self.linhas).encode("utf-8"))
         os.replace(tmp, self.caminho)
+
+
+def mesmo_periodo(linha, periodo):
+    anterior = sem_acento(linha.get("periodo", ""))
+    return not anterior or not periodo or anterior == sem_acento(periodo)
+
+
+def revisar_numeros_antigos(ficha, extra, a):
+    """Guarda os IDs usados por métricas incompatíveis com a receita recalculada."""
+    receita = extra.get("receita")
+    avisos = []
+    for i, linha in ficha.linhas_dados():
+        dado = sem_acento(linha["dado"])
+        fonte = linha.get("fonte e data", "")
+        motivo = None
+        if not mesmo_periodo(linha, a.periodo):
+            continue
+        if receita == "funil" and f"({extra['arquivo']}, contagem por etapa)" in fonte:
+            if re.search(r" · conversao (?:total )?.+ → .+$", dado):
+                motivo = "distribuição de uma exportação sem passagem comprovada"
+        elif receita == "midia" and f"({', '.join(extra['arquivos'])}, colunas de gasto e resultados)" in fonte:
+            if re.search(r" · (?:resultados(?: totais)?|custo por resultado(?: total)?)$", dado):
+                motivo = "evento e recorte precisam ser identificados"
+        elif receita == "teto_aquisicao" and not extra["teto_positivo"]:
+            if dado == sem_acento(extra["dado_pedidos"]) and extra["referencia_receita"] in fonte:
+                motivo = "teto de aquisição deixou de ser positivo"
+        if not motivo:
+            continue
+        situacao = sem_acento(linha["situacao"])
+        anotacao = f"revisão da receita: {motivo}"
+        if situacao == "vigente":
+            linha["situacao"] = "substituído"
+            linha["fonte e data"] = f"{fonte} · {anotacao} em {HOJE}"
+            ficha.escreve(i, linha)
+        if situacao == "vigente" or anotacao in fonte:
+            uso = linha.get("usado em") or "usos na ficha e nos materiais"
+            avisos.append(f"{linha['id']} ({linha['dado']}): {motivo}. Revise o ID antes de reutilizar o número e confira {uso}.")
+    return avisos
 
 
 # ---------------------------------------------------------------- origens
@@ -662,6 +714,8 @@ def calcular_conta(c, origens):
     formato = c.get("formato") or formato_da_unidade(c["unidade"])
     valor_txt = formatar(resultado, formato, c.get("casas"), c["unidade"], c.get("escala"))
     fonte = f"Cálculo: {c['formula'].strip()}; " + "; ".join(partes) + f" · {HOJE}"
+    if c.get("_identificacao_receita"):
+        fonte += f" · {c['_identificacao_receita']}"
     if fracas:
         fonte += " [prova fraca: " + "; ".join(fracas) + "]"
     return {"valor_txt": valor_txt, "valor_num": resultado, "fonte": fonte, "avisos": avisos, "fracas": fracas}
@@ -769,75 +823,112 @@ def linha_conta(dado, valor, unidade, origem, **kw):
     return conta_pronta(dado, "v", {"v": ent(valor, unidade, origem)}, unidade, **kw)
 
 
-ETAPA = {"etapa", "estagio", "fase", "stage", "status", "etapa do funil", "estagio do funil", "funil", "situacao"}
+ETAPA = ["etapa do funil", "estagio do funil", "pipeline stage", "deal stage", "etapa", "estagio", "fase", "stage", "funil"]
+STATUS = ["desfecho", "status do negocio", "status da oportunidade", "deal status", "status", "situacao"]
+ABERTO = {"aberto", "aberta", "open", "em aberto", "em andamento", "in progress"}
 QTD = {"quantidade", "qtd", "qtde", "total", "count", "contagem", "leads", "negocios", "oportunidades", "deals", "volume", "numero de leads"}
 MOTIVO = {"motivo", "motivo de perda", "motivo da perda", "motivo perda", "motivo de perda do negocio", "razao", "razao da perda",
           "loss reason", "lost reason", "reason", "motivo de descarte", "motivo do descarte"}
 
 
-def contar(linhas, termos_rotulo, ordem=None, acumulado=False):
-    """Tabela de contagem (rótulo + quantidade) ou registros (um por linha, com coluna de rótulo). -> [(rótulo, n)]."""
-    i = achar_cabecalho(linhas, termos_rotulo)
-    cab, corpo = linhas_de_dados(linhas, i)
-    ir = coluna(cab, sorted(termos_rotulo, key=len, reverse=True))
+def celula(linha, indice):
+    return linha[indice].strip() if indice is not None and indice < len(linha) else ""
+
+
+def registros_contagem(cab, corpo, ir, sem_rotulo=""):
     iq = coluna(cab, sorted(QTD, key=len, reverse=True))
-    pares = []
-    if iq is not None and iq != ir:
-        qs = num_coluna(corpo, iq)
-        for r, q in zip(corpo, qs):
-            rot = (r[ir] if ir < len(r) else "").strip()
-            if rot and q is not None and sem_acento(rot) not in ("total", "soma", "total geral"):
-                pares.append((rot, q))
-        agregado = {}
-        for rot, q in pares:
-            agregado[rot] = agregado.get(rot, Decimal(0)) + q
-        pares = list(agregado.items())
-    else:
-        cont = {}
-        for r in corpo:
-            rot = (r[ir] if ir < len(r) else "").strip()
-            if rot:
-                cont[rot] = cont.get(rot, 0) + 1
-        pares = [(k, Decimal(v)) for k, v in cont.items()]
-    if ordem:
-        chaves = {sem_acento(k): k for k, _ in pares}
-        faltam = [o for o in ordem if sem_acento(o) not in chaves]
-        if faltam:
-            raise ErroConta("etapa(s) da --ordem que não existem no arquivo: " + ", ".join(faltam))
-        pares = [(chaves[sem_acento(o)], dict(pares)[chaves[sem_acento(o)]]) for o in ordem]
-        if acumulado:
-            pares = [(r, sum((q for _, q in pares[k:]), Decimal(0))) for k, (r, _) in enumerate(pares)]
-    if not pares:
+    qtde = num_coluna(corpo, iq) if iq is not None and iq != ir else [Decimal(1)] * len(corpo)
+    for linha, q in zip(corpo, qtde):
+        rot = celula(linha, ir) or sem_rotulo
+        if rot and q is not None and sem_acento(rot) not in ("total", "soma", "total geral"):
+            yield linha, rot, q
+
+
+def contar(linhas, termos_rotulo):
+    """Tabela de contagem ou registros com coluna de rótulo."""
+    cab, corpo = linhas_de_dados(linhas, achar_cabecalho(linhas, termos_rotulo))
+    ir = coluna(cab, sorted(termos_rotulo, key=len, reverse=True))
+    contagem = Counter()
+    for _, rot, q in registros_contagem(cab, corpo, ir):
+        contagem[rot] += q
+    if not contagem:
         raise ErroConta("nenhuma linha de dados")
-    return pares
+    return list(contagem.items())
 
 
 def receita_funil(caminho, a):
     linhas = ler_tabela(caminho, a.aba)
     ordem = [x.strip() for x in a.ordem.split(",")] if a.ordem else None
-    pares = contar(linhas, ETAPA, ordem, a.acumulado)
+    if a.acumulado and not ordem:
+        raise ErroConta("--acumulado requer --ordem com as etapas comerciais na sequência, por exemplo --ordem Lead,Proposta")
+    cab, corpo = linhas_de_dados(linhas, achar_cabecalho(linhas, set(ETAPA + STATUS)))
+    ie, ids = coluna(cab, ETAPA), coluna(cab, STATUS)
+    avisos = []
+    if ie is None:
+        if a.acumulado:
+            raise ErroConta("--acumulado requer uma coluna de etapa comercial além do status")
+        ie, ids = ids, None
+        avisos.append("O arquivo só identifica status. A última etapa comercial permanece desconhecida.")
+    contagem, desfechos, rotulos = Counter(), {}, {}
+    for linha, etapa, q in registros_contagem(cab, corpo, ie, "Etapa não informada"):
+        chave = sem_acento(etapa)
+        rotulos.setdefault(chave, etapa)
+        contagem[chave] += q
+        if ids is not None:
+            status = celula(linha, ids)
+            status = "Aberto" if sem_acento(status) in ABERTO else status or "Não informado"
+            desfechos.setdefault(chave, Counter())[status] += q
+    if not contagem:
+        raise ErroConta("nenhuma linha de dados")
+    selecionadas = list(contagem)
+    if ordem:
+        selecionadas = list(map(sem_acento, ordem))
+        if len(set(selecionadas)) != len(selecionadas):
+            raise ErroConta("--ordem deve listar cada etapa uma vez")
+        faltam = [o for o, c in zip(ordem, selecionadas) if c not in contagem]
+        if faltam:
+            raise ErroConta("etapa(s) da --ordem que não existem no arquivo: " + ", ".join(faltam))
+    omitidas = contagem.keys() - set(selecionadas)
+    fora = [c for c in contagem if c in omitidas]
+    total_exportado = sum(contagem.values())
+    total_selecionado = sum(contagem[c] for c in selecionadas)
     nome = Path(caminho).name
-    org = f"{nome}, contagem por etapa"
-    contas, tabela = [], []
-    for k, (etapa, q) in enumerate(pares):
-        contas.append(linha_conta(f"{a.rotulo or 'Funil'} · {etapa}", q, a.unidade, org))
-        tabela.append({"etapa": etapa, "quantidade": q})
-    for k in range(1, len(pares)):
-        (e0, q0), (e1, q1) = pares[k - 1], pares[k]
-        if q0 == 0:
+    org = f"{nome}, distribuição por {cab[ie]} registrado"
+    rot = a.rotulo or "Funil"
+    contas = [linha_conta(f"{rot} · total exportado", total_exportado, a.unidade, org)]
+    if ordem:
+        contas.append(linha_conta(f"{rot} · total selecionado", total_selecionado, a.unidade, org))
+    tabela, tabela_fora = [], []
+    acumulado = total_selecionado
+    for chave in selecionadas + fora:
+        etapa, q = rotulos[chave], contagem[chave]
+        linha = {"etapa": etapa, "quantidade": q, "quantidade_fmt": milhar_br(q, 0)}
+        if chave in omitidas:
+            contas.append(linha_conta(f"{rot} · fora da ordem · {etapa}", q, a.unidade, org))
+            tabela_fora.append(linha)
             continue
-        contas.append(conta_pronta(f"{a.rotulo or 'Funil'} · conversão {e0} → {e1}", "q1 / q0 * 100",
-                                   {"q0": ent(q0, a.unidade, org), "q1": ent(q1, a.unidade, org)}, "%", casas=1))
-        tabela[k]["conversao_da_anterior"] = q1 / q0 * 100
-    if len(pares) > 2 and pares[0][1] != 0:
-        contas.append(conta_pronta(f"{a.rotulo or 'Funil'} · conversão total {pares[0][0]} → {pares[-1][0]}", "qf / q0 * 100",
-                                   {"q0": ent(pares[0][1], a.unidade, org), "qf": ent(pares[-1][1], a.unidade, org)}, "%", casas=1))
-    for t in tabela:
-        for k in ("conversao_da_anterior",):
-            if k in t:
-                t[k + "_fmt"] = milhar_br(t[k], 1) + "%"
-        t["quantidade_fmt"] = milhar_br(t["quantidade"], 0)
-    return contas, {"receita": "funil", "arquivo": nome, "linhas": tabela}
+        contas.append(linha_conta(f"{rot} · {etapa}", q, a.unidade, org))
+        if ids is not None:
+            linha["desfechos"] = dict(desfechos[chave])
+            if any(status != "Não informado" for status in desfechos[chave]):
+                abertas = desfechos[chave]["Aberto"]
+                linha["abertas"] = abertas
+                contas.append(linha_conta(f"{rot} · {etapa} (abertas)", abertas, a.unidade,
+                                         f"{org}; desfecho explicitamente aberto em {cab[ids]}"))
+        if a.acumulado:
+            linha["na_etapa_ou_adiante"] = acumulado
+            linha["na_etapa_ou_adiante_fmt"] = milhar_br(acumulado, 0)
+            contas.append(linha_conta(f"{rot} · {etapa} (na etapa ou adiante)", acumulado, a.unidade,
+                                     f"{org}; ordem {a.ordem}; população selecionada {milhar_br(total_selecionado, 0)}"))
+            acumulado -= q
+        tabela.append(linha)
+    if fora:
+        avisos.append("Os registros fora da ordem permanecem no total exportado. A última etapa comercial é desconhecida para rótulos de desfecho fora da ordem.")
+    extra = {"receita": "funil", "arquivo": nome, "linhas": tabela, "total_exportado": total_exportado,
+             "total_selecionado": total_selecionado, "fora_da_ordem": tabela_fora, "avisos": avisos}
+    if a.acumulado:
+        extra["populacao_acumulado"] = f"{milhar_br(total_selecionado, 0)} {a.unidade} nas etapas selecionadas"
+    return contas, extra
 
 
 def receita_motivos(caminho, a):
@@ -864,89 +955,266 @@ GASTO = ["valor usado (brl)", "valor usado", "amount spent (brl)", "amount spent
 RESULTADOS = ["resultados", "results", "conversoes", "conversions", "todas as conversoes", "all conversions", "leads", "compras",
               "purchases", "conversoes (todas)", "resultado"]
 CANAL = ["canal", "channel", "plataforma", "platform", "rede", "network", "fonte", "source"]
-IMPRESSOES = ["impressoes", "impressions", "impr."]
-CLIQUES = ["cliques", "clicks", "cliques no link (todos)", "link clicks", "cliques no link"]
+TIPO_RESULTADO = ["tipo de resultado", "tipo do resultado", "indicador de resultado", "evento de conversao",
+                  "result type", "result indicator", "conversion action", "acao de conversao", "evento"]
+TIPOS_GENERICOS = {"-", "--", "resultado", "resultados", "result", "results", "conversao", "conversoes", "conversion", "conversions",
+                  "desconhecido", "nao informado", "n/a"}
+TIPOS_EQUIVALENTES = {"leads": "lead", "compras": "compra atribuída", "purchases": "compra atribuída",
+                     "compra": "compra atribuída", "purchase": "compra atribuída", "compras atribuidas": "compra atribuída"}
 
 
-def receita_midia(caminhos, a):
-    todas, nomes_arq = [], []
+def tipo_evento(valor):
+    chave = sem_acento(valor)
+    return "" if chave in TIPOS_GENERICOS else TIPOS_EQUIVALENTES.get(chave, valor)
+
+
+def ler_eventos_midia(caminhos, a, avisos):
+    canais_unidade = {}
+    for item in a.unidade_resultado_canal:
+        canal, separador, unidade = item.partition("=")
+        if not (separador and canal.strip() and tipo_evento(unidade.strip())):
+            raise ErroConta("--unidade-resultado-canal requer Canal=evento específico, por exemplo Meta=lead")
+        canais_unidade[sem_acento(canal)] = tipo_evento(unidade.strip())
+    unidade_exportacao = tipo_evento(a.unidade_resultado or "")
+    if a.unidade_resultado and not unidade_exportacao:
+        avisos.append("--unidade-resultado precisa identificar o evento, por exemplo lead ou compra atribuída.")
     canais_arg = list(a.canal or [])
+    todas = []
     for k, cam in enumerate(caminhos):
         linhas = ler_tabela(cam, a.aba)
         i = achar_cabecalho(linhas, set(CAMPANHA) | set(GASTO))
         cab, corpo = linhas_de_dados(linhas, i)
         ic, ig = coluna(cab, CAMPANHA), coluna(cab, GASTO)
         ir, ik = coluna(cab, RESULTADOS), coluna(cab, CANAL)
+        it = coluna(cab, TIPO_RESULTADO)
+        idef = coluna(cab, ["definicao do evento", "regra de contagem", "counting rule", "event definition"])
+        ijan = coluna(cab, ["janela de atribuicao", "attribution window", "janela"])
+        iesc = coluna(cab, ["escopo de gasto", "spend scope"])
+        ige = coluna(cab, ["gasto do evento", "event spend"])
+        arquivo = Path(cam).name
         if ig is None:
-            raise ErroConta(f"{Path(cam).name}: não achei a coluna de gasto (Valor usado, Amount spent, Custo, Cost...)")
+            raise ErroConta(f"{arquivo}: não achei a coluna de gasto (Valor usado, Amount spent, Custo, Cost...)")
         gastos = num_coluna(corpo, ig)
         resultados = num_coluna(corpo, ir) if ir is not None else [None] * len(corpo)
+        gastos_evento = num_coluna(corpo, ige) if ige is not None else [None] * len(corpo)
+        tipo_cab = TIPOS_EQUIVALENTES.get(sem_acento(cab[ir]), "") if ir is not None else ""
+        if ir is None:
+            avisos.append(f"{arquivo}: sem coluna de resultados; apenas gasto neste arquivo.")
         if canais_arg:
             padrao = canais_arg[k] if k < len(canais_arg) else canais_arg[-1]
         else:
             nc = [sem_acento(c) for c in cab]
             padrao = ("Meta" if any(x in nc for x in ("nome da campanha", "campaign name")) and any("valor usado" in x or "amount spent" in x for x in nc)
                       else "Google" if any(x in nc for x in ("custo", "cost")) else Path(cam).stem)
-        for r, g, res in zip(corpo, gastos, resultados):
-            nome_c = (r[ic] if ic is not None and ic < len(r) else "").strip()
+        for r, g, res, ge in zip(corpo, gastos, resultados, gastos_evento):
+            nome_c = celula(r, ic)
             if g is None or (ic is not None and not nome_c) or sem_acento(nome_c).startswith(("total", "resultado total")):
                 continue
-            canal = (r[ik].strip() if not canais_arg and ik is not None and ik < len(r) and r[ik].strip() else padrao)
-            todas.append({"canal": canal, "campanha": nome_c, "gasto": g, "resultados": res})
-        nomes_arq.append(Path(cam).name)
+            canal = padrao if canais_arg else celula(r, ik) or padrao
+            unidade = canais_unidade.get(sem_acento(canal), unidade_exportacao)
+            tipo = tipo_evento(celula(r, it)) or tipo_cab or unidade
+            definicao, janela = celula(r, idef), celula(r, ijan)
+            # Cada exportação tem sua própria definição quando a origem não confirma equivalência.
+            recorte = "" if (definicao and janela) or a.consolidar_canais or (unidade and len(caminhos) == 1) else arquivo
+            escopo_gasto = sem_acento(celula(r, iesc))
+            compartilhado = escopo_gasto in {"campanha", "campaign"}
+            if compartilhado and not nome_c:
+                raise ErroConta(f"{arquivo}: gasto com escopo de campanha requer o nome da campanha")
+            todas.append({"canal": canal, "campanha": nome_c, "arquivo": arquivo, "indice_arquivo": k, "gasto": g,
+                          "tipo": tipo, "definicao": definicao, "janela": janela, "recorte": recorte, "resultados": res,
+                          "compartilhado": compartilhado, "gasto_evento": ge if compartilhado or ige is not None else g,
+                          "escopo_gasto": escopo_gasto, "coluna_gasto_evento": ige is not None})
+    return todas
+
+
+def verificar_gasto_repetido(linhas, avisos):
+    por_campanha = {}
+    for linha in linhas:
+        if linha["campanha"] and not linha["escopo_gasto"] and not linha["coluna_gasto_evento"] and linha["gasto"] > 0:
+            chave = linha["indice_arquivo"], linha["canal"], linha["campanha"], linha["gasto"]
+            por_campanha.setdefault(chave, []).append(linha)
+    for itens in por_campanha.values():
+        if len({sem_acento(t["tipo"]) for t in itens}) > 1:
+            t = itens[0]
+            avisos.append(f"{t['arquivo']} · {t['canal']} · {t['campanha']}: gasto repetido entre eventos. "
+                          "Confira se é o total da campanha ou se cada valor pertence ao evento da linha. "
+                          "O gasto exibido é a soma bruta da exportação.")
+            for linha in itens:
+                linha["gasto_evento"] = None
+                linha["gasto_pendente_reconciliacao"] = True
+
+
+def gasto_midia(linhas):
+    gasto = Decimal(0)
+    por_campanha = {}
+    for linha in linhas:
+        valor = linha["gasto"]
+        if not linha["compartilhado"]:
+            gasto += valor
+            continue
+        chave = linha["indice_arquivo"], linha["canal"], linha["campanha"]
+        itens = por_campanha.setdefault(chave, [])
+        itens.append(linha)
+    for itens in por_campanha.values():
+        total = itens[0]["gasto"]
+        if any(t["gasto"] != total for t in itens) or sum(t["gasto_evento"] or 0 for t in itens) > total:
+            origem = itens[0]
+            raise ErroConta(f"{origem['arquivo']} · {origem['campanha']}: confira o gasto declarado da campanha e dos eventos")
+        gasto += total
+    return gasto
+
+
+def eventos_midia(linhas, rotulo, contas, avisos):
+    eventos = {}
+    for linha in linhas:
+        if linha["tipo"]:
+            chave = tuple(sem_acento(linha[k]) for k in ("tipo", "definicao", "janela", "recorte"))
+            eventos.setdefault(chave, []).append(linha)
+    quantos_por_tipo = Counter(k[0] for k in eventos)
+    tabela = []
+    for chave, itens in eventos.items():
+        primeiro = itens[0]
+        tipo, definicao, janela, recorte = (primeiro[k] for k in ("tipo", "definicao", "janela", "recorte"))
+        etiqueta = tipo
+        if quantos_por_tipo[chave[0]] > 1:
+            etiqueta += " · " + " / ".join([definicao or "definição não informada",
+                                           janela or "janela não informada", recorte or "recorte documentado"])
+        fontes = list(dict.fromkeys(t["arquivo"] for t in itens))
+        escopo = f"{', '.join(fontes)}, evento {tipo}; definição: {definicao or 'não informada'}; janela: {janela or 'não informada'}"
+        valores = [t["resultados"] for t in itens if t["resultados"] is not None]
+        denominadores = [t["gasto_evento"] for t in itens if t["gasto_evento"] is not None]
+        eventos_ausentes = len(itens) - len(valores)
+        q = sum(valores, Decimal(0)) if not eventos_ausentes else None
+        gasto = sum(denominadores, Decimal(0)) if len(denominadores) == len(itens) else None
+        custo = formatar(gasto / q, "moeda") if gasto is not None and q else None
+        linha = {"tipo_resultado": tipo, "definicao_evento": definicao, "janela_atribuicao": janela, "arquivos": fontes,
+                 "gasto_fmt": formatar(gasto, "moeda") if gasto is not None else None,
+                 "resultados_fmt": formatar(q) if q is not None else None,
+                 "resultados_observados_fmt": formatar(sum(valores, Decimal(0))) if valores else None,
+                 "resultados_ausentes": eventos_ausentes, "custo_por_resultado_fmt": custo}
+        tabela.append(linha)
+        if contas is not None:
+            if gasto is not None:
+                contas.append(linha_conta(f"{rotulo} · gasto do recorte · {etiqueta}", gasto, "R$", escopo))
+            if q is not None:
+                contas.append(linha_conta(f"{rotulo} · resultados · {etiqueta}", q, tipo, escopo))
+            if custo is not None:
+                contas.append(conta_pronta(f"{rotulo} · custo por {etiqueta}", "g / r",
+                                           {"g": ent(gasto, "R$", escopo), "r": ent(q, tipo, escopo)}, "R$"))
+        if avisos is not None:
+            if q is None:
+                avisos.append(f"{rotulo} · {etiqueta}: há resultados desconhecidos neste recorte; custo pendente.")
+            if gasto is None:
+                avisos.append(f"{rotulo} · {etiqueta}: falta gasto correspondente ao evento; custo pendente.")
+    return tabela
+
+
+def midia_escopo(linhas, rotulo, contas, avisos):
+    eventos = eventos_midia(linhas, rotulo, contas, avisos)
+    resumo = {"gasto_fmt": formatar(gasto_midia(linhas), "moeda"), "por_evento": eventos}
+    if any(t.get("gasto_pendente_reconciliacao") for t in linhas):
+        resumo["gasto_pendente_reconciliacao"] = True
+    if len(eventos) == 1 and all(t["tipo"] for t in linhas):
+        resumo.update({k: eventos[0][k] for k in ("tipo_resultado", "resultados_fmt", "custo_por_resultado_fmt")})
+    return resumo
+
+
+def receita_midia(caminhos, a):
+    avisos = []
+    todas = ler_eventos_midia(caminhos, a, avisos)
     if not todas:
         raise ErroConta("nenhuma linha de campanha com gasto")
-    tem_res = any(t["resultados"] is not None for t in todas)
+    verificar_gasto_repetido(todas, avisos)
+    nomes_arq = [Path(c).name for c in caminhos]
     arq = ", ".join(nomes_arq)
     rot = a.rotulo or "Mídia"
-    canais = {}
+    canais, campanhas = {}, {}
     for t in todas:
-        c = canais.setdefault(t["canal"], {"gasto": Decimal(0), "resultados": Decimal(0), "campanhas": 0})
-        c["gasto"] += t["gasto"]
-        c["resultados"] += t["resultados"] or Decimal(0)
-        c["campanhas"] += 1
-    gasto_total = sum((c["gasto"] for c in canais.values()), Decimal(0))
-    res_total = sum((c["resultados"] for c in canais.values()), Decimal(0))
-    org = f"{arq}, colunas de gasto{' e resultados' if tem_res else ''}"
-    contas = [linha_conta(f"{rot} · gasto total", gasto_total, "R$", org, casas=2)]
-    if tem_res:
-        contas.append(linha_conta(f"{rot} · resultados totais", res_total, a.unidade_resultado, org))
-        if res_total:
-            contas.append(conta_pronta(f"{rot} · custo por resultado total", "g / r",
-                                       {"g": ent(gasto_total, "R$", org), "r": ent(res_total, a.unidade_resultado, org)}, "R$"))
+        canais.setdefault(t["canal"], []).append(t)
+        campanhas.setdefault((t["canal"], t["campanha"]), []).append(t)
+    gasto_total = gasto_midia(todas)
+    org = f"{arq}, colunas de gasto; totais de campanha declarados contados uma vez"
+    gasto_pendente = any(t.get("gasto_pendente_reconciliacao") for t in todas)
+    if gasto_pendente:
+        org += "; soma bruta pendente de conciliação do gasto repetido"
+    contas = [linha_conta(f"{rot} · {'gasto total reportado' if gasto_pendente else 'gasto total'}", gasto_total, "R$", org, casas=2)]
     tabela_canais = []
-    for nome_c, c in sorted(canais.items(), key=lambda x: -x[1]["gasto"]):
-        contas.append(linha_conta(f"{rot} · {nome_c} · gasto", c["gasto"], "R$", org, casas=2))
-        if gasto_total:
-            contas.append(conta_pronta(f"{rot} · {nome_c} · % do investimento", "g / t * 100",
-                                       {"g": ent(c["gasto"], "R$", org), "t": ent(gasto_total, "R$", org)}, "%", casas=1))
-        linha_t = {"canal": nome_c, "campanhas": c["campanhas"], "gasto_fmt": formatar(c["gasto"], "moeda"),
-                   "percentual_fmt": milhar_br(c["gasto"] / gasto_total * 100, 1) + "%" if gasto_total else ""}
-        if tem_res:
-            contas.append(linha_conta(f"{rot} · {nome_c} · resultados", c["resultados"], a.unidade_resultado, org))
-            linha_t["resultados_fmt"] = milhar_br(c["resultados"], 0)
-            if c["resultados"]:
-                contas.append(conta_pronta(f"{rot} · {nome_c} · custo por resultado", "g / r",
-                                           {"g": ent(c["gasto"], "R$", org), "r": ent(c["resultados"], a.unidade_resultado, org)}, "R$"))
-                linha_t["custo_por_resultado_fmt"] = formatar(c["gasto"] / c["resultados"], "moeda")
-            else:
-                linha_t["custo_por_resultado_fmt"] = "sem resultado"
-        tabela_canais.append(linha_t)
+    for nome_c, itens in sorted(canais.items(), key=lambda x: -gasto_midia(x[1])):
+        gasto = gasto_midia(itens)
+        rot_c = f"{rot} · {nome_c}"
+        gasto_c_pendente = any(t.get("gasto_pendente_reconciliacao") for t in itens)
+        contas.append(linha_conta(f"{rot_c} · {'gasto reportado' if gasto_c_pendente else 'gasto'}", gasto, "R$", org, casas=2))
+        if gasto_total and not gasto_pendente:
+            contas.append(conta_pronta(f"{rot_c} · % do investimento", "g / t * 100",
+                                       {"g": ent(gasto, "R$", org), "t": ent(gasto_total, "R$", org)}, "%", casas=1))
+        if any(not t["tipo"] and t["resultados"] is not None for t in itens):
+            avisos.append(f"{nome_c}: confirme o tipo dos resultados sem evento identificado para calcular seu custo.")
+        tabela_canais.append({"canal": nome_c, "campanhas": len({t["campanha"] for t in itens}),
+                              "percentual_fmt": milhar_br(gasto / gasto_total * 100, 1) + "%" if gasto_total and not gasto_pendente else "",
+                              **midia_escopo(itens, rot_c, contas, avisos)})
     tabela_camp = []
-    for t in sorted(todas, key=lambda x: (x["canal"], -x["gasto"])):
-        linha_t = {"canal": t["canal"], "campanha": t["campanha"], "gasto_fmt": formatar(t["gasto"], "moeda")}
-        if tem_res and t["resultados"] is not None:
-            linha_t["resultados_fmt"] = milhar_br(t["resultados"], 0)
-            linha_t["custo_por_resultado_fmt"] = formatar(t["gasto"] / t["resultados"], "moeda") if t["resultados"] else "sem resultado"
-        tabela_camp.append(linha_t)
+    for (canal, campanha), itens in sorted(campanhas.items(), key=lambda x: (x[0][0], -gasto_midia(x[1]))):
+        rot_c = f"{rot} · {canal} · {campanha or 'campanha não informada'}"
         if a.por_campanha:
-            contas.append(linha_conta(f"{rot} · {t['canal']} · {t['campanha']} · gasto", t["gasto"], "R$", org, casas=2))
-            if tem_res and t["resultados"]:
-                contas.append(conta_pronta(f"{rot} · {t['canal']} · {t['campanha']} · custo por resultado", "g / r",
-                                           {"g": ent(t["gasto"], "R$", org), "r": ent(t["resultados"], a.unidade_resultado, org)}, "R$"))
-    avisos = [] if tem_res else ["sem coluna de resultados: só gasto e divisão por canal"]
+            gasto_c_pendente = any(t.get("gasto_pendente_reconciliacao") for t in itens)
+            contas.append(linha_conta(f"{rot_c} · {'gasto reportado' if gasto_c_pendente else 'gasto'}", gasto_midia(itens), "R$", org, casas=2))
+        resumo = midia_escopo(itens, rot_c, contas if a.por_campanha else None, None)
+        resumo["resultados_sem_tipo"] = [{"arquivo": t["arquivo"], "resultado_fmt": formatar(t["resultados"])
+                                         if t["resultados"] is not None else None} for t in itens if not t["tipo"]]
+        tabela_camp.append({"canal": canal, "campanha": campanha, **resumo})
+    consolidados = []
+    if a.consolidar_canais:
+        consolidados = eventos_midia(todas, f"{rot} · canais consolidados", contas, avisos)
     return contas, {"receita": "midia", "arquivos": nomes_arq, "por_canal": tabela_canais, "por_campanha": tabela_camp,
-                    "gasto_total": formatar(gasto_total, "moeda"), "avisos": avisos}
+                    "por_evento": consolidados, "gasto_total": formatar(gasto_total, "moeda"),
+                    "gasto_total_pendente_reconciliacao": gasto_pendente, "avisos": avisos}
+
+
+def receita_teto_aquisicao(caminho, a):
+    arquivo = Path(caminho)
+    try:
+        premissas = json.loads(arquivo.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ErroConta(f"{arquivo.name}: {e}") from e
+    if not isinstance(premissas, dict):
+        raise ErroConta("o JSON do teto de aquisição precisa ser um objeto com as três premissas")
+    condicionantes = (
+        "Use o cálculo como condição para escalar após sustentar a contribuição antes da mídia e a reserva por primeiro pedido. "
+        "Comprove primeiros pedidos incrementais na mesma composição em comparação com o que ocorreria sem a verba adicional."
+    )
+    entradas, valores = {}, {}
+    campos = ("contribuicao_antes_da_midia", "reserva_por_pedido", "investimento_adicional")
+    for nome in campos:
+        entrada = premissas.get(nome)
+        if not isinstance(entrada, dict) or entrada.get("unidade") != "R$" or not entrada.get("origem"):
+            raise ErroConta(f"{nome}: informe valor, unidade R$ e origem. {condicionantes}")
+        try:
+            valor, unidade = parse_valor(entrada.get("valor"))
+        except ValueError as e:
+            raise ErroConta(f"{nome}: {e}. {condicionantes}") from e
+        if not valor.is_finite() or unidade not in (None, "R$") or (nome != campos[0] and valor < 0):
+            raise ErroConta(f"{nome}: valor incompatível com a premissa. {condicionantes}")
+        entradas[nome] = {k: v for k, v in entrada.items() if k in ("valor", "unidade", "origem", "conferido")}
+        valores[nome] = valor
+    teto_entradas = {nome: entradas[nome] for nome in campos[:2]}
+    formula_teto = "contribuicao_antes_da_midia - reserva_por_pedido"
+    prefixo = f"{a.rotulo} · " if a.rotulo else ""
+    dado_pedidos = prefixo + "Primeiros pedidos incrementais necessários"
+    referencia = f"teto de aquisição de {arquivo.name}"
+    contas = [conta_pronta(prefixo + "Teto de aquisição por primeiro pedido", formula_teto, teto_entradas, "R$")]
+    positivo = avaliar(formula_teto, valores) > 0
+    avisos = []
+    if positivo:
+        contas.append(conta_pronta(dado_pedidos, f"ceil(investimento_adicional / ({formula_teto}))", entradas,
+                                   "primeiros pedidos incrementais", formato="inteiro"))
+    else:
+        avisos.append("Sem teto positivo, não há meta de primeiros pedidos que sustente investimento adicional preservando a reserva.")
+    for conta in contas:
+        conta["_identificacao_receita"] = referencia
+        conta["_referencia_receita"] = f" · {referencia}"
+    return contas, {"receita": "teto_aquisicao", "arquivo": arquivo.name, "teto_positivo": positivo,
+                    "dado_pedidos": dado_pedidos, "referencia_receita": referencia,
+                    "condicao_de_uso": condicionantes, "avisos": avisos}
 
 
 def receita_tabela(caminho, a):
@@ -1038,20 +1306,25 @@ def principal():
     ap.add_argument("--dados", help="dados-pesquisa.json, para conferir origens 'dados-pesquisa.json#D07'")
     ap.add_argument("--texto", help="pasta _texto do cliente, para conferir origens 'arquivo.txt · página N'")
     ap.add_argument("--coleta", help="pasta da coleta de fontes (indice.json do coletar_fontes.py); padrão: coleta/ ao lado do dados-pesquisa.json")
-    ap.add_argument("--funil", metavar="CSV")
-    ap.add_argument("--midia", nargs="+", metavar="CSV")
+    ap.add_argument("--funil", metavar="CSV", help="distribuição por etapa registrada, para uma foto da carteira")
+    ap.add_argument("--midia", nargs="+", metavar="CSV", help="gasto e custo por evento de resultado identificado")
     ap.add_argument("--motivos", metavar="CSV")
     ap.add_argument("--tabela", metavar="TEXTO")
+    ap.add_argument("--teto-aquisicao", metavar="JSON", help="teto de gasto por primeiro pedido e volume incremental necessário")
     ap.add_argument("--pagina", type=int)
     ap.add_argument("--coluna", help="--tabela: nome ou número da coluna numérica")
     ap.add_argument("--aba", help="planilha XLSX: aba a ler")
     ap.add_argument("--ordem", help="--funil: etapas na ordem, separadas por vírgula")
-    ap.add_argument("--acumulado", action="store_true", help="--funil com --ordem: quem passou da etapa conta nas anteriores")
+    ap.add_argument("--acumulado", action="store_true", help="--funil com --ordem: quantos estão em cada etapa ou adiante, no recorte selecionado")
     ap.add_argument("--canal", nargs="*", help="--midia: nome do canal de cada arquivo, na ordem")
     ap.add_argument("--por-campanha", action="store_true", help="--midia: grava também gasto e custo por resultado de cada campanha")
     ap.add_argument("--rotulo", help="prefixo do nome do dado nas receitas")
     ap.add_argument("--unidade", default="itens", help="receitas: unidade das contagens (padrão: itens)")
-    ap.add_argument("--unidade-resultado", default="resultados", help="--midia: unidade dos resultados")
+    ap.add_argument("--unidade-resultado", help="--midia: evento documentado para exportação homogênea sem coluna de tipo")
+    ap.add_argument("--unidade-resultado-canal", action="append", default=[], metavar="CANAL=EVENTO",
+                    help="--midia: declarar evento homogêneo por canal, por exemplo Meta=lead; pode repetir")
+    ap.add_argument("--consolidar-canais", action="store_true",
+                    help="--midia: confirma mesma definição, janela e resultados distintos ao consolidar canais")
     ap.add_argument("--periodo", default="")
     ap.add_argument("--dono", default="Trieme")
     ap.add_argument("--usado-em", default="")
@@ -1062,9 +1335,9 @@ def principal():
     if a.data:
         HOJE = a.data
 
-    receitas = [x for x in (a.funil, a.midia, a.motivos, a.tabela) if x]
+    receitas = [x for x in (a.funil, a.midia, a.motivos, a.tabela, a.teto_aquisicao) if x]
     if len(receitas) > 1 or (receitas and a.contas):
-        print("Use um só: contas.json ou uma receita (--funil, --midia, --motivos, --tabela).")
+        print("Use um só: contas.json ou uma receita (--funil, --midia, --motivos, --tabela, --teto-aquisicao).")
         return 1
     if not receitas and not a.contas:
         ap.print_help()
@@ -1088,10 +1361,13 @@ def principal():
             print('ERRO contas.json: esperava {"contas": [ ... ]} com ao menos uma conta')
             return 1
         for c in contas:                                        # só as receitas marcam entrada como lida da tabela
-            if isinstance(c, dict) and isinstance(c.get("entradas"), dict):
-                for e in c["entradas"].values():
-                    if isinstance(e, dict):
-                        e.pop("_interna", None)
+            if isinstance(c, dict):
+                c.pop("_referencia_receita", None)
+                c.pop("_identificacao_receita", None)
+                if isinstance(c.get("entradas"), dict):
+                    for e in c["entradas"].values():
+                        if isinstance(e, dict):
+                            e.pop("_interna", None)
         saida_padrao = Path(a.contas).with_suffix("").with_name(Path(a.contas).stem + ".resultado.json")
     else:
         try:
@@ -1104,6 +1380,9 @@ def principal():
             elif a.motivos:
                 base_dir = Path(a.motivos).resolve().parent
                 contas, extra = receita_motivos(a.motivos, a)
+            elif a.teto_aquisicao:
+                base_dir = Path(a.teto_aquisicao).resolve().parent
+                contas, extra = receita_teto_aquisicao(a.teto_aquisicao, a)
             else:
                 base_dir = Path(a.tabela).resolve().parent
                 contas, extra = receita_tabela(a.tabela, a)
@@ -1114,6 +1393,10 @@ def principal():
         for c in contas:
             c.setdefault("periodo", a.periodo)
             c["dono"], c["usado_em"], c["decisivo"] = a.dono, a.usado_em, a.decisivo
+            if a.funil or a.midia:
+                origem = next(iter(c["entradas"].values()))["origem"]
+                arquivos = re.split(r", (?:distribuição por|evento |colunas de gasto)", origem, maxsplit=1)[0]
+                c["_referencia_receita"] = f"({arquivos}, "
             if extra.get("ocr") and c["decisivo"] == "sim":
                 c["decisivo"] = "não"
         fonte_ref = receitas[0] if isinstance(receitas[0], str) else receitas[0][0]
@@ -1136,10 +1419,12 @@ def principal():
     resultados, erros = executar_contas(contas, ficha, origens)
 
     if ficha is not None and resultados:
+        if not erros:
+            avisos_receita += revisar_numeros_antigos(ficha, extra, a)
         ficha.salvar()
     saida = Path(a.saida) if a.saida else saida_padrao
     corpo = {"gerado_em": HOJE, "ficha": str(a.ficha) if a.ficha else None, "resultados": resultados, "erros": erros}
-    corpo.update({k: v for k, v in extra.items() if k not in ("avisos", "ocr")})
+    corpo.update({k: v for k, v in extra.items() if k not in ("avisos", "ocr", "referencia_receita", "dado_pedidos")})
     corpo["avisos"] = avisos_receita + [f"{r['id'] or r['dado']}: {x}" for r in resultados for x in r["avisos"]]
     try:
         saida.write_text(json.dumps(corpo, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
