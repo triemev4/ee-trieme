@@ -3,13 +3,18 @@
 Uso:
     python inspecionar_lp.py <landing-page.html> --copy <copy.json> [--saida <pasta>] [--larguras 390,800,1440]
                              [--navegador msedge,chrome] [--timeout 30]
+    python inspecionar_lp.py --url <https://...> --cta-texto <nome acessível> --cta-destino <destino esperado>
+                             --saida <pasta> [--navegador msedge,chrome] [--timeout 30]
+
+A URL existente é observada em viewport móvel de 390 × 844 px. Registra URL, data, captura, posição e destino
+declarado do CTA. A visita só inspeciona a página e seus recursos, sem clicar, preencher ou enviar o formulário.
 
 Abre o HTML local em cada largura (padrão 390, 800 e 1440 px) num navegador sem tela e registra:
   rolagem horizontal; contraste efetivo do texto e das bordas dos campos (a cor do fundo entra na conta, com
   transparência; texto sobre imagem ou degradê fica "sem medida"); campos sem rótulo; âncoras sem destino; textos da
   copy ausentes; o CTA (visível, na primeira dobra, destino, cabeçalho fixo cobrindo o alvo); foco pelo teclado;
   formulário (envio vazio, e-mail inválido, confirmação); recursos que não carregaram e erros de JavaScript.
-Nos cliques e no envio do formulário a rede externa fica bloqueada: nada é enviado nem aberto fora da página.
+No preenchimento, nos cliques e no envio do formulário a rede externa fica bloqueada.
 O formulário recebe dados fictícios. Destino externo do CTA não é aberto.
 
 Grava em --saida (padrão: a pasta <nome da LP>-inspecao, ao lado da LP; nunca dentro do pacote):
@@ -30,9 +35,10 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from conferir_landing_page import ler_copy, normalizar  # noqa: E402
+from conferir_landing_page import assinatura, ler_copy, normalizar  # noqa: E402
 
 PACOTE = Path(__file__).resolve().parents[1]
 ALTURA = 900
@@ -40,13 +46,14 @@ MAXIMO_TABS = 15
 REDE = re.compile(r"^(?:https?|wss?|ftp)://", re.I)
 IGNORADOS = {"hidden", "submit", "button", "reset", "image", "file", "range", "color"}
 ESTATICOS = {"image", "stylesheet", "font", "script", "media"}
+MOBILE = {"width": 390, "height": 844}
 MARCAS_DO_TESTE = ("teste%40example", "teste@example", "teste%20fict", "teste+fict")  # dados fictícios que o inspetor digita
 VALORES = {"email": "teste@example.invalid", "tel": "11999990000", "url": "https://example.invalid", "number": "1",
            "date": "2030-01-01", "time": "10:00", "month": "2030-01", "week": "2030-W01", "datetime-local": "2030-01-01T10:00"}
 LIMITES = [
     "não testa leitor de tela, dispositivo físico nem conformidade WCAG completa",
     "contraste: texto sobre imagem ou degradê não é medido; a transparência entra na conta",
-    "formulário: só o primeiro; dados fictícios; a rede externa fica bloqueada nos cliques e no envio",
+    "formulário: só o primeiro; dados fictícios; a rede externa fica bloqueada no preenchimento e nas ações",
     "navegador sem tela com a janela na largura pedida; não é um celular de verdade",
 ]
 
@@ -219,6 +226,23 @@ JS_CTA = r"""
 }
 """
 
+JS_CTA_EXISTENTE = r"""
+e => {
+  for (let p = e; p; p = p.parentElement) {
+    if (Number(getComputedStyle(p).opacity) === 0) return null;
+  }
+  const r = e.getBoundingClientRect();
+  const esquerda = Math.max(0, r.left), topo = Math.max(0, r.top);
+  const direita = Math.min(visualViewport.width, r.right), base = Math.min(visualViewport.height, r.bottom);
+  const emTela = direita > esquerda && base > topo;
+  const sobre = emTela ? document.elementFromPoint((esquerda + direita) / 2, (topo + base) / 2) : null;
+  const href = e.getAttribute('href');
+  return {papel: e.getAttribute('role') || (e.tagName === 'A' ? 'link' : 'button'), href,
+          destino_observado: href && new URL(href, document.baseURI).href,
+          topo: Math.round(r.top), na_primeira_dobra: !!sobre && e.contains(sobre)};
+}
+"""
+
 JS_DESTINO = r"""
 (destino) => {
   const dec = (s) => { try { return decodeURIComponent(s); } catch (_) { return s; } };
@@ -340,8 +364,8 @@ def observar(ctx):
 
 
 @contextmanager
-def sem_rede_externa(ctx, reg):
-    """Nos cliques e no envio, aborta e anota todo pedido à rede externa. Entrega a lista dos bloqueados."""
+def sem_rede_externa(ctx, reg, fechar_pagina=None):
+    """Aborta e anota pedidos à rede durante as ações e até o fim da página de formulário."""
     bloqueados = []
 
     def rota(route):
@@ -353,11 +377,12 @@ def sem_rede_externa(ctx, reg):
     try:
         yield bloqueados
     finally:
-        reg["fase"] = "carga"
         try:
+            if fechar_pagina is not None:
+                fechar_pagina.close()
+        finally:
             ctx.unroute(REDE, rota)
-        except Exception:
-            pass
+            reg["fase"] = "carga"
 
 
 def abrir(ctx, url, reg, timeout_s):
@@ -518,7 +543,7 @@ def fase_formulario(ctx, url, copy, largura, saida, reg, timeout_s):
         resultado["botao_enviar"] = botao is not None
         if botao is None:
             return resultado
-        with sem_rede_externa(ctx, reg) as bloqueados:
+        with sem_rede_externa(ctx, reg, pg) as bloqueados:
             botao.click(timeout=4000)
             pg.wait_for_timeout(200)
             estado = estado_form(pg)
@@ -529,11 +554,12 @@ def fase_formulario(ctx, url, copy, largura, saida, reg, timeout_s):
         pg.close()
 
     pg = abrir(ctx, url, reg, timeout_s)
+    bloqueados = []
     try:
         form = pg.locator("form:visible").first
-        _, tem_email = preencher(form, email="email-invalido")
-        if tem_email:
-            with sem_rede_externa(ctx, reg):
+        with sem_rede_externa(ctx, reg, pg) as bloqueados:
+            _, tem_email = preencher(form, email="email-invalido")
+            if tem_email:
                 botao_enviar(form).click(timeout=4000)
                 pg.wait_for_timeout(200)
                 estado = estado_form(pg)
@@ -542,18 +568,19 @@ def fase_formulario(ctx, url, copy, largura, saida, reg, timeout_s):
         resultado["email_invalido_erro"] = erro_curto(exc)
     finally:
         pg.close()
+    resultado["email_invalido_bloqueados"] = bloqueados
 
     pg = abrir(ctx, url, reg, timeout_s)
     try:
         form = pg.locator("form:visible").first
-        preenchidos, _ = preencher(form)
-        estado = estado_form(pg)
-        antes = estado["armazenamento"]
-        url_antes = pg.url.split("#")[0]
-        if estado["invalido"] and not estado["sem_validacao_nativa"]:
-            resultado["valido"] = {"preenchidos": preenchidos, "nao_preenchido": True}
-            return resultado
-        with sem_rede_externa(ctx, reg) as bloqueados:
+        with sem_rede_externa(ctx, reg, pg) as bloqueados:
+            preenchidos, _ = preencher(form)
+            estado = estado_form(pg)
+            antes = estado["armazenamento"]
+            url_antes = pg.url.split("#")[0]
+            if estado["invalido"] and not estado["sem_validacao_nativa"]:
+                resultado["valido"] = {"preenchidos": preenchidos, "nao_preenchido": True, "bloqueados": list(bloqueados)}
+                return resultado
             botao_enviar(form).click(timeout=4000)
             pg.wait_for_timeout(300)
             depois = estado_form(pg)["armazenamento"]
@@ -572,10 +599,12 @@ def fase_formulario(ctx, url, copy, largura, saida, reg, timeout_s):
 
 
 def inspecionar_largura(nav, url, copy, largura, saida, timeout_s):
-    ctx = nav.new_context(viewport={"width": largura, "height": ALTURA}, reduced_motion="reduce", locale="pt-BR")
+    ctx = nav.new_context(viewport={"width": largura, "height": ALTURA}, reduced_motion="reduce", locale="pt-BR",
+                          service_workers="block")
     reg = observar(ctx)
     try:
-        d = {"largura": largura}
+        ctx.route_web_socket("**/*", lambda socket: socket.close())
+        d = {"largura": largura, "viewport": {"width": largura, "height": ALTURA}}
         for nome, fase in (("pagina", fase_pagina), ("formulario", fase_formulario)):
             try:
                 d[nome] = fase(ctx, url, copy, largura, saida, reg, timeout_s)
@@ -602,10 +631,79 @@ def inspecionar(html, copy, copy_caminho, canais, larguras, saida, timeout_s):
     try:
         saida.mkdir(parents=True, exist_ok=True)
         resultado = {"arquivo": str(html), "copy": str(copy_caminho), "navegador": f"{canal} {nav.version}",
+                     "revisao_sha256": assinatura(html), "origem": "inspecao_tecnica",
                      "inspecionado_em": datetime.now(timezone.utc).isoformat(), "larguras": [], "limites": LIMITES}
         for largura in larguras:
             resultado["larguras"].append(inspecionar_largura(nav, html.as_uri(), copy, largura, saida, timeout_s))
         return resultado
+    finally:
+        nav.close()
+        pw.stop()
+
+
+def cta_existente(pg, texto, destino):
+    esperado = pg.evaluate("valor => new URL(valor, document.baseURI).href", destino)
+    itens = pg.get_by_role("link", name=texto, exact=True).or_(pg.get_by_role("button", name=texto, exact=True))
+    alvos = []
+    for item in itens.all():
+        if item.is_visible():
+            alvo = item.evaluate(JS_CTA_EXISTENTE)
+            if alvo is not None:
+                alvos.append(alvo)
+    comparaveis = [a["destino_observado"] for a in alvos if a["destino_observado"]]
+    confere = False if any(d != esperado for d in comparaveis) else (True if comparaveis and len(comparaveis) == len(alvos) else None)
+    return {"texto": texto, "destino": esperado, "encontrados": len(alvos), "alvos": alvos,
+            "na_primeira_dobra": any(a["na_primeira_dobra"] for a in alvos), "href_confere": confere}
+
+
+def inspecionar_existente(url, texto, destino, canais, saida, timeout_s):
+    dados = {"url": url, "origem": "inspecao_tecnica", "status": "pendente",
+             "inspecionado_em": datetime.now(timezone.utc).isoformat(),
+             "viewport": {**MOBILE, "is_mobile": True, "has_touch": True},
+             "alcance": "Página existente em viewport móvel. Nome acessível, visibilidade e destino declarado do CTA.",
+             "limites": ["Sem clique, formulário ou navegação ao destino do CTA. Botões com ação por script exigem evidência adicional.",
+                         "Sessão nova e sem credenciais. Requisições ativas fora do carregamento de leitura são bloqueadas."]}
+    try:
+        pw, nav, canal = abre_navegador(canais)
+    except RuntimeError as exc:
+        return {**dados, "limitacao": str(exc)}
+
+    try:
+        dados["navegador"] = f"{canal} {nav.version}"
+        ctx = nav.new_context(viewport=MOBILE, is_mobile=True, has_touch=True, reduced_motion="reduce",
+                              locale="pt-BR", service_workers="block")
+        pg = ctx.new_page()
+        pg.set_default_timeout(timeout_s * 1000)
+        bloqueios = {}
+        navegou = False
+
+        def somente_leitura(route):
+            nonlocal navegou
+            pedido = route.request
+            tipo = pedido.resource_type
+            entrada = not navegou and pedido.is_navigation_request() and pedido.frame == pg.main_frame
+            if pedido.method in ("GET", "HEAD") and (entrada or tipo in ESTATICOS):
+                navegou = navegou or entrada
+                route.continue_()
+            else:
+                chave = f"{pedido.method} {tipo}"
+                bloqueios[chave] = bloqueios.get(chave, 0) + 1
+                route.abort()
+
+        ctx.route("**/*", somente_leitura)
+        ctx.route_web_socket("**/*", lambda socket: socket.close())
+        resposta = pg.goto(url, wait_until="load", timeout=timeout_s * 1000)
+        if resposta is None or resposta.status >= 400:
+            motivo = "sem resposta do documento" if resposta is None else f"HTTP {resposta.status}"
+            return {**dados, "limitacao": motivo}
+        dados["url_observada"] = pg.url
+        dados["cta"] = cta_existente(pg, texto, destino)
+        dados["captura"] = captura(pg, saida / "390-dobra.png")
+        dados["requisicoes_bloqueadas"] = bloqueios
+        dados["status"] = "observada"
+        return dados
+    except Exception as exc:
+        return {**dados, "limitacao": "não foi possível observar a página: " + erro_curto(exc)}
     finally:
         nav.close()
         pw.stop()
@@ -717,12 +815,14 @@ def achados_formulario(form):
         out.append(("ACHADO", "o formulário aceitou um e-mail inválido"))
     if "email_invalido_erro" in form:
         out.append(("AVISO", "e-mail inválido não testado: " + form["email_invalido_erro"]))
+    out += achados_rede("o teste de e-mail inválido", form.get("email_invalido_bloqueados", []))
     if "valido_erro" in form:
         out.append(("AVISO", "envio válido não testado: " + form["valido_erro"]))
     valido = form.get("valido")
     if valido and valido.get("nao_preenchido"):
         out.append(("AVISO", "o inspetor não conseguiu preencher o formulário de forma válida (algum campo tem regra própria); "
                              "envio válido e confirmação não conferidos"))
+        out += achados_rede("o preenchimento do formulário", valido["bloqueados"])
     elif valido:
         if valido["trocou_de_pagina"]:
             out.append(("ACHADO", "o envio troca de página ou recarrega; o formulário demonstrativo confirma na própria página"))
@@ -809,15 +909,67 @@ def linha_da_largura(d):
     return " · ".join(partes)
 
 
+def pasta_saida(caminho):
+    if caminho.is_relative_to(PACOTE):
+        raise ValueError("a pasta de saída deve ficar fora do pacote: " + str(caminho))
+    if caminho.is_file():
+        raise ValueError("a saída deve ser uma pasta, e não um arquivo: " + str(caminho))
+    return caminho
+
+
+def rodar_existente(args):
+    try:
+        url = args.url.strip()
+        partes = urlsplit(url)
+        if partes.scheme not in ("http", "https") or not partes.hostname or partes.username is not None:
+            raise ValueError("--url exige endereço HTTP ou HTTPS sem credenciais")
+        if not args.saida or not (args.cta_texto or "").strip() or not (args.cta_destino or "").strip():
+            raise ValueError("--url exige --saida, --cta-texto e --cta-destino")
+        if args.html or args.copy or args.larguras:
+            raise ValueError("--url usa viewport móvel de 390 × 844, sem HTML local, --copy ou --larguras")
+        saida = pasta_saida(Path(args.saida).resolve())
+        saida.mkdir(parents=True, exist_ok=True)
+        resultado = inspecionar_existente(url, args.cta_texto.strip(), args.cta_destino.strip(), args.navegador, saida, args.timeout)
+        (saida / "inspecao.json").write_text(json.dumps(resultado, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        print("ERRO: " + str(exc))
+        return 2
+    print(f"Inspeção técnica da página existente · {url} · 390 × 844 px")
+    if resultado["status"] == "pendente":
+        print(f"  inspeção pendente: {resultado['limitacao']}")
+        print("  Solicite captura ou outra evidência identificada da página e do destino combinado.")
+    else:
+        cta = resultado["cta"]
+        if not cta["encontrados"]:
+            print(f"  CTA visível não encontrado pelo nome acessível: {cta['texto']}")
+        if cta["encontrados"] and not cta["na_primeira_dobra"]:
+            print("  CTA fora da primeira dobra ou coberto por outro elemento.")
+        if cta["href_confere"] is False:
+            print("  Destino declarado diverge do combinado.")
+        if cta["encontrados"] and cta["href_confere"] is None:
+            print("  Destino não verificável pela declaração do botão. Solicite evidência adicional.")
+    print(f"  Evidência em: {saida / 'inspecao.json'}")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="Inspeção da landing page no navegador: larguras, contraste, foco, CTA e formulário.")
-    parser.add_argument("html", help="landing page (arquivo .html)")
-    parser.add_argument("--copy", required=True, help="copy.json da LP (CTA e textos esperados)")
+    parser.add_argument("html", nargs="?", help="protótipo da landing page (arquivo .html)")
+    parser.add_argument("--copy", help="copy.json do protótipo (CTA e textos esperados)")
+    parser.add_argument("--url", help="URL da landing page existente para observação sem interação")
+    parser.add_argument("--cta-texto", help="nome acessível esperado do link ou botão da página existente")
+    parser.add_argument("--cta-destino", help="URL ou âncora esperada do CTA da página existente")
     parser.add_argument("--saida", help="pasta das capturas e do inspecao.json (padrão: <nome da LP>-inspecao, ao lado da LP)")
-    parser.add_argument("--larguras", default="390,800,1440", help="larguras em px, separadas por vírgula (padrão: 390,800,1440)")
+    parser.add_argument("--larguras", help="larguras do protótipo em px, separadas por vírgula (padrão: 390,800,1440)")
     parser.add_argument("--navegador", default="msedge,chrome", help="canais do playwright, em ordem de preferência")
     parser.add_argument("--timeout", type=int, default=30, help="segundos para carregar a página (padrão: 30)")
     args = parser.parse_args()
+    if args.timeout < 1:
+        parser.error("--timeout deve ser positivo")
+    if args.url is not None:
+        return rodar_existente(args)
+    if not args.html or not args.copy or args.cta_texto is not None or args.cta_destino is not None:
+        parser.error("informe o HTML e --copy para protótipo ou use --url para página existente")
     try:
         html = Path(args.html).resolve()
         if not html.is_file():
@@ -831,12 +983,8 @@ def main():
             raise ValueError("copy: o arquivo deve estar em UTF-8")
         except json.JSONDecodeError as exc:
             raise ValueError(f"copy: JSON inválido (linha {exc.lineno}, coluna {exc.colno})")
-        larguras = ler_larguras(args.larguras)
-        saida = Path(args.saida).resolve() if args.saida else html.with_name(html.stem + "-inspecao")
-        if saida.is_relative_to(PACOTE):
-            raise ValueError("a pasta de saída deve ficar fora do pacote: " + str(saida))
-        if saida.is_file():
-            raise ValueError("a saída deve ser uma pasta, e não um arquivo: " + str(saida))
+        larguras = ler_larguras(args.larguras or "390,800,1440")
+        saida = pasta_saida(Path(args.saida).resolve() if args.saida else html.with_name(html.stem + "-inspecao"))
         if saida / "inspecao.json" in (html, copy_caminho):
             raise ValueError("inspecao.json não pode sobrescrever uma entrada")
     except (OSError, ValueError, TypeError) as exc:

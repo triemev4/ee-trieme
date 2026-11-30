@@ -4,6 +4,7 @@ sys.dont_write_bytecode = True
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -15,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 from bs4 import BeautifulSoup, NavigableString
 
 PACOTE = Path(__file__).resolve().parents[1]
+SCHEMA_REGISTRO = PACOTE / "skills/landing-page/references/registro-lp.schema.json"
 ATRIBUTOS_LOCAIS = {"a": ("href",), "link": ("href",), "script": ("src",), "img": ("src", "srcset"),
                     "source": ("src", "srcset"), "video": ("src", "poster"), "audio": ("src",), "track": ("src",),
                     "iframe": ("src",), "embed": ("src",), "object": ("data",), "input": ("src",),
@@ -278,6 +280,33 @@ def validar_revisao(caminho, sha256_esperado=None):
     return {"erros": erros, "avisos": ["Integridade não substitui aprovação humana nem reconciliação com novas decisões da ficha"]}
 
 
+@lru_cache(maxsize=1)
+def validador_registro():
+    try:
+        from jsonschema import Draft202012Validator
+    except ImportError:
+        raise ValueError("instale as dependências de scripts/requirements.txt para validar o registro da LP") from None
+    schema = json.loads(SCHEMA_REGISTRO.read_text(encoding="utf-8-sig"))
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+
+
+def validar_registro(dado, pasta):
+    """Valida os campos e a existência de peças/capturas relativas à base indicada."""
+    erros = []
+    for erro in sorted(validador_registro().iter_errors(dado), key=lambda erro: erro.json_path):
+        erros.append(f"{erro.json_path}: {erro.message}")
+    if erros:
+        return erros
+    for campo, referencia in (("arquivo", dado.get("arquivo")), ("pagina.captura", dado.get("pagina", {}).get("captura"))):
+        if referencia is None:
+            continue
+        caminho = Path(referencia)
+        if caminho.anchor or not (pasta / caminho).is_file():
+            erros.append(f"{campo}: informe o caminho relativo de um arquivo existente")
+    return erros
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="acao", required=True)
@@ -289,10 +318,17 @@ def main():
     validar = sub.add_parser("validar-revisao")
     validar.add_argument("comprovante")
     validar.add_argument("--sha256-esperado")
+    registro = sub.add_parser("validar-registro", help="valida o registro da peça de LP conforme o contrato")
+    registro.add_argument("registro")
+    registro.add_argument("--base", type=Path, help="base dos caminhos relativos (padrão: pasta do registro)")
     args = parser.parse_args()
     try:
         if args.acao == "validar-revisao":
             resultado = validar_revisao(args.comprovante, args.sha256_esperado)
+        elif args.acao == "validar-registro":
+            caminho = Path(args.registro).resolve()
+            dado = json.loads(caminho.read_text(encoding="utf-8-sig"))
+            resultado = {"erros": validar_registro(dado, args.base or caminho.parent), "avisos": []}
         else:
             resultado, recursos = conferir(args.html, args.copy)
             if args.comprovante and not resultado["erros"]:

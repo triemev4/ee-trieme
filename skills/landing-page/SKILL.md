@@ -1,11 +1,13 @@
 ---
 name: landing-page
-description: "Produz, retoma ou revisa o protótipo de landing page de um cliente da EE pelo Stitch. Acionado entre as Semanas 3 e 4 quando há LP no escopo; valida alterações comerciais na Semana 4 e confere a entrega na Semana 5."
+description: "Encaminha o trabalho de landing page de um cliente conforme a modalidade e o contrato. Na EE Normal, produz, retoma ou revisa a peça contratada, incluindo o protótipo via Stitch."
 ---
 
 # Landing page
 
-Uma entrada para toda a produção da LP. `<cliente>` é a pasta em `EE/Clientes/`; `<entrega>` é `<cliente>/5. Planejamento Estratégico + Entregáveis`; `<trabalho>` é `<entrega>/_fonte/landing-page`. O arquivo entregue do protótipo é `<entrega>/Entregaveis/landing-page-<slug>.html`, com recursos locais ao lado. Criar a LP antes da S5 não muda esses caminhos.
+`<cliente>` é a pasta do projeto em `EE/Clientes/`. Antes de escolher tarefa, pasta ou verificador, leia `modalidade_ee: pocket|normal` no cabeçalho da ficha desse cliente. Para `pocket`, encaminhe ao marco de LP em [ee-pocket](../ee-pocket/SKILL.md) e use a matriz daquele projeto. Em ficha legada, siga a regra de confirmação de modalidade do [maestro](../estruturacao-estrategica/SKILL.md) antes de produzir. Com `normal`, siga os passos abaixo.
+
+Na Normal, `<entrega>` é `<cliente>/5. Planejamento Estratégico + Entregáveis` e `<trabalho>` é `<entrega>/_fonte/landing-page`. O protótipo é entregue em `<entrega>/Entregaveis/landing-page-<slug>.html`, com recursos locais ao lado. Use esses caminhos mesmo ao criar a LP antes da S5.
 
 ## 1. Decisão e próximo trabalho
 
@@ -17,6 +19,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/ler_ficha.py" "<cliente>/<Nome>.md" --seco
 Na S1, pergunte ao consultor: **"Esta EE inclui entrega de protótipo de landing page?"** Recomende conforme o contrato; registre resposta, data e referência à linha da matriz na seção Landing page (`modelos/ficha-cliente.md`). Sem resposta, não presuma não. Resposta divergente da matriz exige resolver o escopo; não cancela obrigação. Confirmação do consultor não cria aditivo por si só.
 
 - Fora do escopo: registre a decisão e retorne à semana. Não configure Stitch nem faça pesquisa específica.
+- Matriz com conferência de página existente: siga [a tarefa do comprador e o registro de LP](references/registro-e-teste.md). Traga a recomendação e o alcance da observação de volta à semana.
 - Matriz com aceite escrito de briefing: produza pesquisa, copy e direção no nível combinado e retorne à semana; geração de protótipo só entra se o escopo for alterado. Identifique a entrega como briefing e grave o arquivo final em `<entrega>/Entregaveis/briefing-landing-page-<slug>.md`.
 - Dentro do escopo, antes do fim da S3: peça somente os materiais faltantes, com dono e prazo; registre público/oferta ainda provisórios. Retorne à semana.
 - S3 encerrada: prepare e gere a primeira versão.
@@ -46,7 +49,7 @@ Acione ou retome `ee-trieme:designer-lp-stitch` no modo `prototipo`, conforme [d
 
 ## 4. Conferir a revisão
 
-Leia Aceite em [stitch-e-aceite.md](references/stitch-e-aceite.md). Confira as evidências do especialista e examine o HTML entregue; complete testes ausentes e repita os afetados por correções. Acrescente a revisão de texto, estratégia e percurso em `<trabalho>/revisao.md`, preservando achados e larguras do especialista. Faça o teste do comprador com o ICP da S2; simulação não prova conversão. A revisão do consultor é obrigatória; a autoinspeção do designer não é revisão independente nem aceite humano.
+Leia Aceite em [stitch-e-aceite.md](references/stitch-e-aceite.md). Confira as evidências do especialista e examine o HTML entregue. Complete os testes ausentes e repita os afetados por correções. Acrescente a revisão de texto, estratégia e percurso em `<trabalho>/revisao.md`, preservando achados e larguras do especialista. Use [uma tarefa realista do comprador](references/registro-e-teste.md), inclusive em celular. O consultor revisa os resultados e decide o aceite daquela versão.
 
 Execute a conferência mecânica e registre as dependências da revisão:
 ```
@@ -64,5 +67,7 @@ Antes da primeira aprovação, omita `--sha256-esperado` apenas para conferir in
 ## 5. Registrar e devolver à EE
 
 Na ficha, atualize fase interna, caminho e hash SHA-256 do comprovante, validação comercial e decisão do consultor sobre aquela revisão. Nova conferência deixa a aprovação anterior pendente até o consultor confirmar o novo hash. Na matriz, mantenha o status real do entregável. Horas, chamadas, refinamentos e retrabalho vão ao registro interno já existente. Envio é decisão do consultor e usa o arquivo conferido.
+
+Para concluir uma peça nova, valide também o [registro comum de LP](references/registro-e-teste.md) em `<trabalho>/registro-lp.json`. Inclua a referência ao contrato e a evidência da modalidade da peça. Valide o registro de novo se a oferta, a peça ou a revisão mudar. Uma consulta ao status de entrega legada segue pela ficha e pelo comprovante já registrado.
 
 Retorne ao guia da semana com: arquivo, revisão, o que depende de implantação e pendências com responsável/data. Se o escopo for somente briefing, siga o aceite escrito registrado na matriz; não o apresente como protótipo concluído.

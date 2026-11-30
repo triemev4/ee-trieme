@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Registro de landing page da EE v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["versao", "modalidade_ee", "tipo", "status", "contrato"],
+  "properties": {
+    "versao": {"const": 1},
+    "modalidade_ee": {"enum": ["pocket", "normal"]},
+    "tipo": {"enum": ["conferencia", "briefing", "producao"]},
+    "status": {"enum": ["pendente", "concluida"]},
+    "contrato": {"$ref": "#/$defs/texto"},
+    "pagina": {"$ref": "#/$defs/pagina"},
+    "limitacao": {"$ref": "#/$defs/texto"},
+    "data": {"type": "string", "format": "date"},
+    "alcance": {"$ref": "#/$defs/texto"},
+    "oferta": {"$ref": "#/$defs/texto"},
+    "cta": {"$ref": "#/$defs/texto"},
+    "evidencia": {"$ref": "#/$defs/texto"},
+    "primeira_correcao": {"$ref": "#/$defs/texto"},
+    "observacao": {"$ref": "#/$defs/observacao"},
+    "arquivo": {"$ref": "#/$defs/texto"}
+  },
+  "$defs": {
+    "texto": {"type": "string", "pattern": "\\S"},
+    "pagina": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {"type": "string", "format": "uri", "pattern": "^https?://[^/\\s?#]+\\S*$"},
+        "captura": {"$ref": "#/$defs/texto"},
+        "revisao": {"$ref": "#/$defs/texto"}
+      },
+      "anyOf": [{"required": ["url"]}, {"required": ["captura"]}]
+    },
+    "observacao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origem", "tarefa", "friccao", "consequencia", "mudanca"],
+      "properties": {
+        "origem": {"enum": ["inspecao_tecnica", "teste_com_comprador"]},
+        "tarefa": {"$ref": "#/$defs/texto"},
+        "friccao": {"$ref": "#/$defs/texto"},
+        "consequencia": {"$ref": "#/$defs/texto"},
+        "mudanca": {"$ref": "#/$defs/texto"}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"tipo": {"const": "conferencia"}}, "required": ["tipo"]},
+      "then": {
+        "if": {"properties": {"status": {"const": "concluida"}}, "required": ["status"]},
+        "then": {
+          "required": ["pagina", "data", "alcance", "oferta", "cta", "evidencia", "primeira_correcao", "observacao"]
+        },
+        "else": {"anyOf": [{"required": ["pagina"]}, {"required": ["limitacao"]}]}
+      }
+    },
+    {
+      "if": {
+        "properties": {"tipo": {"enum": ["briefing", "producao"]}, "status": {"const": "concluida"}},
+        "required": ["tipo", "status"]
+      },
+      "then": {"required": ["arquivo"]}
+    }
+  ]
+}
