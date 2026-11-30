@@ -827,6 +827,7 @@ section.hero {{ background:var(--black); border-top:4px solid var(--red) }}
 h1 {{ font:700 clamp(2rem,5vw,4rem)/1.1 "Space Grotesk",Georgia,serif; margin:.7rem 0 }}
 p {{ margin:.5rem 0; max-width:70ch; overflow-wrap:anywhere }}
 img {{ max-width:13rem; height:auto }}
+.hero img {{ filter:brightness(0); opacity:.85 }}
 @media print {{ body,section {{ background:#fff }} main {{ padding:0 }} section {{ break-inside:avoid }} }}
 </style>
 </head>
