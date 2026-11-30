@@ -48,6 +48,12 @@ class MedicaoPocket(unittest.TestCase):
         resumo = ee_gatilhos.resumo_cliente(self.pocket, date(2026, 11, 30))
         self.assertIn("Pocket", resumo["linha"])
 
+    def test_status_pocket_mede_a_etapa_que_pode_avancar(self):
+        ficha = ("---\nmodalidade_ee: pocket\netapa: pocket-acompanhamento\n---\n\n"
+                 "## Status\n\n- [ ] pocket-lp · Landing page · acesso pendente\n"
+                 "- [ ] pocket-acompanhamento · Plano de acompanhamento\n")
+        self.assertEqual(medir_uso.etapa_pelo_status(ficha), "Pocket · Plano de acompanhamento")
+
     def test_relatorio_so_cobra_medicao_das_etapas_aplicaveis(self):
         clientes = {c["pasta"]: c for c in monitor_uso.carregar(self.raiz)}
         pocket = monitor_uso.tempo_do_cliente(clientes[self.pocket.name])

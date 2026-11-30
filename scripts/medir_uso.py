@@ -285,7 +285,11 @@ def rotulo_da_pasta(sub):
 
 
 def etapa_pelo_status(texto_ficha):
-    """Rótulo curto do primeiro passo aberto da seção Status. 'Concluída' se todos estão marcados."""
+    """Rótulo da etapa vigente na Pocket ou do primeiro passo aberto da Normal."""
+    cabecalho = yaml_da_ficha(texto_ficha)
+    etapa_atual = cabecalho.get("etapa")
+    if cabecalho.get("modalidade_ee") == "pocket" and etapa_atual in ETAPAS_POCKET:
+        return ETAPAS_POCKET[etapa_atual]
     sec = secao(texto_ficha, "Status")
     abertos = [ln for ln in sec.splitlines() if re.match(r"^\s*[-*]\s*\[ \]", ln)]
     if not abertos:
