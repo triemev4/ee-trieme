@@ -1,8 +1,9 @@
-"""Gera e confere uma revisão S2–S5. Nunca executa avaliação por modelo.
+"""Gera e confere uma revisão da EE. Nunca executa avaliação por modelo.
 
 Uso: preparar_entrega.py conteudo.json entrega.html --semana 2 --cliente Nome
      --ficha ficha.md --modo rascunho [--consultor Nome --cargo Cargo]
      --modo final exige --fontes online|congeladas [--coleta pasta].
+Pocket: preparar_entrega.py --etapa pocket-final --ficha ficha.md [--consultor Nome --cargo Cargo]
 """
 import sys
 sys.dont_write_bytecode = True
@@ -81,6 +82,9 @@ def preparar(a):
     if html.parent.parent.parent.name == "Clientes" and semana_da_pasta and int(semana_da_pasta.group(1)) != a.semana:
         raise ValueError(f"semana: --semana {a.semana} não corresponde à pasta {html.parent.name}")
     entrada, ficha = Path(a.entrada).resolve(), Path(a.ficha).resolve()
+    from fluxo_pocket import valor_cabecalho
+    if ficha.is_file() and valor_cabecalho(ficha.read_text(encoding="utf-8-sig"), "modalidade_ee") == "pocket":
+        raise ValueError("Use o perfil Pocket: --etapa pocket-final --ficha <ficha>")
     detalhe = Path(a.detalhe).resolve() if a.detalhe else None
     fonte = html.parent / "_fonte"
     manifesto = fonte / "manifesto-entrega.json"
@@ -221,17 +225,33 @@ def main():
     from docx_common import argumentos_do_consultor, console_utf8
     console_utf8()
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("entrada")
-    ap.add_argument("saida")
-    ap.add_argument("--semana", required=True, type=int, choices=(2, 3, 4, 5))
-    ap.add_argument("--cliente", required=True)
+    ap.add_argument("entrada", nargs="?")
+    ap.add_argument("saida", nargs="?")
+    perfil = ap.add_mutually_exclusive_group(required=True)
+    perfil.add_argument("--semana", type=int, choices=(2, 3, 4, 5))
+    perfil.add_argument("--etapa", choices=("pocket-final",))
+    ap.add_argument("--cliente")
     ap.add_argument("--ficha", required=True)
-    ap.add_argument("--modo", required=True, choices=("rascunho", "final"))
+    ap.add_argument("--modo", choices=("rascunho", "final"))
     ap.add_argument("--fontes", choices=("online", "congeladas"))
     ap.add_argument("--coleta")
     ap.add_argument("--detalhe")
     argumentos_do_consultor(ap)
     a = ap.parse_args()
+    if a.etapa:
+        if any((a.entrada, a.saida, a.cliente, a.modo, a.fontes, a.coleta, a.detalhe)):
+            ap.error("Pocket obtém entradas, cliente e destinos pela ficha e pelos aceites. Use --etapa pocket-final --ficha.")
+        try:
+            from fluxo_pocket import Ficha, consolidar, mutacao_projeto, raiz_instalada
+            with mutacao_projeto(raiz_instalada(a.ficha)):
+                resultado = consolidar(Ficha(Path(a.ficha)), a.consultor or "", a.cargo or "")
+            print(json.dumps(resultado, ensure_ascii=False))
+            return 0
+        except (OSError, ValueError) as e:
+            print(f"ERRO: {e}", file=sys.stderr)
+            return 1
+    if not all((a.entrada, a.saida, a.cliente, a.modo)):
+        ap.error("--semana exige entrada, saída, --cliente e --modo")
     if a.modo == "final" and not a.fontes:
         ap.error("modo final exige --fontes online|congeladas")
     try:

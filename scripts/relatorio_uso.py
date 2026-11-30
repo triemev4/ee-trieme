@@ -27,7 +27,7 @@ import medir_uso as M  # noqa: E402
 CAMPOS_TOKEN = ["Entrada", "Saída", "Cache lido", "Cache criado"]
 ORDEM_ETAPAS = ["Pré-Kickoff", "Kick-Off", "Kickoff", "Pós-Kickoff", "Passagem da venda", "Pesquisa de Mercado",
                 "Diagnóstico de Marketing", "Diagnóstico Comercial", "Entregáveis de criação", "Mesa",
-                "Planejamento Estratégico + Entregáveis", "Encerramento"]
+                "Planejamento Estratégico + Entregáveis", "Encerramento", *M.ETAPAS_POCKET.values()]
 
 
 def inteiro(s):

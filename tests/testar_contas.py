@@ -80,6 +80,13 @@ class ContasTest(unittest.TestCase):
         self.assertEqual(resultado["total_exportado"], "28")
         self.assertEqual([ln["quantidade"] for ln in resultado["linhas"]], ["20", "8"])
 
+    def test_historico_com_ids_repetidos_nao_vira_foto(self):
+        historico = self.csv("historico.csv", ("ID da oportunidade", "Etapa"),
+                             ("A", "Lead"), ("A", "Proposta"), ("B", "Lead"))
+        mensagem = self.cli("--funil", historico, codigo=1)
+        self.assertIn("IDs repetidos", mensagem)
+        self.assertEqual(self.ficha_texto(), CABECALHO)
+
     def crm_com_status(self, fora=False, invertido=False):
         linhas = [
             ("ID", "Etapa", "Status"),

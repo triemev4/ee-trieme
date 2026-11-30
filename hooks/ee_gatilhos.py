@@ -207,7 +207,11 @@ def resumo_cliente(pasta, hoje):
     proxima = y.get("proxima_data", "") or "a confirmar"
     d = data_no_texto(proxima, hoje)
     marca = " (passou)" if d is not None and d < hoje else ""
-    linha = f"{y.get('cliente') or nome} · etapa: {y.get('etapa') or 'a confirmar'} · próxima data: {proxima}{marca}"
+    modalidade = {"pocket": "Pocket", "normal": "Normal"}.get(y.get("modalidade_ee"))
+    linha = y.get("cliente") or nome
+    if modalidade:
+        linha += f" · EE {modalidade}"
+    linha += f" · etapa: {y.get('etapa') or 'a confirmar'} · próxima data: {proxima}{marca}"
     linha += f" · pendências vencidas: {len(vencidas)}"
     if sem_data:
         linha += f" · sem data: {len(sem_data)}"
@@ -283,12 +287,15 @@ def sessao(entrada, raiz):
 # ---------- gatilho 2: depois de gravar um HTML de cliente ----------
 
 def e_entrega(raiz, caminho):
-    """(cliente, semana) se o caminho é um deck de semana: Clientes/<N. Nome>/<S. Semana>/<arquivo>.html."""
+    """Devolve (cliente, etapa técnica) para decks semanais e resumos Pocket."""
     try:
         rel = Path(caminho).resolve().relative_to(raiz / "Clientes")
     except Exception:
         return None
     p = rel.parts
+    if (len(p) == 4 and p[1:3] == ("Pocket", "Entregaveis")
+            and p[3].startswith("Resumo Executivo Pocket - ") and p[3].endswith(".html")):
+        return raiz / "Clientes" / p[0], "pocket-final"
     if len(p) != 3 or not p[2].lower().endswith(".html"):
         return None
     m = re.match(r"^([1-5])\.", p[1])
@@ -311,7 +318,8 @@ def conferir(raiz, html, pasta_cliente, semana, conteudo=None):
     Devolve uma etapa estruturada. Retorno zero sem comprovante não dispensa nova tentativa."""
     nome = nome_do_cliente(pasta_cliente)
     ficha = achar_ficha(pasta_cliente)
-    cmd = [str(SCRIPTS / "verificar_entrega.py"), str(html), "--semana", str(semana), "--cliente", nome]
+    perfil = ["--etapa", semana] if semana == "pocket-final" else ["--semana", str(semana), "--cliente", nome]
+    cmd = [str(SCRIPTS / "verificar_entrega.py"), str(html), *perfil]
     if ficha:
         cmd += ["--ficha", str(ficha)]
     if semana == 2 and conteudo is not None:
@@ -345,6 +353,7 @@ def htmls_novos(raiz, desde, conferidos):
     for cli in base.iterdir():
         if not cli.is_dir() or cli.name.startswith((".", "_")):
             continue
+        achados.extend(f for f in (cli / "Pocket" / "Entregaveis").glob("*.html") if e_entrega(raiz, f))
         for sem in cli.iterdir():
             if not sem.is_dir() or not re.match(r"^[1-5]\.", sem.name):
                 continue
@@ -377,6 +386,8 @@ def gravacao(entrada, raiz):
         ficha = achar_ficha(pasta_cliente)
         if ficha:
             contexto["ficha"] = str(ficha.resolve())
+        if semana == "pocket-final":
+            contexto["coleta"] = str(pasta_cliente / "Pocket" / "_fonte")
         configuracao = {"semana": semana, "cliente": nome_do_cliente(pasta_cliente),
                         "ficha": str(ficha.resolve()) if ficha else None}
         conteudo = contexto.get("entrada") if semana == 2 else None
@@ -394,11 +405,12 @@ def gravacao(entrada, raiz):
             etapa = conferir(raiz, html, pasta_cliente, semana, conteudo=conteudo)
         conferidos[str(html)] = {"snapshot": fotografia, "contexto": contexto, "configuracao": configuracao, "resultado": etapa}
         erros, avisos = etapa["erros"], etapa["avisos"]
+        rotulo = "Pocket" if semana == "pocket-final" else f"Semana {semana}"
         # Aviso de conferência reaproveitada já apareceu quando os hashes mudaram; repetir a cada comando só gasta contexto.
         # Erro continua aparecendo sempre, até ser corrigido.
         if erros or (avisos and not reutilizada):
             ha_erro = ha_erro or bool(erros)
-            linhas = [f"Verificador de {html.name} (Semana {semana}): {etapa['status']} · {len(erros)} erro(s), {len(avisos)} aviso(s)"
+            linhas = [f"Verificador de {html.name} ({rotulo}): {etapa['status']} · {len(erros)} erro(s), {len(avisos)} aviso(s)"
                       + (" · já conferido para estes hashes" if reutilizada else "")]
             linhas += ["  ERRO  " + e for e in erros]
             linhas += ["  AVISO " + a for a in avisos[:MAX_AVISOS_LISTADOS]]
@@ -406,7 +418,7 @@ def gravacao(entrada, raiz):
                 linhas.append(f"  e mais {len(avisos) - MAX_AVISOS_LISTADOS} aviso(s); rode o verificador à mão para ver todos")
             msgs.append("\n".join(linhas))
         elif not reutilizada:
-            msgs.append(f"Verificador de {html.name} (Semana {semana}): sem pendência")
+            msgs.append(f"Verificador de {html.name} ({rotulo}): sem pendência")
     gravar_estado(raiz, estado)
     texto = "\n\n".join(msgs)
     if ha_erro:

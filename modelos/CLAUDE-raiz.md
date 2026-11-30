@@ -3,10 +3,12 @@
 Consultor: {{CONSULTOR}}, {{CARGO}}.
 
 ## O que é
-Produto consultivo de 5 encontros ao vivo de cerca de 1h30, conduzido por um consultor só:
-Kickoff · Pesquisa de Mercado · Diagnóstico de Marketing · Diagnóstico Comercial ·
-Planejamento Estratégico + Entregáveis. Cada encontro gera um HTML apresentado ao vivo
-e um DOCX de consulta. Depois, o encerramento (ou o Handoff, se o cliente contratar o Executar).
+Na EE Normal, o roteiro prevê 5 encontros de cerca de 1h30: Kickoff, Pesquisa de Mercado,
+Diagnóstico de Marketing, Diagnóstico Comercial e Planejamento Estratégico + Entregáveis.
+Cada encontro gera um HTML apresentado ao vivo e um DOCX de consulta. Na EE Pocket, o trabalho
+passa por mercado, oferta, LP conforme a matriz, acompanhamento e resumo executivo. As datas,
+os encontros e as peças seguem o contrato. As duas modalidades chegam ao encerramento ou ao
+Handoff quando o cliente contrata o Executar.
 
 ## Onde está cada coisa
 - Guias, modelos, scripts e índice de fontes por setor: no pacote `ee-trieme`, instalado como
@@ -14,6 +16,7 @@ e um DOCX de consulta. Depois, o encerramento (ou o Handoff, se o cliente contra
 - Clientes/Clientes.md: lista dos clientes, etapa e próxima data.
 - Clientes/<N>. <Nome>/<Nome>.md: a ficha do cliente. É a fonte de contrato, dados,
   números, meta, Direcionamento, Restrição, Pontos/soluções/estrutura, Decisões por encontro e pendências. Esse é o Fio: estado vigente com histórico e fonte. Leia Status para navegar; as seções novas entram quando o guia da etapa pedir.
+- `modalidade_ee` na ficha identifica Pocket ou Normal. `formato` identifica Inside Sales, E-commerce ou PDV. Em Pocket, revisões em `Pocket/_fonte/` e peças da matriz em `Pocket/Entregaveis/`.
 - Clientes/<N>. <Nome>/_ensaios-internos/registro.md: medição de uso e ensaios com o cliente
   simulado. Interno; só o guia que o pedir lê.
 - Clientes/<N>. <Nome>/Nota de preparo - <Nome>.md: interna, nunca vai ao cliente.
@@ -21,9 +24,9 @@ e um DOCX de consulta. Depois, o encerramento (ou o Handoff, se o cliente contra
 
 ## Por onde começar
 - Dizer "próximo passo da <Nome>": o guia-mãe lê a seção Status da ficha e decide.
-- Cliente novo: `/ee-trieme:novo-cliente <Nome>`, depois `/ee-trieme:passagem-venda <Nome>`.
-- Qualquer semana: ler a base, o esqueleto da semana e as seções da ficha que o guia pedir. Só então produzir.
-- Landing page contratada: `/ee-trieme:landing-page <Nome>` retoma a criação ou revisão; a decisão é registrada na S1 e a primeira versão nasce entre S3 e S4. Conexão ausente: `/ee-trieme:configurar-stitch`.
+- Ao pedirem para começar uma EE nova, pergunte “Qual é a modalidade desta EE: Pocket ou Normal?” antes de orientar o cadastro. Se o pedido já indicar uma modalidade, confirme essa escolha. Use `/ee-trieme:novo-cliente <Nome>` após a resposta, depois `/ee-trieme:passagem-venda <Nome>`.
+- Antes de produzir, leia a modalidade na ficha e a base comum. Normal segue o esqueleto da semana. Pocket segue `/ee-trieme:ee-pocket`. Ficha legada permite consultar andamento; na primeira retomada produtiva, confirme e registre a modalidade preservando o histórico.
+- Para LP, confira a peça da matriz. `/ee-trieme:landing-page <Nome>` retoma a revisão no guia da modalidade. Stitch é usado quando a produção aprovada da página pedir.
 
 ## Regras que valem sempre (a regra completa mora no ponteiro)
 1. Fontes que divergem viram pergunta ao cliente e linha na ficha: nunca escolher um lado em
@@ -33,7 +36,7 @@ e um DOCX de consulta. Depois, o encerramento (ou o Handoff, se o cliente contra
    pergunta ou pendência. Casa: `padrao/estilo-de-escrita.md` e base B1.
 3. Todo número tem dono, unidade e fonte. Os números saem da ficha: se um número mudar,
    corrigir primeiro na ficha e depois no deck. Casa: base B2.
-4. Uma ideia por tela, e o esqueleto da semana é o teto de telas. O detalhe vai para o DOCX. Casa: base B4 e B5.
+4. Na EE Normal, uma ideia por tela e o esqueleto da semana como teto. O detalhe vai para o DOCX. Casa: base B4 e B5.
 5. Simples e sofisticado: se a frase serviria no site do concorrente, reescrever com o fato
    do cliente. Casa: `padrao/estilo-de-escrita.md`.
 6. Sem travessão, sem nome de pessoa da equipe do cliente (usar o cargo; dono de ação no Mapa de Ações: cargo com o nome entre parênteses), sem nome de

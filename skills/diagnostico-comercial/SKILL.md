@@ -7,6 +7,8 @@ argument-hint: "[Nome do cliente]"
 
 # Diagnóstico Comercial · Semana 4
 
+Antes de preparar material, aplique [Modalidade e comandos diretos](../estruturacao-estrategica/modalidade.md) com o comando `diagnostico-comercial`.
+
 Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome em minúsculas, sem acento, com hífens; `<semana>` = `<cliente>/4. Diagnóstico Comercial`. O que vai em cada tela está no esqueleto da semana; aqui ficam os passos e os comandos.
 
 **O que a semana entrega:** leitura do processo comercial real, capacidade atual, perdas e próximos testes; recomenda uma estrutura executável, com estado e limites proporcionais à evidência.
@@ -37,7 +39,9 @@ Numa rodada só, cada pergunta com a resposta recomendada: o que os arquivos nã
 **Pronto quando:** cada resposta está na ficha ou virou pendência com dono e data.
 
 ## 3. Contas pelo Python
-Funil, conversão entre etapas e motivos de perda saem do arquivo do CRM (CSV ou XLSX), que vai direto ao script, sem abrir. Outra conta (taxa por papel, capacidade, recompra) vai em `<semana>/_fonte/contas.json`, gravado com a ferramenta Write.
+Passe a foto do CRM (CSV ou XLSX) ao script para obter volume por etapa registrada, desfechos disponíveis e etapas fora da ordem. Leia seus avisos e confira se algum ID antigo precisa de revisão no deck. Use `--acumulado` com ordem explícita apenas para descrever a carteira registrada naquela etapa ou adiante.
+
+Calcule conversão quando as datas e os IDs mostram passagem na mesma safra e janela. Registre a fonte do denominador e dos negócios que avançaram e use `contas.json`. Com uma foto da carteira, publique contagens e indique que falta o histórico de passagem. A proporção por etapa descreve aquele arquivo.
 ```
 python "${CLAUDE_PLUGIN_ROOT}/scripts/calcular.py" --funil "<arquivo do CRM>" [--ordem "Lead,Qualificado,Proposta,Fechado"] --ficha "<cliente>/<Nome>.md" --unidade "oportunidades" --periodo "<período>" --saida "<semana>/_fonte/funil.resultado.json"
 python "${CLAUDE_PLUGIN_ROOT}/scripts/calcular.py" --motivos "<arquivo do CRM>" --ficha "<cliente>/<Nome>.md" --unidade "negócios perdidos" --saida "<semana>/_fonte/motivos.resultado.json"

@@ -42,6 +42,7 @@ Cada bloco de perguntas fecha com um `.gancho` que diz qual semana usa as respos
 - Registre a preferência por volume ou qualidade nas palavras do cliente; ela orienta o modo inicial de marketing, que segue hipótese até haver evidência.
 - Termo só do que está nos insumos (B1). Instituições pelo nome completo; sigla de método com tradução entre parênteses na primeira ocorrência da tela. Termos nossos entram no `glossario` do bloco ("Termos desta tela"); termo do mercado do cliente vai para o Glossário da ficha.
 - Pergunte pelo que existe e pela visão do cliente, dentro do que a EE faz. Episódio específico do cliente vira rapport. Promessa da venda só vira pergunta depois de confirmada com o closer.
+- Procure nos insumos uma venda ganha e uma perdida ou desistência. Se faltarem e puderem mudar a escolha de público ou oferta, pergunte por episódios recentes. Preserve quem relatou, a alternativa considerada e a evidência para que a S2 possa testar a explicação.
 
 ## Portão de saída: dados mínimos
 

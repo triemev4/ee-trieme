@@ -27,6 +27,7 @@ import re
 import time
 import unicodedata
 from pathlib import Path
+from etapas_pocket import ETAPAS_POCKET
 
 PRAZO_PADRAO = 8.0          # segundos para ler o histórico (o Stop tem 15 s)
 PAUSA_MAXIMA_S = 15 * 60    # intervalo maior que isso não conta como tempo ativo
@@ -235,7 +236,8 @@ def clientes_mexidos(textos, pastas):
     padroes = []
     for p in pastas:
         nome = re.escape(nfc(p.name)).replace(r"\ ", r"\\?\s")
-        padroes.append((p, re.compile(r"Clientes[\\/]+" + nome + r"(?:[\\/]+([^\\/\"'\n\r]+))?", re.I)))
+        padroes.append((p, re.compile(r"Clientes[\\/]+" + nome
+                                     + r"(?=$|[\\/\"'\s])(?:[\\/]+([^\\/\"'\n\r]+))?", re.I)))
     for texto, _ferr in textos:
         t = nfc(texto)
         if "lientes" not in t:
@@ -246,6 +248,13 @@ def clientes_mexidos(textos, pastas):
                     continue
                 c = achados.setdefault(p, collections.Counter())
                 sub = (m.group(1) or "").strip()
+                if sub.lower() == "pocket":
+                    resto = t[m.end():]
+                    fonte = re.match(r"[\\/]+_fonte[\\/]+(pocket-[a-z]+)(?=[\\/]|$)", resto, re.I)
+                    if fonte and fonte.group(1).lower() in ETAPAS_POCKET:
+                        sub = fonte.group(1).lower()
+                    elif re.match(r"[\\/]+Entregaveis[\\/]+Resumo Executivo Pocket - ", resto, re.I):
+                        sub = "pocket-final"
                 if sub and not sub.endswith(".md") and not sub.startswith("."):
                     c[sub] += 1
                 else:
@@ -254,21 +263,25 @@ def clientes_mexidos(textos, pastas):
 
 
 def etapa_pela_pasta(contagem):
-    """Semana (1 a 5) ou Encerramento mais mexida; None se só houve Inputs, ficha ou nada."""
-    melhor, melhor_n = None, 0
+    """Etapa de trabalho mais mexida pela trilha de arquivos."""
+    ordem = [*ETAPAS_SEMANA.values(), "Encerramento", *ETAPAS_POCKET.values()]
+    totais = collections.Counter()
     for sub, n in contagem.items():
-        m = re.match(r"^([1-5])\.\s*", sub)
-        if m:
-            chave = int(m.group(1))
-        elif sem_acento(sub).startswith("encerramento"):
-            chave = 6
-        else:
-            continue
-        if n > melhor_n or (n == melhor_n and melhor is not None and chave > melhor):
-            melhor, melhor_n = chave, n
-    if melhor is None:
-        return None
-    return "Encerramento" if melhor == 6 else ETAPAS_SEMANA[melhor]
+        etapa = rotulo_da_pasta(sub)
+        if etapa:
+            totais[etapa] += n
+    return max(totais, key=lambda etapa: (totais[etapa], ordem.index(etapa)), default=None)
+
+
+def rotulo_da_pasta(sub):
+    if sub in ETAPAS_POCKET:
+        return ETAPAS_POCKET[sub]
+    semana = re.match(r"^([1-5])\.\s*", sub)
+    if semana:
+        return ETAPAS_SEMANA[int(semana.group(1))]
+    if sem_acento(sub).startswith("encerramento"):
+        return "Encerramento"
+    return None
 
 
 def etapa_pelo_status(texto_ficha):
@@ -278,6 +291,9 @@ def etapa_pelo_status(texto_ficha):
     if not abertos:
         return "Concluída" if re.search(r"\[[xX]\]", sec) else "a confirmar"
     t = re.sub(r"^\s*[-*]\s*\[ \]\s*", "", abertos[0]).strip()
+    etapa = t.split(" · ", 1)[0]
+    if etapa in ETAPAS_POCKET:
+        return ETAPAS_POCKET[etapa]
     m = re.search(r"Semana\s*([1-5])", t)
     if m and not t.lower().startswith(("pré", "pos", "pós")):
         return ETAPAS_SEMANA[int(m.group(1))]
@@ -475,9 +491,8 @@ def planejar(transcript, session_id, raiz, prazo_s=PRAZO_PADRAO):
         texto = ficha.read_text(encoding="utf-8-sig")
         etapa = etapa_pela_pasta(contagem) or etapa_pelo_status(texto)
         outros = [n for p, n in nomes.items() if p != pasta]
-        semanas = [ETAPAS_SEMANA[int(re.match(r"(\d)", s).group(1))] for s in contagem
-                   if re.match(r"^[1-5]\.", s)]
-        extras = sorted({s for s in semanas if s != etapa})
+        etapas = {rotulo_da_pasta(sub) for sub in contagem}
+        extras = sorted(e for e in etapas if e and e != etapa)
         linha = montar_linha(sid, dados, etapa, observacao_da_sessao(dados, outros, extras))
         resultado.append((caminho_registro(pasta), linha, nomes[pasta]))
     return resultado

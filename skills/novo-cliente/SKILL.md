@@ -1,6 +1,6 @@
 ---
 name: novo-cliente
-description: 'Use quando o consultor pedir "novo cliente", "novo cliente <Nome>", "cria um cliente novo", "abrir o cliente X" ou "criar a pasta do cliente". Guia só de comando: roda por /ee-trieme:novo-cliente.'
+description: 'Use quando o consultor pedir "novo cliente", "começar uma EE" ou criar a pasta de um cliente. Guia de comando /ee-trieme:novo-cliente.'
 disable-model-invocation: true
 model: sonnet
 argument-hint: "[Nome do cliente]"
@@ -8,59 +8,21 @@ argument-hint: "[Nome do cliente]"
 
 # Novo cliente
 
-`/ee-trieme:novo-cliente <Nome>`. Se o nome não vier em `$ARGUMENTS`, pergunte antes de qualquer ação. Cliente fictício de teste vale como cliente comum.
+Pergunte **“Qual é a modalidade desta EE: Pocket ou Normal?”** antes de criar pastas, ficha ou material. Se o pedido já indicar a modalidade, confirme essa indicação na mesma interação e aguarde a resposta. Peça o nome na mesma interação se estiver faltando. Uma saudação sozinha não abre cadastro.
 
-## O que gera
+Se o maestro já fez essa pergunta e o consultor respondeu ou confirmou para esta mesma EE na conversa, aproveite a resposta no cadastro.
 
-```
-EE/Clientes/<N>. <Nome>/
-  <Nome>.md                          a ficha
-  Nota de preparo - <Nome>.md
-  _ensaios-internos/registro.md      medição e ensaios (interno)
-  0. Inputs e Transcrições/
-  1. Kick-Off/_fonte/                conteudo.json e registro.json
-  2. Pesquisa de Mercado/_fonte/
-  3. Diagnóstico de Marketing/
-  4. Diagnóstico Comercial/
-  5. Planejamento Estratégico + Entregáveis/Entregaveis/
-  Encerramento/
+1. Localize a raiz `EE/` que contém `CLAUDE.md` e `Clientes/`. Se não estiver instalada, encaminhe para `/ee-trieme:instalar`.
+2. Com o nome e a modalidade confirmados pelo consultor, execute:
+
+```text
+python "${CLAUDE_PLUGIN_ROOT}/scripts/fluxo_pocket.py" cadastrar "<raiz EE>" "<Nome>" --modalidade pocket --confirmada
 ```
 
-## Ler antes
+Para a modalidade Normal, use `--modalidade normal`. Dados fictícios passam pelo mesmo cadastro.
 
-Só os modelos: `${CLAUDE_PLUGIN_ROOT}/modelos/ficha-cliente.md`, `${CLAUDE_PLUGIN_ROOT}/modelos/nota-preparo.md`, `${CLAUDE_PLUGIN_ROOT}/modelos/registro-interno.md`, `${CLAUDE_PLUGIN_ROOT}/skills/kick-off/gerador/modelo-conteudo.json` e `modelo-registro.json`.
+3. Confira a ficha que o comando retornou, a nova linha no índice e `modalidade_ee`. `formato` indica Inside Sales, E-commerce ou PDV, decidido com os insumos.
 
-## Passos
+O cadastro cria a ficha, a Nota de preparo, o registro interno, `0. Inputs e Transcrições/` e `Encerramento/`. A EE Pocket começa com `Pocket/_fonte/` e `Pocket/Entregaveis/`. A EE Normal começa com as cinco pastas semanais e os modelos JSON do Kickoff. Os modelos já foram aplicados ao gravar. Um nome duplicado requer conferir a ficha existente.
 
-1. Procure `EE/CLAUDE.md` na pasta atual ou acima. Não achou: peça `/ee-trieme:instalar` e pare.
-2. Normalize o nome: acentos e espaços preservados, em Title Case.
-3. Número: o próximo livre em `EE/Clientes/` (existe `1. Alfa`, o próximo é `2. <Nome>`).
-4. Pasta já existe: avise e pare. Nada é sobrescrito.
-5. Crie a pasta e as subpastas da árvore acima, e só elas (inclui `_ensaios-internos/`).
-6. Copie a ficha como `<Nome>.md`, trocando `{{NOME}}` pelo nome, `{{DATA}}` pela data de hoje (dd/mm/aaaa) e `{{VERSAO_PACOTE}}` pela `version` de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`.
-7. Copie a nota de preparo como `Nota de preparo - <Nome>.md`, trocando `{{NOME}}` e `{{DATA}}`.
-8. Copie `registro-interno.md` como `_ensaios-internos/registro.md` (crie a pasta), trocando `{{NOME}}`.
-9. Copie `modelo-conteudo.json` para `1. Kick-Off/_fonte/conteudo.json` e `modelo-registro.json` para `1. Kick-Off/_fonte/registro.json`. Preencha só `cliente` (e `slug`, minúsculas sem acento e com hífens, se o modelo tiver o campo).
-10. Acrescente a linha em `EE/Clientes/Clientes.md`: número, nome, formato "a confirmar", etapa "Pasta criada", próxima data vazia, link da ficha.
-
-Crie as pastas e copie os modelos com Python (`pathlib` e `shutil`), que funciona igual em qualquer sistema. Script temporário só em `EE/.claude/tmp/`, apagado no fim.
-
-## Onde salvar
-
-Só em `EE/Clientes/<N>. <Nome>/` e na linha do índice. Nada dentro de `${CLAUDE_PLUGIN_ROOT}`.
-
-## Verificação
-
-- Nenhuma chave `{{...}}` na ficha, na nota de preparo nem no registro interno.
-- A ficha tem `versao_pacote` preenchida e o primeiro passo da seção Status marcado com a data.
-- Os dois JSON abrem como JSON válido.
-
-## Mensagem ao consultor
-
-Uma linha: `Pasta <N>. <Nome> criada com ficha, nota de preparo, registro interno e JSON do Kickoff.` Próximo passo: reunir contrato, call e formulário em `0. Inputs e Transcrições/` e dizer "próximo passo da <Nome>" (ou `/ee-trieme:passagem-venda <Nome>`).
-
-## Anti-exemplos
-
-- Errado: criar README ou `.gitkeep` nas pastas. Certo: só as subpastas fixas.
-- Errado: copiar entregas de outro cliente ou do caso de referência. Certo: só os modelos limpos.
-- Errado: nomear a pasta final `Handoff/`. Certo: `Encerramento/`; a renomeação acontece só com Executar (`/ee-trieme:encerramento`).
+Informe o caminho da ficha e peça que o consultor reúna contrato, formulário e transcrição da venda nos Insumos. O próximo passo é `/ee-trieme:passagem-venda <Nome>`.

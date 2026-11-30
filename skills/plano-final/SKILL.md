@@ -7,6 +7,8 @@ argument-hint: "[Nome do cliente]"
 
 # Planejamento Estratégico + Entregáveis · Semana 5
 
+Antes de preparar material, aplique [Modalidade e comandos diretos](../estruturacao-estrategica/modalidade.md) com o comando `plano-final`.
+
 Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome em minúsculas, sem acento, com hífens; `<pasta>` = `<cliente>/5. Planejamento Estratégico + Entregáveis`. O que vai em cada tela está no esqueleto da semana; aqui ficam os passos e os comandos.
 
 **Entrega:** leitura da restrição sustentada ou hipótese de trabalho com teste decisivo, Mapa executável, conta econômica e itens contratados. Incorpore insumo novo: ficha primeiro, conta pelo `calcular.py`. Fato ausente permanece ausente; cenário e proposta seguem a regra de estilo.
@@ -44,6 +46,8 @@ Cada entregável pelo modelo de `entregaveis.md`, com o status atualizado na mat
 Quando o plano pedir capacidade que o cliente precisa comprar, produza `<pasta>/Opções e preços - <Nome>.md`, de uma página. Compare opções pertinentes (duas ou três quando existirem) por capacidade atendida, valor pontual, recorrência, implantação, limite e condição, com URL/fonte e data. Sem cotação, escreva a cotar e a pergunta restante; não invente alternativa para completar tabela. Identifique oferta própria da V4 como tal, separada da recomendação técnica. Documento orienta a decisão e não autoriza compra, implantação ou escopo extra. Na mensagem S5 indique o arquivo junto do plano; a matriz continua mandando nos entregáveis contratados.
 
 ## 4. Contas e restrição
+
+Se o plano propuser aumento de verba, aplique [Teto de aquisição e pedidos necessários](../../padrao/teto-aquisicao.md), com fonte do desfecho comercial, capacidade e condição explícita de revisão.
 - Reutilize forecast e SOM por seus ids; insumo novo pode recalibrá-los, preservando valor anterior e estado da premissa. Conta em `<pasta>/_fonte/contas.json`:
   ```json
   {"contas": [{"dado": "Investimento incremental no período", "formula": "mensal * meses", "unidade": "R$",

@@ -9,7 +9,7 @@ Base: `../base-de-todo-encontro.md` vale antes deste esqueleto. Guia da etapa: `
 ## Insumos
 
 1. A ficha: Dados mínimos (foco de mercado e nível, meta, preço, carteira, conversão), Números-fonte, Meta, condições e efeitos indesejados, Persona do cliente, Direcionamento vigente, Restrição, PSE e Decisões por reunião. Leia o estado vigente e as substituições; histórico não volta a comandar execução.
-2. O Registro e a transcrição do Kickoff: concorrentes citados, mercados declarados, sazonalidade.
+2. O Registro e a transcrição do Kickoff: concorrentes citados, mercados declarados, sazonalidade. Quando houver episódios de vendas ganhas e perdidas que alterem o ICP ou o posicionamento da tela 04, aplique a etapa 1 de [Evidência que muda a decisão](../../../padrao/testes-de-decisao.md).
 3. As provas do cliente: número e fato dos documentos dele (propostas, apresentação, plano de negócios, casos), tirados antes da pesquisa web (`_fonte/provas-cliente.md`).
 4. Pesquisa externa atual, nesta ordem: fonte oficial, consultoria ou imprensa especializada, estimativa V4, sempre com fonte e ano (`skills/pesquisa-mercado/fontes.md`).
 5. Preço e posicionamento dos concorrentes efetivamente confirmados, escolhidos pela regra "Concorrentes certos"; falta de nome ou preço vira verificação, sem preencher vagas.

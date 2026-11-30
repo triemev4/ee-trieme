@@ -1,6 +1,6 @@
 # Padrões de dores comerciais
 
-Consulte ao ler o processo da S4. O catálogo ajuda a formular perguntas; o nome do padrão não comprova a dor. Só apresentar quando houver fato, fonte/data, impacto sustentado e ação com dono e prazo. Ligue ao nó do processo e à restrição na ficha. Use até cinco dores na apresentação; preserve as demais e suas evidências no detalhe.
+Consulte ao ler o processo da S4 ou o acompanhamento Pocket. O catálogo ajuda a formular perguntas. Apresente fatos com fonte e data, impacto sustentado e ação com dono e prazo. Ligue ao nó do processo e à restrição na ficha. Use até cinco dores na apresentação e preserve as demais no detalhe.
 
 | Padrão | Sinal a investigar | Pergunta que confirma ou descarta | Ação possível, sujeita ao diagnóstico |
 |---|---|---|---|
@@ -12,5 +12,8 @@ Consulte ao ler o processo da S4. O catálogo ajuda a formular perguntas; o nome
 | Proposta sem mesa | Proposta circula sem decisor ou retorno | Quem avalia e quando a proposta será discutida? | Marcar conversa de decisão e registrar participantes |
 | Operação engole a venda | Execução interrompe sistematicamente prospecção ou retorno | Qual tarefa consome o tempo previsto para vender? | Rever carga e papéis; dimensionar capacidade antes de aumentar demanda |
 | Contrato sem ponte | Venda fecha sem passagem para implantação | Quem recebe o cliente e confirma o que foi prometido? | Testar passagem com escopo, dono, início e confirmação do cliente |
+| PDV com exposição vazia | Produto em estoque e ausente da gôndola | A loja tinha estoque, quem repõe e quanto tempo levou para chegar à gôndola? | Designar responsável, testar a reposição no ponto e registrar disponibilidade |
+| Fila de propostas em Inside Sales | Demanda qualificada espera orçamento | Quanto tempo espera cada proposta elegível e em qual etapa se acumula trabalho? | Dimensionar capacidade e testar rotina de orçamento com prazo antes de aumentar a demanda |
+| Frete percebido tarde no e-commerce | Abandono maior onde o frete encarece o pedido | O custo aparece quando, em quais regiões e para quais carrinhos? | Testar exibição antecipada e acompanhar pedidos pagos e contribuição na base comparável |
 
 Uma evidência pode descartar o padrão. Registre a revisão em Decisões por encontro, preservando a fonte e retirando a recomendação substituída da execução.

@@ -7,6 +7,8 @@ argument-hint: "[Nome do cliente]"
 
 # Diagnóstico de Marketing · Semana 3
 
+Antes de preparar material, aplique [Modalidade e comandos diretos](../estruturacao-estrategica/modalidade.md) com o comando `diagnostico-marketing`.
+
 Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome em minúsculas, sem acento, com hífens; `<semana>` = `<cliente>/3. Diagnóstico de Marketing`. O que vai em cada tela está no esqueleto da semana; aqui ficam os passos e os comandos.
 
 **O que a semana entrega:** leitura por evidência das frentes de marketing, prioridade e ação por frente, e um forecast que usa a base disponível. O formato e a quantidade de cenários dependem da qualidade das referências e da pergunta econômica.
@@ -47,7 +49,7 @@ A auditoria e os anúncios dos concorrentes são independentes: rode os dois ao 
   ```
   python -X utf8 "<home do consultor>/.claude/skills/espionar-concorrente-pro/scripts/main.py" --name "<concorrente>" --no-headless --max-ads 6 --skip-analyze --output-base "<semana>/_fonte/anuncios" "<URL da Biblioteca>"
   ```
-- **Exportação de 90 dias** do Meta e do Google (CSV ou XLSX), quando houver: passe ao script sem abrir. Ele soma gasto, resultados, custo por resultado e divisão por canal e grava em Números-fonte.
+- **Exportação de 90 dias** do Meta e do Google (CSV ou XLSX), quando houver: passe ao script. Preserve gasto e custo por evento conhecido. Use o tipo informado na exportação ou `--unidade-resultado-canal "Meta=lead"` quando a homogeneidade estiver documentada. Consolide canais só após conferir evento, janela, regra de contagem e ausência de sobreposição. Se aparecer aviso sobre métrica antiga, revise seu ID e os usos no forecast.
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/calcular.py" --midia "<exportação do Meta>" "<exportação do Google>" --canal "Meta" "Google" --ficha "<cliente>/<Nome>.md" --periodo "últimos 90 dias" --por-campanha --saida "<semana>/_fonte/midia.resultado.json"
   ```
@@ -55,6 +57,8 @@ A auditoria e os anúncios dos concorrentes são independentes: rode os dois ao 
 **Pronto quando:** `auditoria.md` existe, evidências dos anúncios identificados estão em `_fonte/anuncios` (ou em prints feitos à mão), e a exportação, quando disponível, está em Números-fonte. Ausência de histórico próprio fica registrada sem ser confundida com ausência de referência de mercado.
 
 ## 4. Forecast pela base disponível
+Se a decisão for aumentar verba, use [Teto de aquisição e pedidos necessários](../../padrao/teto-aquisicao.md). Concilie evento com CRM, ERP ou PDV antes de projetar o efeito.
+
 Defina primeiro a função e prioridade das frentes; depois faça o forecast. Separe verba disponível, histórico do cliente, referência de custo, hipótese de conversão, cenário condicional e resultado observado. Ausência de histórico não elimina uma referência defensável; dado com `valor: null` ou de prova fraca fica fora de número decisivo. Escolha apenas os cenários que os dados e a decisão sustentam; não preencha três cenários por padrão. Sem base para retorno numérico, apresente teste, verba/limite disponível e condição de avanço. O forecast e qualquer outra conta vão em `<semana>/_fonte/contas.json`; grave com Write e rode o script:
 ```json
 {"contas": [{"dado": "Leads por mês, cenário conservador", "formula": "verba / custo", "unidade": "leads",

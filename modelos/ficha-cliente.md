@@ -3,6 +3,7 @@ cliente: "{{NOME}}"
 etapa: Pasta criada
 proxima_data: a confirmar
 formato: a confirmar
+modalidade_ee: {{MODALIDADE_EE}}
 setor: a confirmar
 maturidade: a confirmar
 decisor: a confirmar
@@ -17,7 +18,8 @@ Ficha do cliente: única fonte de contrato, dados, números, meta e status. Uso 
 Medição e ensaios com o cliente simulado ficam fora da ficha, em `_ensaios-internos/registro.md` (modelo: `modelos/registro-interno.md`).
 Preencha na ordem das seções. Pessoas por função (nome só na Nota de preparo).
 Campo sem resposta recebe "pendente · dono · data", nunca um valor presumido.
-formato = E-commerce, PDV ou Inside Sales (primário; secundário, se houver, após "+"). nda = não informado, solicitado ou assinado. setor = o mesmo nome da pasta em `base/<setor>/` (ex.: saude-b2g), ou um nome novo para o curador.
+formato = E-commerce, PDV ou Inside Sales (primário; secundário, se houver, após "+"). modalidade_ee = pocket ou normal, confirmada no cadastro. nda = não informado, solicitado ou assinado. setor = o mesmo nome da pasta em `base/<setor>/` (ex.: saude-b2g), ou um nome novo para o curador.
+O cadastro Pocket aplica as seções de `skills/ee-pocket/references/ficha-pocket.md` antes de gravar o arquivo.
 -->
 
 ## Status

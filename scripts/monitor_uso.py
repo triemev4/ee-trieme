@@ -54,12 +54,16 @@ PARTIDA_HANDOFF = 1.5
 PARTIDA_ENSAIO = 0.25       # por encontro das Semanas 2 a 5 (4 x 0,25 = 1 h)
 SEM_ETAPA = "outros"
 NOME[SEM_ETAPA] = "Sem etapa reconhecida"
-ORDEM = [k for k, _, _ in ETAPAS] + [SEM_ETAPA]
+NOME.update(M.ETAPAS_POCKET)
+ORDEM = [k for k, _, _ in ETAPAS] + list(M.ETAPAS_POCKET) + [SEM_ETAPA]
 
 
 def chave_da_etapa(texto):
     """Etapa canônica de um rótulo do registro ('Kick-Off', 'Pós-Kickoff', 'Ensaio S2 r1', 'Retrabalho: deck')."""
     t = M.sem_acento(texto)
+    for chave, rotulo in M.ETAPAS_POCKET.items():
+        if t == M.sem_acento(rotulo) or t.startswith(chave):
+            return chave
     if t.startswith("retrabalho"):
         return "retrabalho"
     if t.startswith("ensaio"):
@@ -232,11 +236,20 @@ def carregar(raiz, filtro=None):
         if not registro.is_file() and M.achar_ficha(pasta) is None:
             continue
         nome = M.nome_do_cliente(pasta)
+        ficha = M.achar_ficha(pasta)
+        texto_ficha = ficha.read_text(encoding="utf-8-sig") if ficha else ""
+        modalidade = M.yaml_da_ficha(texto_ficha).get("modalidade_ee")
+        inaplicaveis = set()
+        for linha in M.secao(texto_ficha, "Status").splitlines():
+            passo = re.match(r"^- \[[xX]\] (pocket-[a-z]+) · .+ · inaplicavel$", M.sem_acento(linha))
+            if passo:
+                inaplicaveis.add(passo.group(1))
         texto = registro.read_text(encoding="utf-8-sig") if registro.is_file() else ""
         horas, handoff = horas_registradas(texto)
         handoff = handoff or (pasta / "Handoff").is_dir()   # o guia de encerramento renomeia a pasta com Executar
         clientes.append({"nome": nome, "pasta": pasta.name, "sessoes": sessoes_do_registro(texto, nome),
-                         "horas": horas, "handoff": handoff, "tem_registro": registro.is_file()})
+                         "horas": horas, "handoff": handoff, "tem_registro": registro.is_file(),
+                         "modalidade": modalidade, "inaplicaveis": inaplicaveis})
     if filtro:
         f = M.sem_acento(filtro)
         exatos = [c for c in clientes if M.sem_acento(c["nome"]) == f or M.sem_acento(c["pasta"]) == f]
@@ -320,6 +333,11 @@ def tempo_do_cliente(c):
         claude[r["chave"]] += r["Ativa (min)"] / 60
     res = {}
     for k in ORDEM:
+        if c.get("modalidade") == "pocket":
+            if k not in M.ETAPAS_POCKET and k not in ("passagem", "retrabalho", SEM_ETAPA):
+                continue
+        elif k in M.ETAPAS_POCKET:
+            continue
         reg = c["horas"].get(k, {"horas": 0.0, "itens": []})
         partida = PARTIDA_HANDOFF if k == "encerramento" and c["handoff"] else PARTIDA.get(k, 0.0)
         lancados = [i for i in reg["itens"] if i[1] == MEDIDO]
@@ -330,14 +348,18 @@ def tempo_do_cliente(c):
         faltando = [rot for rot, e, _ in reg["itens"] if e == NAO_MEDIDO]
         if not reg["itens"] and k not in ("retrabalho", SEM_ETAPA):
             faltando = ["sem linha no registro"]
-        res[k] = {"partida": partida, "registrado": reg["horas"], "situacao": situacao(reg["itens"]),
-                  "faltando": faltando,
+        inaplicavel = k in c.get("inaplicaveis", ())
+        res[k] = {"partida": partida, "registrado": reg["horas"],
+                  "situacao": "inaplicável" if inaplicavel else situacao(reg["itens"]),
+                  "faltando": [] if inaplicavel else faltando,
                   "ilegiveis": [rot for rot, e, _ in reg["itens"] if e == ILEGIVEL],
                   "claude_h": claude.get(k)}
     return res
 
 
 def _texto_registrado(d):
+    if d["situacao"] == "inaplicável":
+        return "—"
     if d["situacao"] == NAO_MEDIDO:
         return "não medido"
     return h(d["registrado"]) + (" (parcial)" if d["situacao"] == PARCIAL else "")
@@ -356,10 +378,16 @@ def relatorio_tempo_cliente(c):
                f"Sessões com o Claude: {h(claude_total)} h ativas (medido sozinho; não somar às horas do consultor).")
     rows = []
     for k, d in t.items():
-        diferenca = dif(d["registrado"] - d["partida"]) if d["situacao"] == MEDIDO else "—"
-        rows.append([NOME[k], h(d["partida"]) if k not in ("retrabalho", SEM_ETAPA) else "—", _texto_registrado(d),
-                     diferenca, h(d["claude_h"]) if d["claude_h"] is not None else "não medido", d["situacao"]])
-    total_partida = sum(PARTIDA.values()) + (PARTIDA_HANDOFF - PARTIDA["encerramento"] if c["handoff"] else 0)
+        tem_partida = k in PARTIDA and k != "retrabalho"
+        diferenca = dif(d["registrado"] - d["partida"]) if d["situacao"] == MEDIDO and tem_partida else "—"
+        tempo_claude = h(d["claude_h"]) if d["claude_h"] is not None else "não medido"
+        if d["situacao"] == "inaplicável" and d["claude_h"] is None:
+            tempo_claude = "—"
+        rows.append([NOME[k], h(d["partida"]) if tem_partida else "—", _texto_registrado(d),
+                     diferenca, tempo_claude, d["situacao"]])
+    total_partida = sum(PARTIDA[k] for k in t if k in PARTIDA)
+    if "encerramento" in t and c["handoff"]:
+        total_partida += PARTIDA_HANDOFF - PARTIDA["encerramento"]
     rows.append(["**Total**", h(total_partida), h(sum(d["registrado"] for d in t.values())), "—", h(claude_total), ""])
     out += ["", R.tabela(["Etapa", "Partida (h)", "Registrado (h)", "Diferença", "Com o Claude (h ativas)",
                           "Situação"], rows)]
@@ -382,7 +410,7 @@ def relatorio_tempo_todos(clientes):
                "é a média de quem teve sessão na etapa; não somar às horas do consultor.")
     rows = []
     for k in ORDEM:
-        ds = [t[k] for t in por_cliente.values() if k in t]
+        ds = [t[k] for t in por_cliente.values() if k in t and t[k]["situacao"] != "inaplicável"]
         if not ds:
             continue
         completas = [d for d in ds if d["situacao"] == MEDIDO]

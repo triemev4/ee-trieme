@@ -7,6 +7,8 @@ Fica em `_ensaios-internos/registro.md`, fora da ficha, para a ficha ser lida se
 
 ## Medição
 
+Na Pocket, registre as horas por identificador da etapa (`pocket-mercado`, `pocket-oferta`, `pocket-lp`, `pocket-acompanhamento`, `pocket-final`, `pocket-kickoff` ou `pocket-encerramento`) na tabela Atividade. A ficha informa se a etapa da LP é inaplicável. A referência de partida abaixo é da EE Normal.
+
 <!--
 O que não foi medido fica "não medido", nunca estimado como fato. Estimativas de partida; o real substitui.
 Partida (h): passagem da venda 1 · pré-Kickoff 3 · Kickoff reunião 1,5 e pós 1,5 · Semanas 2 a 4: preparo 6, reunião 1,5, pós 1 · criação 6 · ensaio 0,25 por encontro das Semanas 2 a 5 · mesa 0,5 · Semana 5: 5, 1,5 e 1 · encerramento 0,5 (Handoff 1,5). Total 48 h (49 h com Handoff).

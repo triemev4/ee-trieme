@@ -7,6 +7,8 @@ argument-hint: "[Nome do cliente]"
 
 # Kickoff · Semana 1
 
+Antes de preparar material, aplique [Modalidade e comandos diretos](../estruturacao-estrategica/modalidade.md) com o comando `kick-off`.
+
 Sem o nome, pergunte. `<pasta>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome em minúsculas, sem acento, com hífens. O que vai em cada tela está no esqueleto da semana; aqui ficam os passos e os comandos.
 
 **O que a semana entrega:** antes da reunião, o deck e a nota de preparo; depois, a ficha com dados mínimos, meta, direcionamento inicial e restrição como hipótese, o Registro do Kickoff e a mensagem. A matriz Contrato da ficha define o que será entregue; o deck não promete itens fora dela.

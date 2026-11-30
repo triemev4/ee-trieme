@@ -38,7 +38,7 @@ Referência visual: <só no briefing>
 ```
 
 - Ângulos: termo direto (a palavra que o comprador digita), dor operacional, ganho ou crescimento, comparação implícita (sem citar concorrente), prova ou origem, auto-diagnóstico (a pergunta que só quem tem o problema responde "sim").
-- Use a quantidade da matriz: referência padrão 3, pocket LP; confirme com contrato, preservando qualquer obrigação distinta. As peças usam ângulos distintos e cada uma funciona sozinha.
+- Use a quantidade contratada na matriz. Cada peça usa um ângulo próprio e funciona sozinha.
 - Não vira criativo: frase institucional, trocadilho com a marca, manifesto de missão.
 - O termo que o comprador digita aparece no criativo de termo direto e, com LP contratada, na primeira frase da landing page.
 

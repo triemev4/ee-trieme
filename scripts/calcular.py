@@ -825,6 +825,7 @@ def linha_conta(dado, valor, unidade, origem, **kw):
 
 ETAPA = ["etapa do funil", "estagio do funil", "pipeline stage", "deal stage", "etapa", "estagio", "fase", "stage", "funil"]
 STATUS = ["desfecho", "status do negocio", "status da oportunidade", "deal status", "status", "situacao"]
+ID_OPORTUNIDADE = ["id da oportunidade", "id do negocio", "id oportunidade", "deal id", "opportunity id", "id"]
 ABERTO = {"aberto", "aberta", "open", "em aberto", "em andamento", "in progress"}
 QTD = {"quantidade", "qtd", "qtde", "total", "count", "contagem", "leads", "negocios", "oportunidades", "deals", "volume", "numero de leads"}
 MOTIVO = {"motivo", "motivo de perda", "motivo da perda", "motivo perda", "motivo de perda do negocio", "razao", "razao da perda",
@@ -863,6 +864,12 @@ def receita_funil(caminho, a):
         raise ErroConta("--acumulado requer --ordem com as etapas comerciais na sequência, por exemplo --ordem Lead,Proposta")
     cab, corpo = linhas_de_dados(linhas, achar_cabecalho(linhas, set(ETAPA + STATUS)))
     ie, ids = coluna(cab, ETAPA), coluna(cab, STATUS)
+    cab_normalizado = [sem_acento(c) for c in cab]
+    identificador = next((cab_normalizado.index(c) for c in ID_OPORTUNIDADE if c in cab_normalizado), None)
+    if identificador is not None:
+        chaves = [celula(linha, identificador) for linha in corpo if celula(linha, identificador)]
+        if len(chaves) != len(set(chaves)):
+            raise ErroConta("IDs repetidos na exportação. Para uma foto, use uma linha por oportunidade na data de corte.")
     avisos = []
     if ie is None:
         if a.acumulado:

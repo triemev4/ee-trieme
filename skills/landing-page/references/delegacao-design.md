@@ -4,16 +4,16 @@ O coordenador é o assistente que executa `landing-page`. O especialista é `age
 
 ## Quando chamar
 
-- `direcao`: LP no escopo, S3 encerrada, briefing e copy preparados, direção ainda por propor. O especialista escreve `DESIGN.md` antes da rodada consolidada de validação do consultor. Não depende do MCP.
+- `direcao`: protótipo apto a avançar conforme a modalidade, briefing e copy preparados e direção ainda por propor. O especialista escreve `DESIGN.md` antes da rodada consolidada de validação do consultor. Essa etapa funciona sem MCP.
 - `prototipo`: briefing, copy e direção validados, geração ou correção visual necessária. Encaminhe a decisão já existente, sem repetir a pergunta. Se houver mudança comercial, o coordenador reconcilia ficha/briefing/copy antes da delegação.
-- Fora do escopo, decisão ausente, S3 ainda aberta, entrega somente de briefing ou instalação do MCP: o coordenador segue o ramo correspondente do guia; não inicia geração pelo especialista.
+- Se faltarem escopo confirmado, pré-requisito da modalidade ou conexão ao MCP para gerar, o coordenador segue o ramo correspondente do guia. O briefing contratado é preparado pelo coordenador.
 
 ## Tarefa enviada
 
 Passe caminhos absolutos e este contexto curto; arquivos são lidos pelo especialista, não copiados por inteiro na conversa:
 
 - Raiz do pacote; modo; cliente/slug; caminho de `briefing.md`, `copy.json`, `DESIGN.md` (existente ou a criar), links e capturas da régua do nicho e ativos autorizados. Referências podem estar no briefing; nenhum arquivo adicional é obrigatório só para preencher o protocolo.
-- Objetivo, comprador, ação, pós-clique e limites da oferta; fonte/data das decisões validadas ou indicação explícita de cenário fictício autorizado. Não declare aprovação humana em um teste sintético.
+- Modalidade, confirmação de que o protótipo pode avançar, objetivo, comprador, ação, pós-clique e limites da oferta. Cite fonte e data das decisões validadas ou identifique o cenário fictício autorizado. Não declare aprovação humana em um teste sintético.
 - Pastas exatas de trabalho e entrega. `stitch.json` e `revisao.md`, quando existentes; projeto/tela atuais; defeito ou mudança que motivou a retomada.
 - Liberdade visual dentro da direção; o que exige voltar ao coordenador. Limite de refinamento conforme o caso: no piloto, uma geração e até duas edições focadas; em retomada, não há nova geração por padrão.
 - Ferramentas disponíveis para Stitch e navegador; restrições de rede/arquivos; comando de conferência mecânica já resolvido se for útil durante a execução.
@@ -40,4 +40,4 @@ O especialista devolve, de forma curta:
 
 `revisao.md` preserva os achados do especialista e recebe a conferência estratégica do coordenador. Falta de copy/direção validada retorna como pendência; não é resolvida inventando aprovação. Falta de MCP no modo protótipo volta à configuração; timeout consulta IDs antes de repetir; indisponibilidade de navegador deixa inspeção pendente. O especialista nunca marca a LP como entregue.
 
-Depois do retorno, o coordenador confere os arquivos, inclusive textos acrescentados pelo Stitch, resolve as pendências e segue os passos 4 e 5 de `landing-page`. Ele gera o comprovante final e solicita aceite daquela revisão ao consultor. Não execute os dois sobre os mesmos arquivos ao mesmo tempo.
+Depois do retorno, o coordenador confere os arquivos, inclusive textos acrescentados pelo Stitch, resolve as pendências e executa a conferência do `landing-page`. Ele gera o comprovante final e pede o aceite do consultor pelo fluxo da modalidade. Execute a revisão do especialista e a do coordenador em sequência.

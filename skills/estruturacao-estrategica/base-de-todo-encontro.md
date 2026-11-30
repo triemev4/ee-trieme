@@ -74,11 +74,11 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 
 ## B10 · Premissas do projeto
 - Um consultor só. Entregáveis: só os itens de Contrato na ficha; o que não está lá entra por contrato ou aditivo, escrito na matriz.
-- Os 5 nomes, nesta ordem: Kickoff · Pesquisa de Mercado · Diagnóstico de Marketing · Diagnóstico Comercial · Planejamento Estratégico + Entregáveis. O cronograma mostrado ao cliente usa os 5, com "estamos aqui" na semana atual.
+- Na Normal, os 5 encontros são Kickoff · Pesquisa de Mercado · Diagnóstico de Marketing · Diagnóstico Comercial · Planejamento Estratégico + Entregáveis. Na Pocket, use as etapas, o calendário e o resumo do guia `skills/ee-pocket/`. Nas duas modalidades valem as regras comuns de fonte, evidência, escopo, revisão e envio.
 - Ferramentas que o cliente já usa podem ser nomeadas como fatos, com fonte. A recomendação define a capacidade necessária; opções de fornecedores e preços ficam separadas do diagnóstico e levam fonte, data e condição. Não apague ferramenta existente para manter uma recomendação genérica.
 - Fora do padrão: Jobs-to-be-Done; SWOT e Pitch no Kickoff. Marketing baseado em contas (ABM) é uma frente possível, não uma exceção: registre-a como modo `conta` ou `combinado` e justifique por mercado B2B, qualidade/valor dos compradores, contas identificáveis e acessíveis, economia da abordagem e capacidade de atendimento. Demanda por busca e ABM podem coexistir quando têm papéis distintos.
 - `referencias/layout/` é só referência de layout; conteúdo e sequência vêm do cliente e do esqueleto.
-- Calendário: o combinado com o cliente. Data final do contrato antes do último encontro: a diferença é formalizada por escrito antes da Semana 2, com os entregáveis e o critério de aceite de cada um. Os 5 encontros continuam 5.
+- Calendário: o combinado com o cliente. Na Normal, formalize antes da Semana 2 eventual diferença entre a data final do contrato e o último encontro, com os entregáveis e seus critérios de aceite. Na Pocket, faça essa conferência na passagem da venda antes de iniciar a etapa afetada.
 - Pós-venda e implantação são uma tela da Semana 4; reunião de processos só por aditivo.
 - Vai ao cliente: HTML da pauta e Registro do Kickoff; HTML e DOCX das Semanas 2 a 5; os entregáveis da matriz; o Planejamento do Executar, quando houver. Fica interno: ficha, nota de preparo, ensaios, análise bruta, DOCX do deck do Kickoff, Documento de Handoff.
 - O porquê de cada premissa: `docs/decisoes/`.

@@ -7,6 +7,8 @@ argument-hint: "[Nome do cliente]"
 
 # Pesquisa de Mercado · Semana 2
 
+Antes de preparar material, aplique [Modalidade e comandos diretos](../estruturacao-estrategica/modalidade.md) com o comando `pesquisa-mercado`.
+
 Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome em minúsculas, sem acento, com hífens; `<semana>` = `<cliente>/2. Pesquisa de Mercado`. O que vai em cada tela está no esqueleto da semana; aqui ficam os passos e os comandos.
 
 **O que a semana entrega:** um deck que defende uma ideia central sobre o mercado do cliente, com números que abrem na fonte, escrito para um dono de negócio que não é de marketing.

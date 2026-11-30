@@ -1,0 +1,5 @@
+# Plano de acompanhamento Pocket
+
+Parta da oferta aceita e do estado contratual da LP. Ofereça uma ação executável quando for suficiente. Ligue a ação desejada do comprador a um resultado do negócio, com definição, local da leitura, responsável e período. Exemplo fictício de Inside Sales: o Comercial lê semanalmente no CRM as reuniões qualificadas realizadas que vieram de orçamentos da oferta, comparando com o registro do mês anterior. Combine o que a observação faria mudar na prioridade.
+
+Em `cliente`, preencha `prioridade`, `acao`, `responsavel`, `prazo`, `cadencia`, `sinal`, `fonte_medida` e `criterio_revisao`. Inclua `responsavel_leitura` e `periodo` se diferentes da execução. Se faltar acesso à LP, registre `condicao_lp` para as tarefas dependentes. Use `marco` para uma entrega datada conforme o contrato. Qualifique `verba` e `limite` com as fontes e os dados conhecidos. Uma decisão de escala com contribuição, reserva e incremento sustentados se apoia na [calculadora](../../../scripts/calcular.py). Sem essa base, priorize um teste com condição de revisão e sem retorno presumido. [Testes de decisão](../../../padrao/testes-de-decisao.md)

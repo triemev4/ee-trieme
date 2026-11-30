@@ -60,7 +60,9 @@ claude plugin install ee-trieme@ee-trieme --scope user
 2. Crie uma pasta de trabalho `EE/` separada do checkout do plugin. No Orca, abra essa pasta como espaço de trabalho. Se o Orca exigir um repositório, inicialize um repositório Git local nessa pasta, sem adicionar remoto; mantenha dados de clientes fora do checkout público do plugin.
 3. Inicie o Claude Code nessa pasta de trabalho, execute `/ee-trieme:instalar` e acompanhe a prévia de alterações apresentada pelo assistente.
 4. Depois da instalação, feche e reabra a sessão do Claude Code dentro da pasta `EE/` para carregar as instruções e permissões locais.
-5. Para abrir o primeiro projeto, execute `/ee-trieme:novo-cliente <Nome>`.
+5. Para abrir um projeto, execute `/ee-trieme:novo-cliente <Nome>` e confirme Pocket ou Normal. Use `/ee-trieme:estruturacao-estrategica <Nome>` para retomar o trabalho pela etapa registrada na ficha.
+
+A Normal tem cinco encontros. A Pocket trabalha mercado, oferta, LP conforme a matriz, acompanhamento e resumo executivo. A modalidade organiza o trabalho. O contrato define prazo, encontros e entregáveis em cada projeto.
 
 O instalador orienta a dependência Python do pacote e verifica a instalação. Recursos opcionais, como Stitch, Playwright e OCR, são configurados apenas quando o fluxo correspondente for usado.
 

@@ -1,15 +1,23 @@
 ---
 name: landing-page
-description: "Encaminha o trabalho de landing page de um cliente conforme a modalidade e o contrato. Na EE Normal, produz, retoma ou revisa a peça contratada, incluindo o protótipo via Stitch."
+description: "Encaminha o trabalho de landing page de um cliente conforme a modalidade e o contrato. Produz, retoma ou revisa protótipos expressamente contratados."
 ---
 
 # Landing page
 
-`<cliente>` é a pasta do projeto em `EE/Clientes/`. Antes de escolher tarefa, pasta ou verificador, leia `modalidade_ee: pocket|normal` no cabeçalho da ficha desse cliente. Para `pocket`, encaminhe ao marco de LP em [ee-pocket](../ee-pocket/SKILL.md) e use a matriz daquele projeto. Em ficha legada, siga a regra de confirmação de modalidade do [maestro](../estruturacao-estrategica/SKILL.md) antes de produzir. Com `normal`, siga os passos abaixo.
+`<cliente>` é a pasta do projeto em `EE/Clientes/`. Antes de escolher tarefa, pasta ou verificador, leia `modalidade_ee: pocket|normal` no cabeçalho da ficha desse cliente. Para pedido direto em `pocket`, encaminhe ao marco de LP em [ee-pocket](../ee-pocket/SKILL.md) e use a matriz daquele projeto. Quando o marco Pocket indicar produção contratada, retome diretamente em [Protótipo contratado na Pocket](#protótipo-contratado-na-pocket). Em ficha legada, siga a regra de confirmação de modalidade do [maestro](../estruturacao-estrategica/SKILL.md) antes de produzir.
+
+## Protótipo contratado na Pocket
+
+Consulte a matriz e o Controle Pocket na ficha. Prossiga com `pocket-lp` quando a matriz registrar `lp: producao`, a divergência de escopo estiver resolvida com o instrumento registrado em `resolucao` e a oferta de `pocket-oferta` tiver revisão aprovada. Se faltar o instrumento, retome a passagem da venda. Se faltar aprovação da oferta, retome a etapa de oferta.
+
+Defina `<entrega>` como `<cliente>/Pocket` e `<trabalho>` como `<entrega>/_fonte/pocket-lp/prototipo`. Use a pesquisa e a oferta Pocket aprovadas, suas fontes e as decisões vigentes sobre a ação do comprador. A partir daí execute [briefing e copy](#2-briefing-e-copy), [geração](#3-gerar-e-refinar-no-stitch) e [conferência](#4-conferir-a-revisão). O HTML e seus recursos ficam em `<entrega>/Entregaveis/`, com o arquivo `landing-page-<slug>.html`.
+
+Leve de volta a `pocket-lp` o comprovante da conferência e seu SHA-256. Prepare o [`registro_lp` comum](references/registro-e-teste.md) com `modalidade_ee: pocket`, `tipo: producao`, `status: concluida`, a referência da matriz em `contrato` e o HTML em `arquivo`, relativo à raiz do cliente. Registre a revisão com `revisar`, execute `validar`, apresente a peça conferida e registre `aprovar` após o aceite do consultor. Discussão de publicação ou integração segue o escopo de execução aprovado.
+
+## 1. Decisão e próximo trabalho na Normal
 
 Na Normal, `<entrega>` é `<cliente>/5. Planejamento Estratégico + Entregáveis` e `<trabalho>` é `<entrega>/_fonte/landing-page`. O protótipo é entregue em `<entrega>/Entregaveis/landing-page-<slug>.html`, com recursos locais ao lado. Use esses caminhos mesmo ao criar a LP antes da S5.
-
-## 1. Decisão e próximo trabalho
 
 Leia a ficha por seção:
 ```
@@ -29,11 +37,13 @@ Na S1, pergunte ao consultor: **"Esta EE inclui entrega de protótipo de landing
 
 Fases internas: `decisão pendente`, `insumos`, `preparo`, `protótipo`, `revisão necessária`, `conferida`. Não substituem os status contratuais da matriz. Ausência do MCP limita a geração; os outros trabalhos e encontros continuam. Pendência interna não vira "pendência do cliente" no encerramento.
 
+Para o briefing Normal, use os insumos limpos, ICP, Posicionamento (PUV em decks anteriores) e provas da S2, a auditoria e os canais da S3 e as decisões da S4 conforme forem validadas.
+
 ## 2. Briefing e copy
 
-Leia [pesquisa-e-copy.md](references/pesquisa-e-copy.md). Use insumos limpos, ICP, Posicionamento (PUV em decks anteriores) e provas da S2, auditoria/canais da S3 e decisões vigentes da S4. O fundamento do posicionamento precisa existir antes da LP mesmo quando o Manual de Copy não faz parte do contrato; o manual formaliza um fundamento sustentado, não o inaugura. Contratante da EE e comprador da oferta são pessoas distintas. Reaproveite a pesquisa existente; busque apenas o que falta para escolher linguagem, composição e prova. Você coleta os links e as capturas de 1440 e 390 px da régua do nicho (concorrentes da S2 com site, completados até 3 com sites do nicho); o designer só lê.
+Leia [pesquisa-e-copy.md](references/pesquisa-e-copy.md). Use o ICP, o fundamento da oferta, as provas e as decisões vigentes da modalidade. O fundamento do posicionamento precisa existir antes da LP. Quando contratado, o Manual de Copy formaliza esse fundamento. Contratante da EE e comprador da oferta são pessoas distintas. Reaproveite a pesquisa existente e busque o que falta para escolher linguagem, composição e prova. O coordenador coleta os links e as capturas de 1440 e 390 px da régua do nicho.
 
-Grave `<trabalho>/briefing.md` e `<trabalho>/copy.json`. Para protótipo com S3 encerrada e direção ainda por propor, leia [delegacao-design.md](references/delegacao-design.md) e chame `ee-trieme:designer-lp-stitch` no modo `direcao`, passando a raiz resolvida `${CLAUDE_PLUGIN_ROOT}` e os caminhos absolutos. O especialista escreve `<trabalho>/DESIGN.md`, com a régua e a Assinatura; copy que trava a ideia é ajustada antes da validação. Direção já validada é reaproveitada; entrega somente de briefing permanece com o coordenador, no nível contratado.
+Grave `<trabalho>/briefing.md` e `<trabalho>/copy.json`. Quando o protótipo já puder avançar pela modalidade e a direção ainda estiver por propor, leia [delegacao-design.md](references/delegacao-design.md) e chame `ee-trieme:designer-lp-stitch` no modo `direcao`, passando a raiz resolvida `${CLAUDE_PLUGIN_ROOT}` e os caminhos absolutos. O especialista escreve `<trabalho>/DESIGN.md`, com a régua e a Assinatura. Se a copy impedir a ideia, ajuste-a antes da validação. Reaproveite a direção já validada. Entrega somente de briefing permanece com o coordenador, no nível contratado.
 
 O consultor valida objetivo, copy e direção na mesma rodada de perguntas da etapa; decisões já registradas não são perguntadas novamente. Sem prova para uma promessa, reescreva dentro do sustentado. Item indispensável ausente vira pendência, não uma afirmação inventada.
 
@@ -64,7 +74,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/conferir_landing_page.py" validar-revisao 
 
 Antes da primeira aprovação, omita `--sha256-esperado` apenas para conferir integridade técnica. Para entrega/reuso aprovado, exija a decisão humana e seu hash na ficha. Mudança de arquivo invalida a conferência; regenerar o comprovante não herda aprovação anterior. Nova decisão relevante da ficha exige reconciliar o briefing mesmo que o arquivo ainda não tenha mudado. Faça nova revisão depois da correção; não atualize apenas o hash para encobrir mudança.
 
-## 5. Registrar e devolver à EE
+## 5. Registrar e devolver à EE Normal
 
 Na ficha, atualize fase interna, caminho e hash SHA-256 do comprovante, validação comercial e decisão do consultor sobre aquela revisão. Nova conferência deixa a aprovação anterior pendente até o consultor confirmar o novo hash. Na matriz, mantenha o status real do entregável. Horas, chamadas, refinamentos e retrabalho vão ao registro interno já existente. Envio é decisão do consultor e usa o arquivo conferido.
 

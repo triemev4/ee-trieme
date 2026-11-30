@@ -7,6 +7,8 @@ model: sonnet
 
 # Mesa com o cliente na cabeceira
 
+Antes de preparar material, aplique [Modalidade e comandos diretos](../estruturacao-estrategica/modalidade.md) com o comando `mesa-cliente`.
+
 Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<pasta>` = `<cliente>/5. Planejamento Estratégico + Entregáveis/`. Nos 3 primeiros clientes a mesa é obrigatória; depois, a calibração de `${CLAUDE_PLUGIN_ROOT}/padrao/rubrica-cliente.md` decide se fica.
 
 ## Antes

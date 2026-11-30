@@ -10,6 +10,8 @@ background: false
 
 # Ensaio com o cliente simulado
 
+Antes de preparar material, aplique [Modalidade e comandos diretos](../estruturacao-estrategica/modalidade.md) com o comando `ensaio-cliente`.
+
 Entrada: $ARGUMENTS (nome do cliente e semana). Cliente não citado e só uma pasta em `Clientes/`: use essa e diga qual numa linha. Sem semana, ou com semana fora de 2 a 5, ou com mais de um cliente possível, devolva "ensaio não rodado: falta cliente ou semana" e pare.
 
 `<cliente>` = `EE/Clientes/<N>. <Nome>`. Pasta da semana: `2. Pesquisa de Mercado`, `3. Diagnóstico de Marketing`, `4. Diagnóstico Comercial` ou `5. Planejamento Estratégico + Entregáveis`. Deck: o HTML da pasta que não começa com `detalhe-` nem com `_`; havendo mais de um, pergunte qual.

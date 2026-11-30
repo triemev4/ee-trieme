@@ -7,6 +7,8 @@ argument-hint: "[Nome do cliente]"
 
 # Encerramento
 
+Antes de preparar material, aplique [Modalidade e comandos diretos](../estruturacao-estrategica/modalidade.md) com o comando `encerramento`.
+
 `/ee-trieme:encerramento <Nome>`. O que fecha e quando está em `esqueleto/encerramento.md`; este guia traz a operação.
 
 ## O que gera

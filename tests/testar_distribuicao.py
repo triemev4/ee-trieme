@@ -63,7 +63,12 @@ def carregar(nome, caminho):
 class DistribuicaoPublica(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.saida = SAIDA.resolve()
+        if SAIDA is None:
+            area = tempfile.TemporaryDirectory(prefix="ee-distribuicao-")
+            cls.addClassCleanup(area.cleanup)
+            cls.saida = Path(area.name).resolve()
+        else:
+            cls.saida = SAIDA.resolve()
         if cls.saida == RAIZ or RAIZ in cls.saida.parents:
             raise ValueError("A saída precisa estar fora do pacote")
         cls.saida.mkdir(parents=True, exist_ok=True)

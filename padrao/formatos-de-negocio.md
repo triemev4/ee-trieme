@@ -136,6 +136,8 @@ As frentes são as mesmas. Mudam o peso (tempo de tela e profundidade) e alguns 
 
 ## 6. Semana 4 · Diagnóstico Comercial (módulos por formato)
 
+Se houver sinal de ruptura de exposição no PDV, fila de propostas em Inside Sales ou frete descoberto tarde no e-commerce, use o sinal, a pergunta e a ação em [Padrões de dores comerciais](dores-comerciais.md). A mesma orientação serve ao acompanhamento Pocket quando o sinal afetar a oferta ou a prioridade.
+
 O nome, o PSE, os Horizontes e o fechamento não mudam. Cada módulo preenche os mesmos lugares do guia (`diagnostico-comercial/SKILL.md`).
 
 | Lugar no guia | Inside Sales | E-commerce | PDV |

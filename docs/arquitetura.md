@@ -19,6 +19,8 @@
 
 O consultor instala o plugin no escopo de usuário e abre uma pasta de trabalho no Claude Code. `/ee-trieme:instalar` prepara nela a estrutura `EE/`, com instruções locais, índice de clientes e configurações. Os comandos seguintes leem as fontes e decisões pertinentes ao projeto, produzem arquivos na pasta de trabalho e usam os scripts para validar formatos ou artefatos.
 
+O cadastro persiste `modalidade_ee` na ficha. O maestro e os comandos produtivos consultam essa escolha antes de selecionar etapa e validador. As etapas Normal seguem os esquemas de semana. A Pocket guarda revisões em `Pocket/_fonte/` e publica localmente o resumo em `Pocket/Entregaveis/` após a preparação. O aceite corresponde à revisão conferida, e o consultor confirma o envio. Os identificadores de etapa Pocket também orientam o painel e a medição.
+
 O plugin é tratado como material de referência. Arquivos específicos de clientes, credenciais e configurações locais ficam fora do plugin. Cada recomendação deve distinguir fatos fornecidos, fontes externas, estimativas, hipóteses e lacunas; um exemplo de documentação nunca é evidência para um projeto.
 
 ## Autoridade e precedência

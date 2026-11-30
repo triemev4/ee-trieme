@@ -1,5 +1,7 @@
 # Esqueleto · Semana 3 · Diagnóstico de Marketing
 
+Para ligação entre evento de aquisição, desfecho em vendas e decisão de escala, use [Evidência que muda a decisão](../../../padrao/testes-de-decisao.md).
+
 Base: `../base-de-todo-encontro.md` (B0 a B13) vale antes deste esqueleto.
 
 **Pergunta do encontro:** os canais atraem, convertem e medem? Onde investir primeiro, quanto e em que ordem?

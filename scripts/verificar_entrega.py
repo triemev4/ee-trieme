@@ -534,7 +534,9 @@ def conferir_visual(arquivo, erros, avisos, semana=None, sem_rede=False):
 def _main():
     ap = argparse.ArgumentParser(description="Verificador de entrega da EE.")
     ap.add_argument("arquivo")
-    ap.add_argument("--semana", type=int, required=True, choices=[1, 2, 3, 4, 5])
+    perfil = ap.add_mutually_exclusive_group(required=True)
+    perfil.add_argument("--semana", type=int, choices=[1, 2, 3, 4, 5])
+    perfil.add_argument("--etapa", choices=["pocket-final"])
     ap.add_argument("--cliente", default="")
     ap.add_argument("--ficha", help="ficha do cliente (<Nome>.md) com a tabela de números-fonte")
     ap.add_argument("--outros-clientes", default="", help="nomes de outros clientes, separados por vírgula")
@@ -543,6 +545,18 @@ def _main():
     ap.add_argument("--conteudo", help="JSON efetivamente usado para gerar S2; ausente preserva _fonte/conteudo.json")
     ap.add_argument("--resultado-json", help="grava resultado estruturado fora do pacote, preservando a saída humana")
     a = ap.parse_args()
+
+    if a.etapa:
+        if not a.ficha:
+            ap.error("--etapa pocket-final exige --ficha")
+        if a.visual or a.conteudo:
+            ap.error("O resumo Pocket usa a conferência de revisão. Os argumentos --visual e --conteudo são das semanas.")
+        verificar_pocket(a)
+        return
+    if a.ficha and Path(a.ficha).is_file():
+        from fluxo_pocket import valor_cabecalho
+        if valor_cabecalho(Path(a.ficha).read_text(encoding="utf-8-sig"), "modalidade_ee") == "pocket":
+            ap.error("Use o perfil Pocket: --etapa pocket-final --ficha <ficha>")
 
     etapas = {"basica": {"status": "nao_realizada", "erros": [], "avisos": []},
               "pesquisa": {"status": "nao_realizada", "motivo": "não aplicável" if a.semana != 2 else "a executar"},
@@ -864,6 +878,24 @@ def _main():
     elif not erros:
         print("  Sem erros. Revisar os avisos.")
     sys.exit(1 if erros else 0)
+
+
+def verificar_pocket(a):
+    from fluxo_pocket import verificar_resumo
+    from manifesto_entrega import gravar_atomico
+
+    erros, avisos = verificar_resumo(Path(a.arquivo), Path(a.ficha))
+    status = "reprovada" if erros else "aprovada"
+    if a.resultado_json:
+        gravar_atomico(a.resultado_json, {"versao": 1, "concluido": True,
+                                        "etapas": {"basica": {"status": status, "erros": erros, "avisos": avisos}},
+                                        "erros": erros, "avisos": avisos, "conclusao_tecnica": status})
+    print(f"Verificação · Pocket · {a.arquivo} · {status}")
+    for erro in erros:
+        print("  ERRO  ", erro)
+    for aviso in avisos:
+        print("  AVISO ", aviso)
+    sys.exit(int(bool(erros)))
 
 
 def main():
