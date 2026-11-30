@@ -1,4 +1,17 @@
-# Verificação da distribuição 1.4.0
+# Verificação da distribuição
+
+## EE Trieme 1.5.0
+
+Em uma cópia exportada do Git, rode a suíte completa e confira o manifesto do marketplace.
+
+```text
+python -B -m unittest discover -s tests -p "testar_*.py"
+claude plugin validate --strict .
+```
+
+Em um perfil de teste do Claude Code, instale o marketplace a partir dessa cópia. Confira o cadastro, a retomada e o fechamento das modalidades Normal e Pocket, incluindo a consulta de uma ficha sem modalidade. Confira também a rastreabilidade dos números, a revisão de cada peça contratada e o documento final. Os exercícios simulados cobrem o comportamento do plugin. A qualidade das recomendações depende das fontes do projeto e a entrega final passa pelo consultor.
+
+## EE Trieme 1.4.0
 
 Verificação em 17/11/2026, com Python 3.12 no Windows. A 1.4.0 acrescenta `/ee-trieme:uso-tokens`, `/ee-trieme:tempo-etapas` e `scripts/monitor_uso.py` (só leitura); o resto do pacote é o da 1.3.0.
 
@@ -10,14 +23,3 @@ Verificação em 17/11/2026, com Python 3.12 no Windows. A 1.4.0 acrescenta `/ee
 Essas verificações demonstram instalação e montagem do pacote; não medem qualidade consultiva, resultado comercial ou tempo economizado. Não foi executada uma EE real para esta publicação. A primeira utilização pela equipe dentro do Orca continua sendo a verificação do ambiente de cada consultor.
 
 Para repetir o teste, instale as dependências de `scripts/requirements.txt` e rode o comando acima. A pasta indicada em `--saida` precisa ficar fora da pasta do plugin.
-
-## Verificações da candidata com EE Pocket
-
-Em uma cópia exportada do Git, rode a suíte completa e confira o manifesto do marketplace:
-
-```text
-python -B -m unittest discover -s tests -p "testar_*.py"
-claude plugin validate --strict .
-```
-
-Em um perfil de teste do Claude Code, instale o marketplace a partir dessa cópia. Confira o cadastro, a retomada e o fechamento das modalidades Normal e Pocket, incluindo a consulta de uma ficha sem modalidade. Confira também a rastreabilidade dos números, a revisão de cada peça contratada e o documento final. Os exercícios simulados cobrem o comportamento do plugin. A qualidade das recomendações depende das fontes do projeto e a entrega final passa pelo consultor.

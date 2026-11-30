@@ -1,7 +1,7 @@
 {
   "name": "ee-trieme",
-  "version": "1.4.0",
-  "description": "Padrão da Estruturação Estratégica (EE) da Trieme & Co: guias das cinco semanas, modelos, gatilhos, scripts de verificação e geradores.",
+  "version": "1.5.0",
+  "description": "Padrão da Estruturação Estratégica (EE) da Trieme & Co para as modalidades Normal e Pocket, com guias, modelos, gatilhos, scripts de verificação e geradores.",
   "author": {
     "name": "Trieme & Co"
   },
