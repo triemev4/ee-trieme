@@ -38,3 +38,5 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/fluxo_pocket.py" aprovar "<ficha.md>" "<et
 ```
 
 Os estados aceitos na consolidação são `aprovado`, `inaplicavel` pela matriz ou `pendencia-tratada` segundo as regras de entrega. Uma aprovação nova que muda a oferta pede revisão dos materiais dependentes. A retomada lê a ficha, inclusive quando você troca de conversa. A escolha do envio e a ação de enviar são do consultor.
+
+Use os comandos para alterar a matriz contratual e o estado das revisões. A ficha também tem campos editáveis para o contexto, fontes e decisões de trabalho. O bloco Controle Pocket é atualizado pela CLI.

@@ -10,7 +10,7 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/verificar_entrega.py" "<html>" --etapa poc
 python "${CLAUDE_PLUGIN_ROOT}/scripts/fluxo_pocket.py" aprovar "<ficha>" pocket-final <revisao> --por "<consultor>"
 ```
 
-Retome `consolidar` com os mesmos insumos após falha de preparação. A revisão final só depende do conjunto aplicável quando chega a hora de consolidar. Peça ao consultor o aceite da revisão identificada antes de preparar o envio. Confira o arquivo, o link que abre, a data e as regras comuns da [base B12](../../estruturacao-estrategica/base-de-todo-encontro.md).
+Repita a preparação com os mesmos insumos e a mesma assinatura após uma falha. A revisão final só depende do conjunto aplicável quando chega a hora de consolidar. Peça ao consultor o aceite da revisão identificada antes de preparar o envio. Confira o arquivo, o link que abre, a data e as regras comuns da [base B12](../../estruturacao-estrategica/base-de-todo-encontro.md).
 
 ## Fechar
 
