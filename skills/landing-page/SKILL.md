@@ -13,7 +13,7 @@ Consulte a matriz e o Controle Pocket na ficha. Prossiga com `pocket-lp` quando 
 
 Defina `<entrega>` como `<cliente>/Pocket` e `<trabalho>` como `<entrega>/_fonte/pocket-lp/prototipo`. Use a pesquisa e a oferta Pocket aprovadas, suas fontes e as decisões vigentes sobre a ação do comprador. A partir daí execute [briefing e copy](#2-briefing-e-copy), [geração](#3-gerar-e-refinar-no-stitch) e [conferência](#4-conferir-a-revisão). O HTML e seus recursos ficam em `<entrega>/Entregaveis/`, com o arquivo `landing-page-<slug>.html`.
 
-Leve de volta a `pocket-lp` o comprovante da conferência e seu SHA-256. Prepare o [`registro_lp` comum](references/registro-e-teste.md) com `modalidade_ee: pocket`, `tipo: producao`, `status: concluida`, a referência da matriz em `contrato` e o HTML em `arquivo`, relativo à raiz do cliente. Registre a revisão com `revisar`, execute `validar`, apresente a peça conferida e registre `aprovar` após o aceite do consultor. Discussão de publicação ou integração segue o escopo de execução aprovado.
+Prepare o [`registro_lp` comum](references/registro-e-teste.md) com `modalidade_ee: pocket`, `tipo: producao`, `status: concluida`, a referência da matriz em `contrato` e o HTML em `arquivo`. Preencha `comprovante.arquivo` com o caminho do `conferencia.json` e `comprovante.sha256` com o `comprovante_sha256` devolvido pelo verificador. Os dois caminhos são relativos à raiz do cliente. Registre a revisão com `revisar`, execute `validar`, apresente a peça conferida e registre `aprovar` após o aceite do consultor. O fechamento e a consolidação conferem novamente o comprovante e os arquivos da revisão. Discussão de publicação ou integração segue o escopo de execução aprovado.
 
 ## 1. Decisão e próximo trabalho na Normal
 

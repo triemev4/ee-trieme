@@ -446,6 +446,8 @@ def rota(ficha, comando):
     if ficha.modalidade == "normal":
         return {"acao": "normal", "etapa": comando, "modalidade_ee": "normal"}
     etapa = comando if comando in ETAPAS_POCKET else ROTAS.get(comando, status["proxima_etapa"])
+    if comando == "plano-final" and ficha.status_etapa(PLANO)["status"] in CONCLUIDOS:
+        etapa = status["proxima_etapa"] or FINAL
     if comando in {"mesa", "ensaio", "mesa-cliente", "ensaio-cliente"}:
         acao = "revisar-internamente"
     elif comando == "landing-page" and ficha.estado.get("divergencia"):
@@ -545,7 +547,7 @@ def contrato_ativo(ficha):
 
 
 def verificar_predecessoras(ficha, etapa):
-    contrato_ativo(ficha)
+    contrato = contrato_ativo(ficha)
     if not ficha.estado.get("kickoff"):
         raise ValueError("Registre a abertura Pocket na ficha.")
     for anterior in ETAPAS[:ETAPAS.index(etapa)]:
@@ -555,9 +557,12 @@ def verificar_predecessoras(ficha, etapa):
             raise ValueError(f"Resolva a etapa {anterior} antes de prosseguir.")
         if status["status"] in {"aprovado", "pendencia-tratada"}:
             aceite = status["aceite"]
-            if sha256(caminho_revisao(ficha, anterior, aceite["revisao"])) != aceite["hash"]:
+            arquivo = caminho_revisao(ficha, anterior, aceite["revisao"])
+            if sha256(arquivo) != aceite["hash"]:
                 raise ValueError(f"A revisão aceita de {anterior} mudou ou está ausente.")
             verificar_evidencias(ficha, aceite.get("evidencias", {}))
+            if anterior == LP and contrato["lp"] == "producao" and status["status"] == "aprovado":
+                verificar_registro_lp(ficha, objeto(arquivo)["registro_lp"])
 
 
 def caminho_revisao(ficha, etapa, revisao):
@@ -624,9 +629,15 @@ def oferta_aprovada(ficha):
     return objeto(caminho_revisao(ficha, OFERTA, item["aceite"]["revisao"]))["cliente"]["oferta"]
 
 
-def validar_lp(ficha, dados, revisao):
+def verificar_registro_lp(ficha, registro):
     from conferir_landing_page import validar_registro
 
+    erros = validar_registro(registro, ficha.projeto)
+    if erros:
+        raise ValueError("Registro de LP inválido: " + " | ".join(erros))
+
+
+def validar_lp(ficha, dados, revisao):
     contrato = contrato_ativo(ficha)
     tipo = contrato["lp"]
     registro = dados.get("registro_lp")
@@ -646,14 +657,15 @@ def validar_lp(ficha, dados, revisao):
         raise ValueError("Use um registro de LP Pocket correspondente à peça na matriz.")
     if registro.get("contrato") != contrato["fonte"]:
         raise ValueError("Identifique a mesma referência usada na matriz contratual.")
-    erros = validar_registro(registro, ficha.projeto)
-    if erros:
-        raise ValueError("Registro de LP inválido: " + " | ".join(erros))
+    verificar_registro_lp(ficha, registro)
     if tipo == "conferencia" and registro["status"] == "concluida" and registro["oferta"] != oferta_aprovada(ficha):
         raise ValueError("Use a mesma oferta da revisão aprovada.")
     peca = registro.get("arquivo")
     captura = registro.get("pagina", {}).get("captura")
     evidencias = {p: sha256(evidencia_local(ficha, p)) for p in (peca, captura) if p}
+    if tipo == "producao" and registro["status"] == "concluida":
+        prova = registro["comprovante"]
+        evidencias[prova["arquivo"]] = prova["sha256"]
     return registro, evidencias
 
 
@@ -735,11 +747,13 @@ def aprovar(ficha, etapa, revisao, por, data, pendencia=None):
         validar_pendencia(ficha, pendencia)
     elif not validacao["aprovavel"]:
         raise ValueError("O registro pendente ainda não tem evidência para aceite da peça.")
+    registro_lp = validacao.get("registro_lp", {})
+    if etapa == LP and registro_lp.get("tipo") == "producao" and registro_lp["status"] == "concluida":
+        verificar_registro_lp(ficha, dados["registro_lp"])
     antigo = item.get("aceite")
     if antigo and antigo["revisao"] == revisao:
         verificar_evidencias(ficha, antigo.get("evidencias", {}))
         return ficha.status()
-    registro_lp = validacao.get("registro_lp", {})
     evidencias = dict(validacao.get("evidencias", {}))
     verificar_evidencias(ficha, evidencias)
     if registro_lp.get("arquivo"):
@@ -1053,15 +1067,24 @@ def vincular_envio(ficha, linha, nome_arquivo):
     nome_item = chave(linha["item"])
     papel = linha.get("peca", "")
     if papel == "resumo-docx" or "docx" in nome_item:
-        esperado = resumo.with_suffix(".docx")
+        esperados = [resumo.with_suffix(".docx")]
     elif papel == "resumo-html" or "resumo executivo" in nome_item or linha.get("etapa") == FINAL:
-        esperado = resumo
+        esperados = [resumo]
     elif papel == "lp" or linha.get("etapa") == LP:
-        peca = ficha.status_etapa(LP).get("aceite", {}).get("peca")
-        esperado = evidencia_local(ficha, peca) if peca else None
+        etapa_lp = ficha.status_etapa(LP)
+        peca = etapa_lp.get("aceite", {}).get("peca")
+        esperados = []
+        if etapa_lp["status"] == "aprovado":
+            if peca:
+                esperados.append(evidencia_local(ficha, peca))
+            elif ficha.estado["contrato"]["lp"] == "conferencia":
+                esperados.append(resumo)
+                if ficha.estado["contrato"]["docx"]:
+                    esperados.append(resumo.with_suffix(".docx"))
     else:
-        esperado = None
-    if esperado and (not esperado.is_file() or sha256(evidencia_local(ficha, nome_arquivo)) != sha256(esperado)):
+        return
+    hash_envio = sha256(evidencia_local(ficha, nome_arquivo))
+    if not any(arquivo.is_file() and sha256(arquivo) == hash_envio for arquivo in esperados):
         raise ValueError(f"O comprovante de {linha['item']} deve apontar para a peça aprovada.")
 
 

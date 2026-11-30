@@ -255,13 +255,13 @@ def registrar(caminho, arquivos, resultado):
     return assinatura(destino)
 
 
-def validar_revisao(caminho, sha256_esperado=None):
-    if sha256_esperado is not None:
-        if not re.fullmatch(r"[a-f0-9]{64}", sha256_esperado):
-            raise ValueError("SHA-256 esperado inválido")
-        if assinatura(caminho) != sha256_esperado:
-            return {"erros": ["comprovante diferente da revisão registrada"], "avisos": []}
-    dado = json.loads(Path(caminho).read_text(encoding="utf-8-sig"))
+def validar_revisao(caminho, sha256_esperado=None, *, arquivo_esperado=None, raiz=None):
+    if sha256_esperado is not None and not re.fullmatch(r"[a-f0-9]{64}", sha256_esperado):
+        raise ValueError("SHA-256 esperado inválido")
+    conteudo = Path(caminho).read_bytes()
+    if sha256_esperado is not None and hashlib.sha256(conteudo).hexdigest() != sha256_esperado:
+        return {"erros": ["comprovante diferente da revisão registrada"], "avisos": []}
+    dado = json.loads(conteudo.decode("utf-8-sig"))
     if isinstance(dado, dict) and dado.get("tipo") == "conferencia-lp" and dado.get("versao") == 1:
         return {"erros": ["comprovante antigo, com caminho absoluto: rode verificar de novo e aprove o novo hash"],
                 "avisos": []}
@@ -270,13 +270,19 @@ def validar_revisao(caminho, sha256_esperado=None):
         raise ValueError("comprovante inválido ou sem arquivos conferidos")
     base = Path(caminho).resolve().parent
     erros = []
+    arquivos = set()
     for item in dado["arquivos"]:
         if (not isinstance(item, dict) or not isinstance(item.get("caminho"), str) or
             not isinstance(item.get("sha256"), str) or not re.fullmatch(r"[a-f0-9]{64}", item["sha256"])):
             raise ValueError("entrada inválida no comprovante")
-        p = base / item["caminho"]
-        if not p.is_file() or assinatura(p) != item["sha256"]:
+        p = (base / item["caminho"]).resolve()
+        arquivos.add(p)
+        if raiz is not None and not p.is_relative_to(raiz):
+            erros.append("arquivo conferido fora do projeto: " + item["caminho"])
+        elif not p.is_file() or assinatura(p) != item["sha256"]:
             erros.append("revisão desatualizada: " + item["caminho"])
+    if arquivo_esperado is not None and arquivo_esperado not in arquivos:
+        erros.append("o comprovante não corresponde ao HTML registrado")
     return {"erros": erros, "avisos": ["Integridade não substitui aprovação humana nem reconciliação com novas decisões da ficha"]}
 
 
@@ -292,7 +298,7 @@ def validador_registro():
 
 
 def validar_registro(dado, pasta):
-    """Valida os campos e a existência de peças/capturas relativas à base indicada."""
+    """Valida os campos, as peças existentes e o comprovante da revisão, quando informado."""
     erros = []
     for erro in sorted(validador_registro().iter_errors(dado), key=lambda erro: erro.json_path):
         erros.append(f"{erro.json_path}: {erro.message}")
@@ -304,6 +310,19 @@ def validar_registro(dado, pasta):
         caminho = Path(referencia)
         if caminho.anchor or not (pasta / caminho).is_file():
             erros.append(f"{campo}: informe o caminho relativo de um arquivo existente")
+    if not erros and dado["tipo"] == "producao" and dado["status"] == "concluida" and (prova := dado.get("comprovante")):
+        raiz = pasta.resolve()
+        referencia = Path(prova["arquivo"])
+        comprovante = (raiz / referencia).resolve()
+        arquivo = (raiz / dado["arquivo"]).resolve()
+        if referencia.anchor or not all(p.is_relative_to(raiz) for p in (comprovante, arquivo)):
+            erros.append("arquivo e comprovante.arquivo devem ficar na pasta do projeto")
+        else:
+            try:
+                resultado = validar_revisao(comprovante, prova["sha256"], arquivo_esperado=arquivo, raiz=raiz)
+                erros.extend(resultado["erros"])
+            except (OSError, ValueError) as erro:
+                erros.append(f"comprovante: {erro}")
     return erros
 
 

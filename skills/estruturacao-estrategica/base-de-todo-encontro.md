@@ -79,8 +79,8 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 - Fora do padrão: Jobs-to-be-Done; SWOT e Pitch no Kickoff. Marketing baseado em contas (ABM) é uma frente possível, não uma exceção: registre-a como modo `conta` ou `combinado` e justifique por mercado B2B, qualidade/valor dos compradores, contas identificáveis e acessíveis, economia da abordagem e capacidade de atendimento. Demanda por busca e ABM podem coexistir quando têm papéis distintos.
 - `referencias/layout/` é só referência de layout; conteúdo e sequência vêm do cliente e do esqueleto.
 - Calendário: o combinado com o cliente. Na Normal, formalize antes da Semana 2 eventual diferença entre a data final do contrato e o último encontro, com os entregáveis e seus critérios de aceite. Na Pocket, faça essa conferência na passagem da venda antes de iniciar a etapa afetada.
-- Pós-venda e implantação são uma tela da Semana 4; reunião de processos só por aditivo.
-- Vai ao cliente: HTML da pauta e Registro do Kickoff; HTML e DOCX das Semanas 2 a 5; os entregáveis da matriz; o Planejamento do Executar, quando houver. Fica interno: ficha, nota de preparo, ensaios, análise bruta, DOCX do deck do Kickoff, Documento de Handoff.
+- Na Normal, pós-venda e implantação ocupam uma tela da Semana 4. Reunião de processos só por aditivo.
+- Na Normal, a entrega ao cliente inclui pauta e Registro do Kickoff, HTML e DOCX das Semanas 2 a 5 e peças da matriz. Na Pocket, consulte a matriz e o guia da modalidade para o resumo executivo e as peças contratadas. O Planejamento do Executar segue seu escopo quando contratado. Ficha, nota de preparo, ensaios, análise bruta e Documento de Handoff são internos, assim como o DOCX do deck do Kickoff da Normal.
 - O porquê de cada premissa: `docs/decisoes/`.
 
 ## B11 · Mercado
@@ -90,14 +90,16 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 - A decisão por contas considera acesso às contas, ciclo de compra, concorrência e capacidade, além do tamanho da meta. Querer poucos clientes grandes, sozinho, não justifica ABM.
 
 ## B12 · Antes de entregar
-Depois da última correção, execute `preparar_entrega.py --modo final` pelo guia da etapa: validação, geração, extração atual, conferências e manifesto da mesma revisão. Durante o preparo use `--modo rascunho`; o gatilho reconhece a conferência básica pelos hashes e só a executa quando necessário. Erro ou conferência obrigatória não realizada impede conclusão técnica. Aviso exige leitura. Aprovação do consultor é uma decisão separada. O DOCX e `telas.md` correspondem ao HTML final.
+Nas duas modalidades, confira a revisão final depois da última correção. Resolva erros e conferências obrigatórias pendentes antes de concluir. Leia os avisos. Apresente ao consultor a revisão conferida para aprovação.
+
+- **Normal.** Use `preparar_entrega.py --modo rascunho` durante o preparo e `--modo final` depois da última correção, conforme o guia da semana. A geração, as conferências e o manifesto devem corresponder à mesma revisão. Na entrega semanal, DOCX e `telas.md` acompanham o HTML conferido. O gatilho reaproveita a conferência básica pelos hashes.
+- **Pocket.** Siga o [resumo e encerramento Pocket](../ee-pocket/references/final.md) para consolidar e verificar com `--etapa pocket-final`. Confira a revisão das etapas aplicáveis e das peças contratadas.
 
 O que os scripts não julgam, você confere:
 - [ ] B0: insumos lidos por data; comparabilidade conferida antes de alegar contradição; contextos não conciliados e divergências viraram pergunta e pendência
 - [ ] B1: inferências decisivas com evidências, premissa e condição de revisão; estimativas com premissas pertinentes
-- [ ] B5: teste do leigo em cada tela; detalhe no DOCX
-- [ ] B6: títulos que se explicam; pauta igual à sequência; objeções da Persona respondidas
-- [ ] B7 e B8: trava e plano (Semanas 2 a 4); restrição e Mapa de Ações (Semana 5); checagem de Condições e ordem de execução aplicada ao plano final nos dois formatos
+- [ ] B5 e B6: o material se explica a quem não é de marketing. As objeções relevantes do comprador estão tratadas. Na Normal, a pauta acompanha a ordem do deck e o detalhe vai no DOCX.
+- [ ] B7 e B8: a prioridade vem da evidência, com responsável, prazo ou marco, condições e ordem de execução. Na Normal, confira a trava das Semanas 2 a 4 e a restrição e o Mapa de Ações da Semana 5. Na Pocket, confira a mesma decisão no acompanhamento e no resumo executivo.
 - [ ] B9: fechamento com validação e gancho; mensagem pronta
 - [ ] B13: nenhuma análise emitida com dado "Bloqueia" em aberto
 - [ ] Passada final por `padrao/estilo-de-escrita.md`

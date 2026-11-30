@@ -19,10 +19,20 @@
     "evidencia": {"$ref": "#/$defs/texto"},
     "primeira_correcao": {"$ref": "#/$defs/texto"},
     "observacao": {"$ref": "#/$defs/observacao"},
-    "arquivo": {"$ref": "#/$defs/texto"}
+    "arquivo": {"$ref": "#/$defs/texto"},
+    "comprovante": {"$ref": "#/$defs/comprovante"}
   },
   "$defs": {
     "texto": {"type": "string", "pattern": "\\S"},
+    "comprovante": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arquivo", "sha256"],
+      "properties": {
+        "arquivo": {"$ref": "#/$defs/texto"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
     "pagina": {
       "type": "object",
       "additionalProperties": false,
@@ -63,6 +73,13 @@
         "required": ["tipo", "status"]
       },
       "then": {"required": ["arquivo"]}
+    },
+    {
+      "if": {
+        "properties": {"modalidade_ee": {"const": "pocket"}, "tipo": {"const": "producao"}, "status": {"const": "concluida"}},
+        "required": ["modalidade_ee", "tipo", "status"]
+      },
+      "then": {"required": ["comprovante"]}
     }
   ]
 }

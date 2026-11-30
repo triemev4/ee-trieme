@@ -54,7 +54,7 @@ Opcional: o playwright serve à inspeção da LP (e também aos prints da audito
 
 ## Onde salvar
 
-**Stitch, quando houver LP.** O módulo `/ee-trieme:configurar-stitch` confere a conexão existente e orienta a configuração por usuário e ferramenta. Chame-o quando o consultor optar pela LP ou pedir a integração; não é dependência para todas as EEs. Credenciais pertencem à configuração local do usuário, nunca à pasta de cliente ou ao pacote.
+**Stitch para produção contratada de LP.** Use `/ee-trieme:configurar-stitch` quando o escopo confirmar a produção de um protótipo ou quando o consultor pedir a integração. Para conferência de página existente ou briefing, siga o guia de LP com as ferramentas pertinentes à peça. Credenciais pertencem à configuração local do usuário.
 
 Arquivos de trabalho desta instalação ficam dentro de `EE/`; a configuração de conexão por usuário segue o guia próprio acima. Nada dentro de `${CLAUDE_PLUGIN_ROOT}`: a pasta muda a cada atualização do pacote.
 
@@ -62,7 +62,7 @@ Arquivos de trabalho desta instalação ficam dentro de `EE/`; a configuração 
 
 - `EE/CLAUDE.md` existe, traz nome e cargo e não contém `{{`.
 - `EE/.claude/settings.json` abre como JSON válido e tem `model` e as listas `allow` e `deny` do modelo.
-- `python -c "import bs4, docx"` roda sem erro.
+- `python -c "import bs4, docx, jsonschema, openpyxl, pypdf"` roda sem erro.
 - Nenhum arquivo foi apagado: tudo o que saiu do lugar está em `EE/_arquivo/`.
 
 ## Mensagem ao consultor
