@@ -441,7 +441,35 @@ class PesquisaCamadas(unittest.TestCase):
         caminho = self.telas('## Tela 1 · 01 · Análise\nTaxa de 13,5%. [Ficha](https://example.org/ficha)\n')
         r = self.placar('--telas', caminho)
         self.assertEqual(r['deck']['itens_no_deck'], ['a.x'])
-        self.assertEqual(r['deck']['telas_sem_fonte'], ['01 · Análise'])
+        self.assertIsNone(r['deck']['telas_sem_fonte'])
+        self.assertIsNone(r['deck']['sites_diferentes'])
+        self.assertIn('links', r['deck']['nota_fontes'])
+
+    def test_regua_conta_texto_por_link_e_mantem_numero_por_valor(self):
+        self.plano_curto({'a': [('perfil', 'texto'), ('preco', 'moeda'),
+                              ('perfil_sem_fonte', 'texto'), ('misto', 'texto')]})
+        url = 'https://dados.example.org/medida'
+        repetida = 'O mesmo texto aparece sem a fonte correspondente.'
+        self.autor('a', dados=[
+            self.dado('perfil', 'Revendem para o comércio local por encomenda', 'texto'),
+            self.dado('preco', 'R$ 255'),
+            {**self.dado('perfil_sem_fonte', repetida, 'texto'), 'link': 'https://example.org/outra-fonte'},
+            self.dado('misto', 'Uma leitura do cadastro', 'texto'),
+            self.dado('misto', 'R$ 139'),
+        ])
+        self.juntar()
+        conteudo = self.json(self.fonte / 'conteudo.json', {'telas': [
+            {'eyebrow': '01 · Análise', 'fontes': [['Cadastro', 'Catálogo', url]]},
+            {'eyebrow': '02 · Comparação'},
+        ]})
+        caminho = self.telas('## Tela 1 · 01 · Análise\nAtendimento a lojas sob pedido. R$ 139.\n'
+                             f'## Tela 2 · 02 · Comparação\n{repetida}\n')
+        deck = self.placar('--telas', caminho, '--conteudo', conteudo)['deck']
+        self.assertEqual(deck['itens_no_deck'], ['a.perfil', 'a.misto'])
+        self.assertEqual(deck['itens_no_deck_por_link'], ['a.perfil'])
+        self.assertEqual(deck['telas_sem_fonte'], ['02 · Comparação'])
+        self.assertEqual(deck['sites_diferentes'], 1)
+        self.assertIn('link', deck['nota_uso_no_deck'])
 
     def test_deck_usa_faixa_da_estimativa_quando_as_pontas_estao_na_mesma_tela(self):
         self.plano_curto({'a': [('x', 'moeda')]})
@@ -500,7 +528,7 @@ class PesquisaCamadas(unittest.TestCase):
              'trecho': 'IBGE | tabela 1 | variável 1 | localidade 4106902 (Município Exemplo) | período 2025',
              'fonte': 'IBGE — Censo'}
         self.autor('populacao', 'script', dados=[a])
-        self.autor('b', dados=[self.dado('x', 'Resposta de teste', 'texto', ref='fonte'),
+        self.autor('b', dados=[self.dado('x', 'Bares & Restaurantes <Amostra>', 'texto', ref='fonte'),
                                self.dado('lacuna', None, motivo='Consultar cadastro local')],
                    tentativas=[{'item': 'lacuna', 'tipo': 'busca', 'o_que': 'termo fictício',
                                 'resultado': 'sem dado'}],
@@ -534,6 +562,8 @@ class PesquisaCamadas(unittest.TestCase):
         celulas = [celula.text for tabela in doc.tables for linha in tabela.rows for celula in linha.cells]
         self.assertIn('HIPÓTESE', celulas)
         self.assertIn('Município Exemplo', celulas)
+        self.assertIn('Bares & Restaurantes <Amostra>', celulas)
+        self.assertNotIn('Bares &amp; Restaurantes', ' '.join(celulas))
         self.assertIn('Afirmação de teste', celulas)
         self.assertIn('Entrevista fictícia', celulas)
         self.assertIn('Explicação fictícia', ' '.join(celulas))

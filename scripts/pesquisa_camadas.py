@@ -399,13 +399,26 @@ def regua_deck(caminho, conteudo, respondidos):
         textos.append(f'{titulo_sem_secao}\n{corpo}')
         avisos += len(re.findall(r'\b(?:lacunas?|sem base|a verificar|a confirmar|não identificad[oa]s?|pendentes?|sem dado)\b',
                                  textos[-1], re.I))
-    usados = [chave for chave, linhas in respondidos.items()
-              if any(valor_em_tela(linha, texto) for linha in linhas for texto in textos)]
-    return {'itens_no_deck': usados, 'uso_no_deck': len(usados) / len(respondidos) if respondidos else 0,
-            'telas_sem_fonte': sem_fonte, 'sites_diferentes': len(sites(todas_urls)),
-            'avisos_falta_dado': avisos, 'total_telas': len(textos),
-            'telas_de_camada': len(camadas_com_tela),
-            'camadas_com_tela': list(dict.fromkeys(camadas_com_tela))}
+    links_do_deck = {url_chave(url) for url in todas_urls}
+    por_valor = {chave for chave, linhas in respondidos.items()
+                 if any(valor_em_tela(linha, texto) for linha in linhas if linha.get('unidade') != 'texto'
+                        for texto in textos)}
+    por_link = {chave for chave, linhas in respondidos.items()
+                if any(url_chave(linha.get('link')) in links_do_deck for linha in linhas
+                       if linha.get('unidade') == 'texto')}
+    usados = [chave for chave in respondidos if chave in por_valor or chave in por_link]
+    resultado = {'itens_no_deck': usados, 'itens_no_deck_por_link': [chave for chave in usados if chave not in por_valor],
+                 'uso_no_deck': len(usados) / len(respondidos) if respondidos else 0,
+                 'nota_uso_no_deck': 'Para itens de texto, o link mede a presença da fonte. '
+                                     'A conferência do conteúdo depende de leitura.',
+                 'telas_sem_fonte': sem_fonte if todas_urls else None,
+                 'sites_diferentes': len(sites(todas_urls)) if todas_urls else None,
+                 'avisos_falta_dado': avisos, 'total_telas': len(textos),
+                 'telas_de_camada': len(camadas_com_tela),
+                 'camadas_com_tela': list(dict.fromkeys(camadas_com_tela))}
+    if not todas_urls:
+        resultado['nota_fontes'] = 'A contagem de sites e de telas sem fonte exige links no rodapé das telas ou no conteúdo.'
+    return resultado
 
 
 def tentativas_validas(fonte, tentativas, camadas):

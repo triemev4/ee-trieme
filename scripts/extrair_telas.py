@@ -1,6 +1,6 @@
 """Extrai o texto visível de um deck HTML, tela a tela (cada <section>).
 
-Uso: python extrair_telas.py <deck.html> [--saida arquivo.md] [--tela <nome ou número>]...
+Uso: python extrair_telas.py <deck.html> [--saida arquivo.md] [--tela <nome ou número>]... [--links]
 
 Saída em Markdown: "## Tela N · eyebrow · título" e as linhas da tela, incluindo as notas de rodapé
 de fonte. Sem HTML, CSS, script nem comentário. Fica de fora o texto marcado como interno do consultor
@@ -34,10 +34,11 @@ def limpar(txt):
 
 
 class Extrator(HTMLParser):
-    def __init__(self):
+    def __init__(self, links=False):
         super().__init__(convert_charrefs=True)
         self.telas = []
-        self.pilha = []          # (tag, papel) dos elementos abertos dentro de uma tela
+        self.pilha = []          # (tag, papel, é rodapé de fonte) dos elementos abertos
+        self.com_links = links
         self.tela = None
         self.fundo_secao = 0
         self.ignorar = 0         # profundidade de elementos ignorados
@@ -68,6 +69,8 @@ class Extrator(HTMLParser):
             self.fundo_secao += 1
             if self.fundo_secao == 1:
                 self.tela = {"eyebrow": "", "titulo": "", "linhas": [], "hero": "hero" in classes}
+                if self.com_links:
+                    self.tela["links"] = []
                 self.telas.append(self.tela)
                 self.linha = []
                 return
@@ -83,6 +86,11 @@ class Extrator(HTMLParser):
                 self.buf_papel.append(" ")
         if tag in VAZIOS:
             return
+        rodape = "fonte-rodape" in classes
+        if self.com_links and tag == "a" and (rodape or any(fonte for _, _, fonte in self.pilha)):
+            href = (d.get("href") or "").strip()
+            if href.startswith(("http://", "https://")):
+                self.tela["links"].append(href)
         papel = None
         if self.papel_ativo is None:
             if classes & CLASSES_EYEBROW and not self.tela["eyebrow"]:
@@ -92,7 +100,7 @@ class Extrator(HTMLParser):
             if papel:
                 self.papel_ativo = papel
                 self.buf_papel = []
-        self.pilha.append((tag, papel))
+        self.pilha.append((tag, papel, rodape))
 
     def handle_endtag(self, tag):
         if self.ignorar:
@@ -137,8 +145,8 @@ class Extrator(HTMLParser):
         pass
 
 
-def extrair(html):
-    p = Extrator()
+def extrair(html, links=False):
+    p = Extrator(links)
     p.feed(html)
     p.close()
     return p.telas
@@ -189,6 +197,8 @@ def formatar(telas, posicoes=None):
         vistos = {t["eyebrow"], t["titulo"]}
         corpo = [ln for ln in t["linhas"] if ln not in vistos]
         saida.extend(corpo)
+        if t.get("links"):
+            saida.append("Links: " + " ".join(dict.fromkeys(t["links"])))
         saida.append("")
     return "\n".join(saida).rstrip() + "\n"
 
@@ -204,11 +214,12 @@ def main():
     ap.add_argument("--saida", help="arquivo .md de saída (padrão: stdout)")
     ap.add_argument("--tela", action="append", default=[], metavar="NOME_OU_NUMERO",
                     help="só esta tela (repetível): o começo do nome da tela, ou a posição contando de 1")
+    ap.add_argument("--links", action="store_true", help="acrescenta os endereços externos do rodapé")
     a = ap.parse_args()
     caminho = Path(a.deck)
     if not caminho.is_file():
         sys.exit(f"ERRO: o arquivo não existe: {caminho}")
-    telas = extrair(caminho.read_text(encoding="utf-8", errors="replace"))
+    telas = extrair(caminho.read_text(encoding="utf-8", errors="replace"), links=a.links)
     if not telas:
         sys.exit(f"ERRO: nenhuma <section> em {caminho}")
     posicoes = None

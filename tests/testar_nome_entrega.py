@@ -53,6 +53,16 @@ class NomesDeEntrega(unittest.TestCase):
                     self.assertEqual(nome_da_entrega(CLIENTE, semana, extensao),
                                      f'{PREFIXO_CLIENTE}{rotulo}.{extensao}')
 
+    def test_siglas_e_maiusculas_existentes_ficam_no_nome(self):
+        from nome_entrega import nome_da_entrega, pesquisa_na_pasta
+        for cliente, esperado in [('ACME Sul', 'ACMESul'), ('varejo do norte', 'VarejoDoNorte'),
+                                   ('eCom sul', 'eComSul'), ('Loja 24', 'Loja24')]:
+            with self.subTest(cliente=cliente):
+                self.assertEqual(nome_da_entrega(cliente, 2), f'V4TriemeeCo_{esperado}_PesquisadeMercado.html')
+        anterior = self.cliente / 'V4TriemeeCo_AcmeSul_PesquisadeMercado.html'
+        anterior.write_text('<p>Pesquisa já gravada</p>', encoding='utf-8')
+        self.assertEqual(pesquisa_na_pasta(self.cliente), anterior)
+
     def test_geradores_sem_procedimento_intermediario(self):
         for semana, rel, modelo, script, extras in (
             (1, 'kick-off', 'modelo-conteudo.json', 'gerar_kickoff.py', ['--docx']),

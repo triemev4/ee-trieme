@@ -19,6 +19,7 @@ presentes seguem o mesmo contrato validado pela conferência. Ver modelo-pesquis
 import sys
 sys.dont_write_bytecode = True
 import argparse, json, math, os, re
+from html import unescape
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]  # skills/pesquisa-mercado/gerador/ -> raiz do pacote
@@ -545,7 +546,7 @@ def gerar_html(C, out=None):
 
 def limpa(s):
     s = s.replace("<br>", " ")
-    return re.sub(r"<(?!/?b>)[^>]+>", "", s)
+    return unescape(re.sub(r"<(?!/?b>)[^>]+>", "", s))
 
 
 def hyperlink(p, texto, url, size=9):
@@ -574,7 +575,7 @@ def fontes_docx(d, fs):
         if rot:
             run(p, limpa(rot) + ": ", 9, True, GRAY)
         if url:
-            hyperlink(p, re.sub(r"<[^>]+>", "", txt), url)
+            hyperlink(p, unescape(re.sub(r"<[^>]+>", "", txt)), url)
         else:
             run(p, limpa(txt), 9, False, GRAY)
 

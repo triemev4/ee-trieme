@@ -1,6 +1,7 @@
 """Contrato das telas de camada: pesquisa, geração, verificador e placar."""
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from testar_distribuicao import RAIZ, carregar, ler_json, sintetizar
 sys.path.insert(0, str(RAIZ / 'scripts'))
 from conferir_pesquisa import conferir_conteudo, conferir_estrutura
 from pesquisa_camadas import regua_deck
+from pesquisa_camadas import tabela_detalhe
 from verificar_entrega import conferir_sequencia, secoes
 
 
@@ -166,6 +168,44 @@ class TelasDeCamada(unittest.TestCase):
         self.assertEqual([t['tela_de_camada'] for t in amostra['telas'] if 'tela_de_camada' in t],
                          ['populacao', 'dinheiro', 'empresas', 'concorrentes', 'preco', 'comprador'])
         GERADOR.validar_conteudo(amostra)
+
+    def test_extracao_preserva_a_saida_padrao_e_inclui_enderecos_quando_pedido(self):
+        url = 'https://dados.example.org/cadastro?ano=2025&local=41'
+        deck = self.semana / 'pesquisa.html'
+        deck.write_text('<section><div class="eyebrow">01 · Análise</div><h2>Varejo</h2>'
+                        '<p>Leia o <a href="https://example.org/guia">guia</a>.</p>'
+                        '<div class="fonte-rodape">Fonte · <a '
+                        f'href="{url.replace("&", "&amp;")}">Cadastro</a> '
+                        '<a href="#anexo">Anexo</a></div></section>'
+                        '<section><div class="eyebrow">02 · Comparação</div>'
+                        '<p>Em outra praça.</p></section>', encoding='utf-8')
+        comando = [sys.executable, '-B', str(RAIZ / 'scripts/extrair_telas.py'), str(deck)]
+        esperado = ('## Tela 1 · 01 · Análise · Varejo\nLeia o guia.\nFonte · Cadastro Anexo\n\n'
+                    '## Tela 2 · 02 · Comparação\nEm outra praça.\n')
+        padrao = subprocess.run(comando, capture_output=True, check=True, timeout=25)
+        self.assertEqual(padrao.stdout, esperado.replace('\n', os.linesep).encode('utf-8'))
+        com_links = subprocess.run([*comando, '--links'], capture_output=True, check=True, timeout=25)
+        expandido = esperado.replace('Fonte · Cadastro Anexo\n', f'Fonte · Cadastro Anexo\nLinks: {url}\n')
+        self.assertEqual(com_links.stdout, expandido.replace('\n', os.linesep).encode('utf-8'))
+        somente_segunda = subprocess.run([*comando, '--links', '--tela', '2'],
+                                         capture_output=True, check=True, timeout=25)
+        self.assertEqual(somente_segunda.stdout, esperado.split('\n\n')[1].replace('\n', os.linesep).encode('utf-8'))
+        caminho = self.semana / 'telas.md'
+        caminho.write_bytes(com_links.stdout)
+        dados = {'a.perfil': [{'unidade': 'texto', 'valor': 'Descrição outra', 'link': url}]}
+        regua = regua_deck(caminho, {}, dados)
+        self.assertEqual(regua['itens_no_deck_por_link'], ['a.perfil'])
+        self.assertEqual(regua['telas_sem_fonte'], ['02 · Comparação'])
+
+    def test_texto_da_tabela_detalhada_esta_protegido_no_html_e_legivel_no_docx(self):
+        texto = 'Bares & Restaurantes <Amostra>'
+        bloco = tabela_detalhe(['Fonte'], [[texto]])
+        html = GERADOR.bloco_html(bloco)
+        self.assertIn('Bares &amp; Restaurantes &lt;Amostra&gt;', html)
+        self.assertNotIn('<Amostra>', html)
+        documento = Document()
+        GERADOR.bloco_docx(documento, bloco)
+        self.assertEqual(documento.tables[0].rows[1].cells[0].text, texto)
 
 
 if __name__ == '__main__':
