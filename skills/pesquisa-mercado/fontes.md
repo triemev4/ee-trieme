@@ -63,7 +63,10 @@ As receitas mantêm os dígitos e as unidades da base. PIB municipal vem em mil 
 
 ## Nível 3 · Estimativas V4
 
-Marcar sempre como "estimativa V4" ou "projeção V4" com o método à vista: "X × Y, onde X vem da fonte A (ano) e Y é premissa fundamentada em Z". A estimativa precisa de fonte nas duas premissas, quem compra e por quanto (B1). Apresentar como estimativa, com o método.
+1. Comece pelo dado direto, com fonte, recorte e período.
+2. Sem dado direto, componha parcelas com fonte em `calcular.py`, no degrau 2.
+3. Se faltar uma parcela, use até duas premissas propostas, cada uma com fundamento e faixa, no degrau 3. Mostre o método, o teste, o dado que substitui a conta e o rótulo "estimativa V4".
+4. Quando a escada não sustentar uma conta, registre a lacuna, as tentativas e o que a destrava.
 
 ## Fontes para mapear concorrentes
 
