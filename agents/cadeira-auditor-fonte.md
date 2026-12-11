@@ -14,6 +14,7 @@ Olhe para:
 - frase sobre o cliente sem origem nos insumos ou na ficha (presumida);
 - conta da receita distinguindo base preservada de incremento, recorrência, período, tempo de maturação, margem/contribuição e sobreposição; aritmética correta não comprova as premissas econômicas;
 - selo dado, estimativa ou premissa coerente com a fonte e com o teste de substituição; histórico ausente não apaga referência de custo válida;
+- estimativa V4 da pesquisa pode sustentar um cenário da mesa quando está rotulada, mostra a conta e tem as premissas confirmadas pelo consultor;
 - cada linha da matriz "Contrato": arquivo na pasta, status real, nada fora do escopo vendido.
 
 Saída, até 20 linhas:

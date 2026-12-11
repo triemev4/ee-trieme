@@ -137,7 +137,7 @@ def telas_com_fontes(html):
     return out
 
 
-def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False):
+def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False, numeros_ficha=None):
     """Mesma interpretação nos dois modos; congeladas nunca abre a URL atual."""
     if fontes not in ("online", "congeladas"):
         raise ValueError("fontes: use online ou congeladas")
@@ -154,22 +154,22 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False):
 
     pasta = Path(coleta) if coleta else Path(arquivo).resolve().parent / "_fonte" / "coleta"
     buscas_coleta = coleta_da_entrega(arquivo, pasta)
-    indice = []
-    if fontes == "congeladas":
-        try:
-            indice = json.loads((pasta / "indice.json").read_text(encoding="utf-8"))
-            if not isinstance(indice, list):
-                raise ValueError("índice precisa ser uma lista")
-        except (OSError, ValueError) as e:
+    try:
+        indice = json.loads((pasta / "indice.json").read_text(encoding="utf-8"))
+        if not isinstance(indice, list):
+            raise ValueError("índice precisa ser uma lista")
+    except (OSError, ValueError) as e:
+        indice = []
+        if fontes == "congeladas":
             motivo = f"acervo congelado ausente ou ilegível: {e}"
             print("ERRO " + motivo)
             return {"status": "nao_realizada", "erros": [motivo], "avisos": limitacoes, "modo": fontes}
-    paginas, brutos, falhas = {}, {}, {}
+    paginas, brutos, falhas, registros_api = {}, {}, {}, set()
     for u in dict.fromkeys(u for t in telas for u in t["links"]):
+        reg = next((r for r in indice if isinstance(r, dict) and r.get("url")
+                    and CF.mesma_url(r["url"], u) and r.get("status") == "ok"), None)
         try:
             if fontes == "congeladas":
-                reg = next((r for r in indice if isinstance(r, dict) and r.get("url")
-                            and CF.mesma_url(r["url"], u) and r.get("status") == "ok"), None)
                 if reg is None:
                     raise ValueError("URL sem coleta salva válida")
                 arquivos = reg.get("partes") or ([reg["arquivo"]] if reg.get("arquivo") else [])
@@ -183,10 +183,16 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False):
                 if not paginas[u].strip():
                     raise ValueError("texto salvo vazio")
                 print(f"SALVO  {u[:110]}")
+            elif reg and reg.get("api"):
+                from dados_publicos import reconsultar_texto
+                paginas[u] = reconsultar_texto(reg["url"], reg["api"])
+                print(f"API    {u[:110]}")
             else:
                 brutos[u] = baixar(u)
                 paginas[u] = texto_cru(brutos[u])
                 print(f"ABRE  {u[:110]}")
+            if reg and reg.get("api"):
+                registros_api.add(u)
         except Exception as e:
             paginas.pop(u, None)
             falhas[u] = f"{type(e).__name__} {str(e)[:50]}"
@@ -204,7 +210,7 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False):
             buscas = next((b for k, b in buscas_coleta.items() if CF.mesma_url(k, u) and b), [])
             if not buscas:
                 continue
-            limpo = paginas[u] if fontes == "congeladas" else texto_limpo(brutos[u])
+            limpo = paginas[u] if fontes == "congeladas" or u in registros_api else texto_limpo(brutos[u])
             sem_bs4 = sem_bs4 or limpo is None
             mudou, avisos = reconfirmar(u, buscas, paginas[u], limpo)
             if mudou:
@@ -222,17 +228,22 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False):
 
     if not sem_numeros:
         print()
+        ficha = {CF.alvo_numerico(str(n)) for n in numeros_ficha or []}
+        ficha.discard(None)
         for t in telas:
-            if not t["nums"]:
+            numeros = [n for n in t["nums"] if CF.alvo_numerico(n) not in ficha]
+            if not numeros:
                 continue
             abertas = [u for u in t["links"] if u in paginas]
             if not abertas:
-                a_mao.append(f"tela '{t['tela'][:40]}': nenhuma fonte abriu, números sem conferência: {', '.join(t['nums'][:8])}")
+                a_mao.append(f"tela '{t['tela'][:40]}': nenhuma fonte abriu, números sem conferência: {', '.join(numeros[:8])}")
                 continue
-            texto = " ".join(paginas[u] for u in abertas)
-            achados = [n for n in t["nums"] if acha(n, texto)]
-            faltam = [n for n in t["nums"] if n not in achados]
-            print(f"tela '{t['tela'][:40]}': {len(achados)} de {len(t['nums'])} números achados na página da fonte")
+            textos = [re.sub(r"(valor brasileiro [+-]?[\d,]+) \| unidade %", r"\1% | unidade %", paginas[u])
+                      if u in registros_api else paginas[u] for u in abertas]
+            texto = " ".join(textos)
+            achados = [n for n in numeros if acha(n, texto)]
+            faltam = [n for n in numeros if n not in achados]
+            print(f"tela '{t['tela'][:40]}': {len(achados)} de {len(numeros)} números achados na página da fonte")
             if faltam:
                 a_mao.append(f"tela '{t['tela'][:40]}': número não achado na página da fonte: {', '.join(faltam)}\n      fontes: {'; '.join(u[:80] for u in t['links'])}\n      tirar o número do deck, trocar a fonte, ou registrar de onde ele vem (ficha)")
 

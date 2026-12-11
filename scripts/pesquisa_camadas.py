@@ -19,6 +19,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dados_publicos import gravar_json, ler_json, local_sidra
 import coletar_fontes as coletor
 
+CONFIG_CAMADAS = Path(__file__).resolve().parents[1] / 'skills/pesquisa-mercado/camadas.json'
+
+
+def configuracao_camadas():
+    return ler_json(CONFIG_CAMADAS, {})
+
 
 def aplica(regra, entrada):
     if not regra:
@@ -323,6 +329,14 @@ def sites(urls):
     return sorted({coletor.sem_www(urlsplit(u).hostname) for u in urls if urlsplit(u).hostname})
 
 
+def valor_em_tela(linha, texto):
+    if coletor.procurar_termo(texto, {'termo': str(linha['valor'])})['achou']:
+        return True
+    faixa = linha.get('faixa')
+    return bool(faixa) and all(coletor.procurar_termo(texto, {'termo': faixa[ponta]})['achou']
+                               for ponta in ('piso', 'teto'))
+
+
 def regua_deck(caminho, conteudo, respondidos):
     texto = caminho.read_text(encoding='utf-8-sig')
     partes = re.split(r'^## Tela \d+[ \t]*(?:·[ \t]*)?([^\n]*)\n', texto, flags=re.M)
@@ -349,12 +363,8 @@ def regua_deck(caminho, conteudo, respondidos):
         textos.append(f'{titulo}\n{corpo}')
         avisos += len(re.findall(r'\b(?:lacunas?|sem base|a verificar|a confirmar|não identificad[oa]s?|pendentes?|sem dado)\b',
                                  textos[-1], re.I))
-    corpo = '\n\n'.join(textos)
-    usados = [chave for chave, linhas in respondidos.items() if any(
-        coletor.procurar_termo(corpo, {'termo': str(linha['valor'])})['achou'] or
-        (linha.get('faixa') and all(coletor.procurar_termo(corpo, {'termo': linha['faixa'][p]})['achou']
-                                    for p in ('piso', 'teto')))
-        for linha in linhas)]
+    usados = [chave for chave, linhas in respondidos.items()
+              if any(valor_em_tela(linha, texto) for linha in linhas for texto in textos)]
     return {'itens_no_deck': usados, 'uso_no_deck': len(usados) / len(respondidos) if respondidos else 0,
             'telas_sem_fonte': sem_fonte, 'sites_diferentes': len(sites(todas_urls)),
             'avisos_falta_dado': avisos, 'total_telas': len(textos)}

@@ -404,7 +404,7 @@ def sem_acento(s):
 
 def ler_numeros_fonte(caminho):
     """Linhas da tabela de números-fonte da ficha: lista de dicts (chaves sem acento) ou None se não achar a tabela."""
-    linhas = io.open(caminho, encoding="utf-8").read().splitlines()
+    linhas = Path(caminho).read_text(encoding="utf-8-sig").splitlines()
     achou, saida, i = False, [], 0
     while i < len(linhas):
         ln = linhas[i].strip()
@@ -473,6 +473,26 @@ def aparece(valor, unidade, texto_deck, arredondado=False):
         eu = re.escape(u)
         return bool(re.search(ini + re.escape(v) + r"\s?" + eu + r"(?!\w)", t) or re.search(r"(?<!\w)" + eu + r"\s?" + re.escape(v) + fim, t))
     return any(re.search(ini + re.escape(x) + fim, t) for x in variantes_numero(v, arredondado))
+
+
+def faixa_da_ficha(linha):
+    fonte = linha.get("fonte e data", "")
+    faixa = re.search(r" · faixa: de (.+?) a (.+?)(?: \[|$)", fonte, re.I)
+    return faixa.groups() if faixa else ()
+
+
+def usado_na_semana(linha, semana):
+    semanas = {int(n) for n in re.findall(r"\b(?:s|semana)\s*([1-5])\b", sem_acento(linha.get("usado em", "")))}
+    return not semanas or semana in semanas
+
+
+def aparece_com_faixa(linha, texto_deck):
+    unidade = linha.get("unidade", "")
+    central = aparece(linha.get("valor", ""), unidade, texto_deck)
+    faixa = faixa_da_ficha(linha)
+    if central or not faixa:
+        return central
+    return all(aparece(valor, unidade, texto_deck) for valor in faixa)
 
 
 def vazio_ou_modelo(v):
@@ -827,6 +847,11 @@ def _main():
             if vazio_ou_modelo(valor):
                 continue
             sit, dec = sem_acento(x.get("situacao", "")), sem_acento(x.get("decisivo", ""))
+            if s == 2 and sit == "vigente" and usado_na_semana(x, s) and "estimativa v4" in sem_acento(x.get("fonte e data", "")):
+                for sec in secs:
+                    corpo = texto(sec)
+                    if aparece_com_faixa(x, corpo) and not re.search(r"\bestimativa\b", corpo, re.I):
+                        erros.append(f"estimativa sem rótulo na tela: {x.get('id', '?')} ({valor}) · {nome_da_tela(sec)}")
             if sit == "substituido":
                 r = aparece(valor, unid, txt, arredondado=True)
                 if r is None:
@@ -837,10 +862,9 @@ def _main():
                     sub_no_deck.append(ident)
             elif sit == "vigente" and dec == "sim":
                 # Número que a coluna "usado em" atribui só a outras semanas não é cobrado deste deck
-                semanas_uso = {int(n) for n in re.findall(r"\b(?:s|semana)\s*([1-5])\b", sem_acento(x.get("usado em", "")))}
-                if semanas_uso and s not in semanas_uso:
+                if not usado_na_semana(x, s):
                     continue
-                r = aparece(valor, unid, txt)
+                r = aparece_com_faixa(x, txt) if s == 2 else aparece(valor, unid, txt)
                 if r is None:
                     curtos.append(ident)
                 elif not r:

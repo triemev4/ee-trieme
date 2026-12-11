@@ -16,6 +16,7 @@ from pathlib import Path
 import re
 import tempfile
 from urllib.parse import quote, urlencode
+from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coletar_fontes as coletor
@@ -97,6 +98,56 @@ def linhas_sidra(resposta, tabela, nome):
                                    'fonte': f'IBGE, {nome}, tabela {tabela}', 'trecho': trecho,
                                    'obs': 'O traço do IBGE representa zero.' if str(cru) == '-' else ''})
     return linhas, ausentes
+
+
+def linhas_sgs(resposta, serie, nome, unidade, data=None):
+    linhas = []
+    for d in resposta:
+        if data and d['data'] != data:
+            continue
+        valor = valor_brasileiro(d['valor'])
+        trecho = (f"Banco Central | série {serie} | {nome} | período {d['data']}"
+                  f" | valor cru {d['valor']} | valor brasileiro {valor} | unidade {unidade}")
+        linhas.append({'dado': nome, 'valor': valor, 'unidade': unidade, 'periodo': d['data'],
+                       'fonte': f'Banco Central, SGS, série {serie}', 'trecho': trecho})
+    return linhas
+
+
+def linhas_focus(resposta):
+    linhas = []
+    for d in resposta.get('value', []):
+        if d.get('baseCalculo') != 0:
+            continue
+        valor = valor_brasileiro(d['Mediana'])
+        unidade = 'R$/US$' if d['Indicador'] == 'Câmbio' else '%'
+        linhas.append({'dado': f"Focus, mediana de {d['Indicador']} para {d['DataReferencia']}",
+                       'valor': valor, 'unidade': unidade, 'periodo': str(d['DataReferencia']),
+                       'fonte': 'Banco Central, Focus, expectativas anuais',
+                       'trecho': f"Banco Central | Focus | {d['Indicador']} | ano {d['DataReferencia']}"
+                                 f" | pesquisa {d['Data']} | baseCalculo 0 | valor cru {d['Mediana']}"
+                                 f" | valor brasileiro {valor} | unidade {unidade}",
+                       'obs': 'Base 0, respostas válidas nos últimos 30 dias corridos. Expectativa do mercado.'})
+    return linhas
+
+
+def reconsultar_texto(url, consulta, timeout=25):
+    """Reconstrói o texto da coleta a partir da mesma consulta oficial."""
+    bruto, *_ = coletor.baixar_com_tentativas(url, timeout)
+    resposta = json.loads(bruto, parse_float=str)
+    tipo = consulta['tipo']
+    if tipo == 'sidra':
+        linhas, _ = linhas_sidra(resposta, consulta['tabela'], consulta['nome'])
+    elif tipo == 'sgs':
+        parametros = parse_qs(urlsplit(url).query)
+        data = parametros.get('dataInicial', [None])[0]
+        linhas = linhas_sgs(resposta, consulta['serie'], consulta['nome'], consulta['unidade'], data)
+    elif tipo == 'focus':
+        linhas = linhas_focus(resposta)
+    else:
+        raise ValueError(f'desconhecida a consulta de base pública: {tipo}')
+    if not linhas:
+        raise ValueError('a consulta de base pública não voltou com valores')
+    return '\n'.join(linha['trecho'] for linha in linhas)
 
 
 class Consulta:
@@ -245,15 +296,7 @@ class Consulta:
         try:
             resposta = self.obter(url)
             nome, unidade = SERIES.get(serie, (f'Série SGS {serie}', 'unidade da série'))
-            linhas = []
-            for d in resposta:
-                if do_dia and d['data'] != hoje:
-                    continue
-                valor = valor_brasileiro(d['valor'])
-                trecho = (f"Banco Central | série {serie} | {nome} | período {d['data']}"
-                          f" | valor cru {d['valor']} | valor brasileiro {valor} | unidade {unidade}")
-                linhas.append({'dado': nome, 'valor': valor, 'unidade': unidade, 'periodo': d['data'],
-                               'fonte': f'Banco Central, SGS, série {serie}', 'trecho': trecho})
+            linhas = linhas_sgs(resposta, serie, nome, unidade, hoje if do_dia else None)
             self.registrar(url, linhas, {'tipo': 'sgs', 'serie': serie, 'nome': nome, 'unidade': unidade})
             if not linhas:
                 self.tentativa(url, 'A base não devolveu valores para a data pedida.')
@@ -271,19 +314,7 @@ class Consulta:
                 self.dados['consultas']['api'] += 1
                 try:
                     resposta = self.obter(url)
-                    linhas = []
-                    for d in resposta.get('value', []):
-                        if d.get('baseCalculo') != 0:
-                            continue
-                        valor = valor_brasileiro(d['Mediana'])
-                        unidade = 'R$/US$' if indicador == 'Câmbio' else '%'
-                        linhas.append({'dado': f"Focus, mediana de {d['Indicador']} para {d['DataReferencia']}",
-                                       'valor': valor, 'unidade': unidade, 'periodo': str(d['DataReferencia']),
-                                       'fonte': 'Banco Central, Focus, expectativas anuais',
-                                       'trecho': f"Banco Central | Focus | {d['Indicador']} | ano {d['DataReferencia']}"
-                                                 f" | pesquisa {d['Data']} | baseCalculo 0 | valor cru {d['Mediana']}"
-                                                 f" | valor brasileiro {valor} | unidade {unidade}",
-                                       'obs': 'Base 0, respostas válidas nos últimos 30 dias corridos. Expectativa do mercado.'})
+                    linhas = linhas_focus(resposta)
                     self.registrar(url, linhas, {'tipo': 'focus', 'tipo_valor': 'estimativa'})
                     if not linhas:
                         self.tentativa(url, 'A base não devolveu expectativas na base 0.')

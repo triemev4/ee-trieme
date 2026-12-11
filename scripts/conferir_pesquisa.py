@@ -138,7 +138,7 @@ def linha_da_ideia(fonte, rotulo):
     if not arq.is_file():
         return None
     alvo = sem_acento(rotulo)
-    for l in io.open(arq, encoding="utf-8").read().splitlines():
+    for l in arq.read_text(encoding="utf-8").splitlines():
         m = re.match(r"^\s*(?:[-*]\s*)?\**([^:*]+?)\**\s*:\**\s*(.+)$", l)
         if m and sem_acento(m.group(1)).strip() == alvo:
             return m.group(2).strip()
@@ -543,11 +543,16 @@ def precos_dos_dados(fonte):
     if not arq.is_file():
         return {}
     try:
-        dados = json.load(io.open(arq, encoding="utf-8")).get("dados", [])
+        dados = json.loads(arq.read_text(encoding="utf-8")).get("dados", [])
     except Exception:
         return {}
+    from pesquisa_camadas import configuracao_camadas
+    itens_preco = {(c["id"], i["id"]) for c in configuracao_camadas().get("camadas", [])
+                  for i in c["itens"] if i["tipo"] == "preco"}
     out = {}
     for d in dados:
+        if d.get("camada") and (d["camada"], d.get("item")) not in itens_preco:
+            continue
         val = str(d.get("valor") or "")
         vs = valores_rs(val)
         if not vs and "r$" in sem_acento(d.get("unidade", "")):
@@ -713,7 +718,40 @@ def conferir_conteudo(pasta_semana, conteudo, texto_deck=""):
                  conferir_substituto(fonte, conteudo), conferir_prova_da_puv(conteudo)):
         erros += e
         avisos += a
+    avisos += avisar_lacunas_com_dado(fonte, conteudo)
     return erros, avisos
+
+
+def avisar_lacunas_com_dado(fonte, conteudo):
+    arquivo = fonte / "placar-pesquisa.json"
+    if not arquivo.is_file():
+        return []
+    from pesquisa_camadas import configuracao_camadas
+    try:
+        itens = json.loads(arquivo.read_text(encoding="utf-8")).get("itens", {})
+    except (ValueError, OSError):
+        return []
+    mapa = configuracao_camadas().get("campos_do_deck", {})
+    avisos = []
+    for tela in conteudo.get("telas", []):
+        if tela.get("so_docx"):
+            continue
+        campos = {k: tela[k] for k in mapa if k in tela}
+        for bloco in tela.get("blocos", []):
+            if bloco.get("t") == "elipses":
+                campos.update({f"elipses.{c[0]}": c[1:] for c in bloco.get("camadas", []) if c})
+        for campo, valor in campos.items():
+            texto = sem_acento(json.dumps(valor, ensure_ascii=False))
+            if not re.search(r"\b(?:lacunas?|sem (?:dado|base)|a (?:verificar|confirmar)|pendentes?|nao identificad[oa]s?)\b", texto):
+                continue
+            for chave in mapa.get(campo, []):
+                item = itens.get(chave, {})
+                estado = item.get("estado")
+                if estado in ("dado", "estimativa"):
+                    ids = ", ".join(item.get("ids", [])) or "sem ID"
+                    avisos.append(f"{tela.get('eyebrow', '')} · {campo} está como lacuna, mas a pesquisa tem "
+                                  f"{estado} em {chave} ({ids}): use o dado ou diga por que ele não serve")
+    return avisos
 
 
 def main(argv):

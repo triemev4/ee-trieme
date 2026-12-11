@@ -287,6 +287,19 @@ class PesquisaCamadas(unittest.TestCase):
         self.assertEqual(r['deck']['itens_no_deck'], ['a.x'])
         self.assertEqual(r['deck']['telas_sem_fonte'], ['01 · Análise'])
 
+    def test_deck_usa_faixa_da_estimativa_quando_as_pontas_estao_na_mesma_tela(self):
+        self.plano_curto({'a': [('x', 'moeda')]})
+        contas = self.json(self.fonte / 'contas.resultado.json', {'resultados': [
+            {'id': 'N03', 'valor': 'R$ 210', 'unidade': 'R$',
+             'faixa': {'piso': 'R$ 140', 'teto': 'R$ 280'},
+             'estimativa': {'degrau': 3, 'cobre': ['a.x']}}]})
+        caminho = self.telas('## Tela 1 · 01 · Análise\nR$ 140\n## Tela 2 · 02 · Comparação\nR$ 280\n')
+        r = self.placar('--telas', caminho, '--contas', contas)
+        self.assertEqual(r['deck']['itens_no_deck'], [])
+        caminho = self.telas('## Tela 1 · 01 · Análise\nEstimativa V4 de R$ 140 a R$ 280.\n')
+        r = self.placar('--telas', caminho, '--contas', contas)
+        self.assertEqual(r['deck']['itens_no_deck'], ['a.x'])
+
 
 if __name__ == '__main__':
     unittest.main()

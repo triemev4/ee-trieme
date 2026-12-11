@@ -74,6 +74,31 @@ def rodar_verificador(html, semana, cliente, ficha, resultado, visual=False, sem
     return r
 
 
+def portao_pesquisa(fonte, numeros):
+    from verificar_entrega import sem_acento, usado_na_semana
+    erros, avisos = [], []
+    for linha in numeros:
+        if (sem_acento(linha.get("decisivo", "")) == "sim" and usado_na_semana(linha, 2)
+                and " [premissa proposta:" in sem_acento(linha.get("fonte e data", ""))):
+            erros.append(f"número decisivo {linha.get('id', '?')} depende de premissa proposta ainda não confirmada: "
+                         "o consultor confirma (`conferido` na entrada do contas.json e calcular.py de novo) "
+                         "ou o número deixa de ser decisivo")
+    placar = fonte / "placar-pesquisa.json"
+    if not placar.is_file():
+        avisos.append("pesquisa sem placar de profundidade")
+        return erros, avisos
+    try:
+        resultado = json.loads(placar.read_text(encoding="utf-8"))
+        erros.extend(resultado.get("erros", []))
+        if resultado.get("veredito") == "raso":
+            avisos.append("pesquisa rasa: " + "; ".join(resultado.get("motivos", [])))
+        elif resultado.get("veredito") == "erro" and not resultado.get("erros"):
+            erros.append("placar de profundidade com erro sem detalhe")
+    except (ValueError, OSError, AttributeError, TypeError):
+        erros.append("placar-pesquisa.json ilegível: rode pesquisa_camadas.py placar novamente")
+    return erros, avisos
+
+
 def preparar(a):
     html = fora_do_pacote(a.saida)
     if html.suffix.lower() != ".html":
@@ -165,9 +190,22 @@ def preparar(a):
         m["etapas"]["basica"] = r["etapas"]["basica"]
         if a.modo == "final":
             m["etapas"]["visual"] = r["etapas"]["visual"]
+            opcoes_fontes = {}
+            if a.semana == 2:
+                from verificar_entrega import faixa_da_ficha, ler_numeros_fonte, sem_acento
+                numeros = [linha for linha in ler_numeros_fonte(ficha) or []
+                           if sem_acento(linha.get("situacao", "")) == "vigente"]
+                basica = m["etapas"]["basica"]
+                erros, avisos = portao_pesquisa(fonte, numeros)
+                if erros and basica["status"] == "aprovada":
+                    basica["status"] = "reprovada"
+                basica["erros"].extend(erros)
+                basica["avisos"].extend(avisos)
+                opcoes_fontes["numeros_ficha"] = [v for linha in numeros
+                                                  for v in (linha.get("valor", ""), *faixa_da_ficha(linha))]
             etapa_atual = "fontes"
             from checar_fontes import conferir
-            rf = conferir(html, a.fontes, contexto["coleta"])
+            rf = conferir(html, a.fontes, contexto["coleta"], **opcoes_fontes)
             gravar_atomico(resultado_fontes, rf)
             m["etapas"]["fontes"] = rf
         else:

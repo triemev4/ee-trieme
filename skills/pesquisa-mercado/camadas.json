@@ -1,6 +1,13 @@
 {
   "esquema_camadas": 1,
   "estado": "provisória: lista inicial, a rever com os consultores",
+  "campos_do_deck": {
+    "tam_compradores": ["empresas.compradores_comparacao", "populacao.habitantes"],
+    "sam_compradores": ["empresas.compradores_recorte", "populacao.habitantes"],
+    "elipses.TAM": ["dinheiro.mercado_comparacao"],
+    "elipses.SAM": ["dinheiro.mercado_recorte"],
+    "camadas": ["comprador.segmentos", "empresas.compradores_recorte", "populacao.idade", "comprador.perfil"]
+  },
   "minimos": {
     "cobertura_obrigatorios": 0.7,
     "tentativas_para_lacuna": 3,
