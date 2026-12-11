@@ -636,6 +636,130 @@
    ]
   },
   {
+   "eyebrow": "Detalhe · Setor",
+   "h2": "Dimensão e dinâmica do setor",
+   "so_docx": true,
+   "_dados_da_pesquisa": "PREENCHER: use os dados da camada dinheiro. Use estimativa identificada e sua faixa quando a dimensão resultar de conta. Apague a tela se a camada não trouxe dado (B4).",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Mercado ou subsegmento",
+      "Dimensão ou dinâmica",
+      "Recorte e período",
+      "Fonte"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: mercado ou subsegmento",
+       "PREENCHER: dimensão ou dinâmica",
+       "PREENCHER: recorte e período",
+       "PREENCHER: fonte"
+      ]
+     ]
+    }
+   ],
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data de cada linha",
+     null
+    ]
+   ]
+  },
+  {
+   "eyebrow": "Detalhe · Público e jornada de compra",
+   "h2": "Como o público decide e compra",
+   "so_docx": true,
+   "_dados_da_pesquisa": "PREENCHER: use os dados da camada comprador. Cubra perfis, etapas verificadas e sazonalidade quando houver evidência. Apague a tela se a camada não trouxe dado (B4).",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Perfil ou etapa",
+      "Critério ou comportamento",
+      "Intervenção de comunicação"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: perfil ou etapa",
+       "PREENCHER: critério ou comportamento",
+       "PREENCHER: intervenção de comunicação"
+      ]
+     ]
+    }
+   ],
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data de cada linha",
+     null
+    ]
+   ]
+  },
+  {
+   "eyebrow": "Detalhe · Tendências",
+   "h2": "Movimentos que mexem com a demanda",
+   "so_docx": true,
+   "_dados_da_pesquisa": "PREENCHER: use os dados da camada referencias. Escolha movimentos sustentados para o nicho e explique o que muda. Apague a tela se a camada não trouxe dado (B4).",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Movimento",
+      "Fonte e data",
+      "Consequência para o cliente"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: movimento",
+       "PREENCHER: fonte e data",
+       "PREENCHER: consequência para o cliente"
+      ]
+     ]
+    }
+   ],
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data de cada linha",
+     null
+    ]
+   ]
+  },
+  {
+   "eyebrow": "Detalhe · Preço e margem",
+   "h2": "Banda de preço e margem observada",
+   "so_docx": true,
+   "_dados_da_pesquisa": "PREENCHER: use os dados da camada preco. Inclua todas as referências, 5 ou mais quando houver. Com menos, diga o limite. Explique a banda e a margem quando conhecida. Apague a tela se a camada não trouxe dado (B4).",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Praça, rede ou player",
+      "Produto e unidade",
+      "Preço",
+      "Fonte e período"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: praça, rede ou player",
+       "PREENCHER: produto e unidade",
+       "PREENCHER: preço",
+       "PREENCHER: fonte e período"
+      ]
+     ]
+    }
+   ],
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data de cada linha",
+     null
+    ]
+   ]
+  },
+  {
    "eyebrow": "Detalhe · Pontos de melhoria, soluções e estrutura ideal",
    "h2": "O que sustenta os próximos passos",
    "so_docx": true,

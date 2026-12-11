@@ -1,6 +1,6 @@
 """Resolve as camadas de pesquisa, reúne autores e mede profundidade.
 
-Uso: python pesquisa_camadas.py planejar|juntar|placar --help
+Uso: python pesquisa_camadas.py planejar|juntar|placar|detalhe --help
 A lista de camadas e os mínimos vêm do arquivo de dados do plugin.
 """
 import sys
@@ -9,17 +9,20 @@ import argparse
 from collections import Counter, defaultdict
 from copy import deepcopy
 import hashlib
+from html import escape
 import json
 from pathlib import Path
 import re
 import shlex
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dados_publicos import gravar_json, ler_json, local_sidra
 import coletar_fontes as coletor
 
 CONFIG_CAMADAS = Path(__file__).resolve().parents[1] / 'skills/pesquisa-mercado/camadas.json'
+DETALHE_DADOS = 'Detalhe · Dados de mercado por camada'
+ITENS_POR_LOCAL = {'praca_comparada', 'onde_estao', 'por_regiao'}
 
 
 def configuracao_camadas():
@@ -342,7 +345,7 @@ def regua_deck(caminho, conteudo, respondidos):
     partes = re.split(r'^## Tela \d+[ \t]*(?:·[ \t]*)?([^\n]*)\n', texto, flags=re.M)
     telas = [t for t in conteudo.get('telas', []) if isinstance(t, dict)]
     titulos_detalhe = {t.get('eyebrow', '') for t in telas if t.get('so_docx')}
-    titulos_detalhe.add('Detalhe · Dados de mercado por camada')
+    titulos_detalhe.add(DETALHE_DADOS)
     fontes_tela = {t.get('eyebrow', ''): [f[2] for f in t.get('fontes', [])
                                          if isinstance(f, list) and len(f) >= 3 and str(f[2]).startswith(('http://', 'https://'))]
                    for t in telas if not t.get('so_docx')}
@@ -483,6 +486,157 @@ def placar(args):
     print(f"Placar {saida['veredito']}: {len(valores)} linhas com valor, {len(saida['erros'])} erros.")
 
 
+def tabela_detalhe(cab, linhas):
+    return {'t': 'tabela', 'cab': [texto_detalhe(v) for v in cab],
+            'linhas': [[texto_detalhe(v) for v in linha] for linha in linhas]}
+
+
+def texto_detalhe(valor):
+    texto = str(valor if valor is not None else '')
+    return escape(re.sub(r'\s*—\s*', ' · ', texto), quote=False)
+
+
+def valor_com_unidade(dado):
+    valor, unidade = str(dado['valor']), str(dado.get('unidade') or '')
+    if not unidade or unidade == 'texto' or unidade in valor:
+        return valor
+    return f'{valor} {unidade}'
+
+
+def tabela_de_locais(dados):
+    colunas = {}
+    locais = defaultdict(lambda: defaultdict(list))
+    for dado in dados:
+        if dado.get('item') not in ITENS_POR_LOCAL:
+            continue
+        rotulo = dado['dado']
+        local, indicador = dado.get('localidade'), dado.get('indicador')
+        if not local:
+            # As receitas SIDRA trazem localidade e indicador no trecho e no rótulo.
+            trecho = re.search(r'\| localidade \S+ \((.*?)\) \| período', dado.get('trecho', ''))
+            local = trecho.group(1) if trecho else None
+        if not local:
+            continue
+        indicador = indicador or rotulo.replace(f' · {local}', '').replace(f' — {local}', '')
+        colunas[indicador] = None
+        periodo = f" ({dado['periodo']})" if dado.get('periodo') else ''
+        locais[local][indicador].append(f"{valor_com_unidade(dado)}{periodo} [{dado['id']}]")
+    return tabela_detalhe(['Local', *colunas], ([local, *[' / '.join(celulas[c]) for c in colunas]]
+                                               for local, celulas in locais.items()))
+
+
+def blocos_detalhe(fonte, plano, dados, contas):
+    por_camada = defaultdict(list)
+    por_id = {d['id']: d for d in dados['dados'] if tem_valor(d)}
+    for dado in por_id.values():
+        por_camada[dado['camada']].append(dado)
+    medicao = {'erros': [], 'motivos': []}
+    medir_itens(fonte, plano, dados, contas, medicao)
+    blocos, hipoteses = [], []
+    resultados = defaultdict(list)
+    for resultado in dados.get('hipoteses', []):
+        resultados[resultado['id']].append(resultado)
+    for ident, camada in camadas_previstas(plano).items():
+        linhas = []
+        for dado in por_camada[ident]:
+            tipos = [dado.get('tipo_fonte') or dado.get('via')]
+            if dado.get('papel') == 'parcela':
+                tipos.append('parcela')
+            if dado.get('prova') == 'fraca':
+                tipos.append('prova fraca')
+            linhas.append([f"{dado['id']} · {dado['dado']}", valor_com_unidade(dado), dado.get('periodo'),
+                           dado.get('fonte'), ' · '.join(filter(None, tipos))])
+        blocos.append({'t': 'frase', 'rotulo': 'Camada de pesquisa',
+                       'texto': texto_detalhe(camada.get('nome', ident))})
+        blocos.append(tabela_detalhe(['Dado', 'Valor', 'Período', 'Fonte', 'Tipo'], linhas))
+        estimativas = []
+        for conta in contas:
+            meta = conta.get('estimativa', {})
+            if not any(k.startswith(ident + '.') for k in meta.get('cobre', [])):
+                continue
+            entradas = [' · '.join(str(v) for v in (
+                f"{campo} = {valor_com_unidade(e)}", e.get('origem'), e.get('fundamento')) if v)
+                        for campo, e in conta.get('entradas', {}).items()]
+            estimativas.append([conta['dado'], conta.get('formula'), ' | '.join(entradas),
+                                conta.get('valor_faixa') or conta.get('valor'),
+                                meta.get('substitui_quando'), meta.get('teste')])
+        if estimativas:
+            blocos.append(tabela_detalhe(['Estimativa V4', 'Conta', 'Premissas e parcelas',
+                                         'Faixa ou valor', 'Dado que substitui', 'Como testar'], estimativas))
+        lacunas = []
+        for item in camada['itens']:
+            estado = medicao['itens'][f"{ident}.{item['id']}"]
+            if not estado['estado'].startswith('lacuna'):
+                continue
+            pendentes = [d for d in dados['dados'] if d.get('camada') == ident and d.get('item') == item['id']
+                         and d.get('pendente')]
+            tentativas = ' | '.join(f"{t['tipo']} · {t['o_que']} ({t['resultado']})"
+                                   for t in estado['tentativas'])
+            destrava = ' | '.join(dict.fromkeys(d['motivo'] for d in pendentes if d.get('motivo')))
+            lacunas.append([item.get('pergunta', item['id']), tentativas or 'Sem tentativa registrada',
+                            destrava or 'Obter uma resposta verificável para este recorte.'])
+        if lacunas:
+            blocos.append(tabela_detalhe(['Lacuna', 'Tentativas', 'O que destrava'], lacunas))
+        for hipotese in camada.get('hipoteses', []):
+            for resultado in resultados.pop(hipotese['id'], [{}]):
+                hipoteses.append(linha_hipotese(hipotese, resultado, por_id))
+    for versoes in resultados.values():
+        for resultado in versoes:
+            hipoteses.append(linha_hipotese(resultado, resultado, por_id))
+    cruzada = tabela_de_locais(por_id.values())
+    if cruzada['linhas']:
+        blocos.append({'t': 'frase', 'rotulo': 'Praças', 'texto': 'Comparação por local e indicador'})
+        blocos.append(cruzada)
+    if hipoteses:
+        blocos.append(tabela_detalhe(['Hipótese', 'Origem', 'Resultado', 'Dado e leitura'], hipoteses))
+    return blocos
+
+
+def linha_hipotese(hipotese, resultado, por_id):
+    provas = [f"{d['id']} · {d['dado']}: {valor_com_unidade(d)}" for ident in resultado.get('dados', [])
+              if (d := por_id.get(ident))]
+    if resultado.get('leitura'):
+        provas.append(resultado['leitura'])
+    return [hipotese.get('afirmacao') or hipotese['id'], hipotese.get('origem'),
+            resultado.get('resultado', 'Sem resultado registrado'), ' | '.join(provas)]
+
+
+def fontes_detalhe(dados):
+    fontes = {}
+    for dado in dados:
+        if not tem_valor(dado):
+            continue
+        titulo = texto_detalhe(dado.get('fonte') or dado.get('id'))
+        url = quote(str(dado.get('link') or '').strip(), safe=":/?#[]@!$&()*+,;=%~")
+        try:
+            partes = urlsplit(url)
+            link = url if partes.scheme in ('http', 'https') and partes.hostname else None
+        except ValueError:
+            link = None
+        fontes[(titulo, link)] = None
+    return [['Pesquisa', titulo, link] for titulo, link in fontes] or [
+        ['Limites', 'A pesquisa ainda não registrou fonte para os dados deste recorte.', None]]
+
+
+def detalhe(args):
+    fonte = args.semana / '_fonte'
+    plano = ler_json(fonte / 'plano-pesquisa.json', None)
+    dados = ler_json(fonte / 'dados-pesquisa.json', None)
+    if plano is None or dados is None:
+        raise ValueError('rode planejar e juntar antes de gerar o detalhe')
+    contas = ler_json(fonte / 'contas.resultado.json', {}).get('resultados', [])
+    conteudo = json.loads(args.conteudo.read_text(encoding='utf-8-sig'))
+    tela = {'eyebrow': DETALHE_DADOS, 'so_docx': True, 'fontes': fontes_detalhe(dados['dados']),
+            'blocos': blocos_detalhe(fonte, plano, dados, contas)}
+    telas = [t for t in conteudo['telas'] if t.get('eyebrow') != DETALHE_DADOS]
+    fechamento = 'Detalhe · Pontos de melhoria, soluções e estrutura ideal'
+    indice = next((i for i, t in enumerate(telas) if t.get('eyebrow') == fechamento), len(telas))
+    telas.insert(indice, tela)
+    conteudo['telas'] = telas
+    gravar_json(args.conteudo, conteudo)
+    print(f'Detalhe por camada atualizado em {args.conteudo}.')
+
+
 def principal():
     ap = argparse.ArgumentParser(description=__doc__)
     comandos = ap.add_subparsers(dest='comando', required=True)
@@ -494,6 +648,9 @@ def principal():
     p.add_argument('--ficha', type=Path, required=True)
     j = comandos.add_parser('juntar')
     j.add_argument('--semana', type=Path, required=True)
+    d = comandos.add_parser('detalhe')
+    d.add_argument('--semana', type=Path, required=True)
+    d.add_argument('--conteudo', type=Path, required=True)
     m = comandos.add_parser('placar')
     m.add_argument('--semana', type=Path)
     m.add_argument('--contas', type=Path)
@@ -506,7 +663,7 @@ def principal():
         pasta = args.telas.parent
         args.semana = pasta.parent if pasta.name == '_fonte' else pasta
     try:
-        {'planejar': planejar, 'juntar': juntar, 'placar': placar}[args.comando](args)
+        {'planejar': planejar, 'juntar': juntar, 'placar': placar, 'detalhe': detalhe}[args.comando](args)
     except (ValueError, OSError, KeyError, TypeError) as erro:
         if args.comando == 'placar':
             destino = args.semana / '_fonte/placar-pesquisa.json'

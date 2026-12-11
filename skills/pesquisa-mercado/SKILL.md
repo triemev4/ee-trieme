@@ -119,6 +119,7 @@ Grave `<semana>/_fonte/ideia-central.md` com **400 a 700 palavras no total**: id
 - Aplique **Posicionamento, oferta e alcance da prova** do esqueleto à frase de 04 e a `fundamento_oferta`: comprador, situação de compra, promessa, diferencial, provas, objeções e próximo passo. Hipótese traz fundamento e teste. Esse registro já sustenta a LP entre S3 e S4, mesmo sem Manual de Copy contratado; o manual da S5 formaliza o que foi construído.
 - Em 01, combine população, dinheiro e preços pertinentes, e selecione até três fatos de macro e referências no cenário. Use a camada de regulação quando aplicável. Em 02, compare a fatia atual, a que a meta pede e a parcela igual. Em 03, use segmentos de comprador e as contagens aplicáveis. Na matriz 04, inclua porte, reputação e preço publicado, e ligue o cartão de substituto ao custo comparável. Em 05, use movimentos, macro e descoberta para o SWOT. Em 06, use perfil, compra e termos públicos de procura. A tela 08 compara praças por indicador pertinente. A comparação completa vai para o detalhe.
 - O DOCX abre com tela `so_docx:true, abertura_docx:true`, com achados que mudam a decisão e como ler dado/estimativa/premissa, indicando o dado que substituirá cada estimativa. O gerador a promove após a capa, sem repeti-la no detalhe. Feche o detalhe com PSE traduzido, sem códigos da ficha.
+- Preencha as seções aplicáveis do [índice do DOCX](indice-docx.md) com dados das respectivas camadas. Se a camada não trouxe dado, retire a seção do modelo. Rode `detalhe` para montar as tabelas, as hipóteses e a comparação por local. Em dado comparável apurado pelo pesquisador, use `localidade` e `indicador` quando o trecho não vier do SIDRA. A tabela completa de macroeconomia fica no detalhe.
 - Preencha o Destino de cada prova em `provas-cliente.md`: a tela ("tela 08"), "DOCX" ou "fora: motivo".
 - **Antes de gerar, confira as 6 falhas que mais derrubam a nota** (regra completa no esqueleto):
   1. Cada título diz no máximo o que os rótulos da tela dizem, no mesmo recorte e no mesmo tipo. Ruim: "o preço do setor" para o preço de 2 concorrentes. Bom: "o preço de 2 concorrentes da região".
@@ -129,6 +130,7 @@ Grave `<semana>/_fonte/ideia-central.md` com **400 a 700 palavras no total**: id
   6. O "Comece aqui" ataca a trava, cabe em 7 dias e põe o cliente diante do comprador prioritário.
 - Antes de gravar, valide os dados sem criar saída; depois prepare o rascunho (HTML, DOCX S2, extração e conferência básica). Havendo versão enviada, preserve-a em `EE/_arquivo/`.
 ```
+python "${CLAUDE_PLUGIN_ROOT}/scripts/pesquisa_camadas.py" detalhe --semana "<semana>" --conteudo "<semana>/_fonte/conteudo.json"
 python "${CLAUDE_PLUGIN_ROOT}/skills/pesquisa-mercado/gerador/gerar_pesquisa.py" "<semana>/_fonte/conteudo.json" --validar
 python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/conteudo.json" "<semana>/pesquisa-mercado-<slug>.html" --semana 2 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo rascunho --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
 ```
@@ -157,7 +159,7 @@ Inclua iniciar o cliente oculto após a Pesquisa, com dono/data: cliente e dois 
 ## 10. Decisão do consultor
 Mostre em três linhas o veredito do placar, a cobertura e as lacunas que pesam na decisão. Leve a lista de premissas propostas, a nota do avaliador e o rascunho. O consultor confere SOM e meta, decide a trava e a tela opcional. Cada premissa depende da confirmação dele. Só depois da resposta, grave `conferido` na entrada de `contas.json` com nome e data e rode `calcular.py`; se ele tirar o número, atualize a conta, a ficha e o deck. Se o placar disser `raso`, registre a decisão de seguir e o motivo em `_ensaios-internos/registro.md`. Resolva os erros do placar antes da entrega.
 
-Se a decisão alterou contas ou conteúdo, regenere o rascunho e o placar para a mesma revisão. Prepare o final:
+Se a decisão alterou contas ou conteúdo, rode `detalhe` de novo e regenere o rascunho e o placar para a mesma revisão. Prepare o final:
 
    ```
    python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/conteudo.json" "<semana>/pesquisa-mercado-<slug>.html" --semana 2 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"

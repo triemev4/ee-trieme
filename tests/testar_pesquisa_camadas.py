@@ -301,5 +301,91 @@ class PesquisaCamadas(unittest.TestCase):
         self.assertEqual(r['deck']['itens_no_deck'], ['a.x'])
 
 
+    def test_detalhe_monta_tabelas_e_docx_sem_alterar_o_deck(self):
+        from docx import Document
+        from testar_distribuicao import sintetizar
+        gerador = RAIZ / 'skills/pesquisa-mercado/gerador'
+        c = sintetizar(json.loads((gerador / 'modelo-pesquisa.json').read_text(encoding='utf-8')))
+        c.update(cliente='Empresa Exemplo', slug='empresa-exemplo')
+        caminho = self.json(self.fonte / 'conteudo.json', c)
+        self.plano_curto({'populacao': [('praca_comparada', 'numero')],
+                          'b': [('x', 'texto'), ('estimado', 'moeda'), ('lacuna', 'texto')]})
+        plano = self.ler('plano-pesquisa.json')
+        plano['camadas'][1]['hipoteses'] = [{'id': 'H01', 'afirmacao': 'Afirmação de teste',
+                                             'origem': 'Entrevista fictícia'}]
+        self.json(self.fonte / 'plano-pesquisa.json', plano)
+        a = {**self.dado('praca_comparada', '140', 'pessoas'), 'dado': 'População — Município Exemplo',
+             'link': 'https://dados.example.org/fonte de pesquisa',
+             'trecho': 'IBGE | tabela 1 | variável 1 | localidade 4106902 (Município Exemplo) | período 2025',
+             'fonte': 'IBGE — Censo'}
+        self.autor('populacao', 'script', dados=[a])
+        self.autor('b', dados=[self.dado('x', 'Resposta de teste', 'texto', ref='fonte'),
+                               self.dado('lacuna', None, motivo='Consultar cadastro local')],
+                   tentativas=[{'item': 'lacuna', 'tipo': 'busca', 'o_que': 'termo fictício',
+                                'resultado': 'sem dado'}],
+                   hipoteses=[{'id': 'H01', 'resultado': 'parcial', 'dados': ['fonte'], 'leitura': 'Explicação fictícia'}])
+        self.json(self.fonte / 'contas.resultado.json', {'resultados': [
+            {'id': 'N01', 'dado': 'Mercado fictício', 'valor': 'R$ 20', 'valor_faixa': 'R$ 10 a R$ 30',
+             'unidade': 'R$', 'formula': 'n * p',
+             'entradas': {'p': {'valor': 'R$ 10', 'origem': 'Premissa de teste'}},
+             'estimativa': {'degrau': 3, 'cobre': ['b.estimado'], 'substitui_quando': 'Cadastro atualizado'}}]})
+        self.juntar()
+        self.placar()
+        self.cli('detalhe', '--semana', self.semana, '--conteudo', caminho)
+        primeira = caminho.read_bytes()
+        d = self.ler('conteudo.json')
+        tela = next(t for t in d['telas'] if t.get('eyebrow') == 'Detalhe · Dados de mercado por camada')
+        i = d['telas'].index(tela)
+        self.assertTrue(tela['so_docx'])
+        self.assertIn('https://dados.example.org/fonte%20de%20pesquisa', [f[2] for f in tela['fontes']])
+        self.assertIn('Pontos de melhoria', d['telas'][i + 1]['eyebrow'])
+        self.assertEqual(d['telas'][:i] + d['telas'][i + 1:], c['telas'])
+        self.cli('detalhe', '--semana', self.semana, '--conteudo', caminho)
+        self.assertEqual(caminho.read_bytes(), primeira)
+        for args in (['--validar'], [str(self.semana), '--consultor', 'Equipe Exemplo', '--cargo', 'Consultoria']):
+            r = subprocess.run([sys.executable, '-B', str(gerador / 'gerar_pesquisa.py'), str(caminho), *args],
+                               capture_output=True, encoding='utf-8', timeout=30)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        doc, = (Document(p) for p in self.semana.glob('*.docx'))
+        par = ' '.join(p.text for p in doc.paragraphs)
+        self.assertIn('Dados de mercado por camada', par)
+        self.assertIn('populacao', par)
+        celulas = [celula.text for tabela in doc.tables for linha in tabela.rows for celula in linha.cells]
+        self.assertIn('HIPÓTESE', celulas)
+        self.assertIn('Município Exemplo', celulas)
+        self.assertIn('Afirmação de teste', celulas)
+        self.assertIn('Entrevista fictícia', celulas)
+        self.assertIn('Explicação fictícia', ' '.join(celulas))
+        self.assertIn('R$ 10 a R$ 30', celulas)
+        self.assertIn('n * p', celulas)
+        self.assertIn('Cadastro atualizado', celulas)
+        self.assertIn('Consultar cadastro local', celulas)
+        self.assertIn('termo fictício', ' '.join(celulas))
+
+    def test_conferencia_avisa_de_secao_ausente_so_quando_ha_dado(self):
+        from conferir_pesquisa import conferir_conteudo
+        conteudo = {'telas': []}
+        _, antes = conferir_conteudo(self.semana, conteudo)
+        self.assertFalse(any('falta a seção' in a for a in antes))
+        self.json(self.fonte / 'placar-pesquisa.json', {'itens': {
+            'dinheiro.mercado_comparacao': {'estado': 'dado', 'ids': ['D01']}}})
+        _, depois = conferir_conteudo(self.semana, conteudo)
+        self.assertTrue(any('falta a seção' in a and 'Setor' in a for a in depois), depois)
+        conteudo['telas'].append({'eyebrow': 'Detalhe · Setor', 'so_docx': True})
+        _, preenchido = conferir_conteudo(self.semana, conteudo)
+        self.assertFalse(any('falta a seção' in a and 'Setor' in a for a in preenchido))
+
+    def test_modelo_traz_as_quatro_secoes_do_indice(self):
+        gerador = RAIZ / 'skills/pesquisa-mercado/gerador'
+        modelo = json.loads((gerador / 'modelo-pesquisa.json').read_text(encoding='utf-8'))
+        por_titulo = {t['eyebrow']: t for t in modelo['telas']}
+        for nome, camada in {'Setor': 'dinheiro', 'Público e jornada de compra': 'comprador',
+                             'Tendências': 'referencias', 'Preço e margem': 'preco'}.items():
+            with self.subTest(nome=nome):
+                tela = por_titulo['Detalhe · ' + nome]
+                self.assertTrue(tela.get('so_docx'))
+                self.assertIn(camada, tela['_dados_da_pesquisa'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,6 +1,12 @@
 {
   "esquema_camadas": 1,
   "estado": "provisória: lista inicial, a rever com os consultores",
+  "secoes_do_detalhe": {
+    "Setor": "dinheiro",
+    "Público e jornada de compra": "comprador",
+    "Tendências": "referencias",
+    "Preço e margem": "preco"
+  },
   "campos_do_deck": {
     "tam_compradores": ["empresas.compradores_comparacao", "populacao.habitantes"],
     "sam_compradores": ["empresas.compradores_recorte", "populacao.habitantes"],

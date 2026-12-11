@@ -718,11 +718,11 @@ def conferir_conteudo(pasta_semana, conteudo, texto_deck=""):
                  conferir_substituto(fonte, conteudo), conferir_prova_da_puv(conteudo)):
         erros += e
         avisos += a
-    avisos += avisar_lacunas_com_dado(fonte, conteudo)
+    avisos += avisar_dados_nao_aproveitados(fonte, conteudo)
     return erros, avisos
 
 
-def avisar_lacunas_com_dado(fonte, conteudo):
+def avisar_dados_nao_aproveitados(fonte, conteudo):
     arquivo = fonte / "placar-pesquisa.json"
     if not arquivo.is_file():
         return []
@@ -731,7 +731,8 @@ def avisar_lacunas_com_dado(fonte, conteudo):
         itens = json.loads(arquivo.read_text(encoding="utf-8")).get("itens", {})
     except (ValueError, OSError):
         return []
-    mapa = configuracao_camadas().get("campos_do_deck", {})
+    config = configuracao_camadas()
+    mapa = config.get("campos_do_deck", {})
     avisos = []
     for tela in conteudo.get("telas", []):
         if tela.get("so_docx"):
@@ -751,6 +752,12 @@ def avisar_lacunas_com_dado(fonte, conteudo):
                     ids = ", ".join(item.get("ids", [])) or "sem ID"
                     avisos.append(f"{tela.get('eyebrow', '')} · {campo} está como lacuna, mas a pesquisa tem "
                                   f"{estado} em {chave} ({ids}): use o dado ou diga por que ele não serve")
+    presentes = {t.get("eyebrow") for t in conteudo.get("telas", []) if t.get("so_docx")}
+    com_dado = {chave.split(".", 1)[0] for chave, medicao in itens.items() if medicao.get("estado") == "dado"}
+    for nome, camada in config.get("secoes_do_detalhe", {}).items():
+        if f"Detalhe · {nome}" not in presentes and camada in com_dado:
+            avisos.append(f"detalhe · falta a seção {nome}, e a camada {camada} tem dado: "
+                          "escreva a seção ou diga por que ela não se aplica")
     return avisos
 
 
