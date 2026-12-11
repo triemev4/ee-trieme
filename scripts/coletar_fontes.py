@@ -34,6 +34,7 @@ import argparse, gzip, hashlib, io, json, re, ssl, time, zlib
 import urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from importlib import import_module
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -689,6 +690,17 @@ def principal():
     ap.add_argument("--paralelo", type=int, default=4, help="downloads ao mesmo tempo (padrão 4)")
     ap.add_argument("--procurar", help="JSON {url: [termos]}: procura cada número ou termo no texto coletado e grava o trecho")
     a = ap.parse_args()
+
+    faltam = []
+    for modulo, pacote in (("bs4", "beautifulsoup4"), ("pypdf", "pypdf")):
+        try:
+            import_module(modulo)
+        except ImportError:
+            faltam.append(pacote)
+    if faltam:
+        print(f"ERRO: dependências indisponíveis: {', '.join(faltam)}. "
+              "Rode o comando como está escrito, sem -I e sem -s, ou use a skill instalar.", file=sys.stderr)
+        return 1
 
     procurar = {}
     if a.procurar:
