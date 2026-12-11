@@ -17,5 +17,29 @@
     "observacoes": [
       "Esta classe compreende - as atividades dos estabelecimentos comerciais com venda predominante de produtos alimentícios variados e que também oferecem uma gama variada de outras mercadorias, tais como utensílios domésticos, produtos de limpeza e higiene pessoal, roupas, ferragens, etc., com área de venda superior a 5000 metros quadrados para hipermercados e entre 300 e 5000 metros quadrados para supermercados"
     ]
+  },
+  {
+    "id": "31012",
+    "descricao": "FABRICAÇÃO DE MÓVEIS COM PREDOMINÂNCIA DE MADEIRA"
+  },
+  {
+    "id": "31021",
+    "descricao": "FABRICAÇÃO DE MÓVEIS COM PREDOMINÂNCIA DE METAL"
+  },
+  {
+    "id": "31039",
+    "descricao": "FABRICAÇÃO DE MÓVEIS DE OUTROS MATERIAIS, EXCETO MADEIRA E METAL"
+  },
+  {
+    "id": "31047",
+    "descricao": "FABRICAÇÃO DE COLCHÕES"
+  },
+  {
+    "id": "47512",
+    "descricao": "COMÉRCIO VAREJISTA ESPECIALIZADO DE EQUIPAMENTOS E SUPRIMENTOS DE INFORMÁTICA"
+  },
+  {
+    "id": "47521",
+    "descricao": "COMÉRCIO VAREJISTA ESPECIALIZADO DE EQUIPAMENTOS DE TELEFONIA E COMUNICAÇÃO"
   }
 ]

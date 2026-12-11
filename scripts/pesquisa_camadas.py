@@ -76,11 +76,15 @@ def comando_receita(receita, camada, item, entrada, plugin, papel='resposta'):
     args = ['python', (plugin / 'scripts/dados_publicos.py').as_posix(), receita['receita']]
     locais = lista_de_locais(entrada['locais'])
     comparacao = lista_de_locais(entrada['local_de_comparacao'])
+    referencias = entrada.get('locais_de_referencia', [])
     seletores = {'recorte': locais, 'comparacao': comparacao,
                  'recorte_e_comparacao': locais + comparacao,
-                 'referencia': entrada.get('locais_de_referencia', [])}
+                 'referencia': referencias,
+                 'recorte_comparacao_e_referencia': locais + comparacao + referencias}
     if receita.get('local'):
         locais = seletores[receita['local']]
+        if not locais:
+            return None
         args.extend(['--local', ','.join(dict.fromkeys(locais))])
     if receita.get('cnae'):
         codigos = entrada.get('cnaes_' + receita['cnae'], [])
@@ -153,7 +157,10 @@ def planejar(args):
                 comando = comando_receita(receita, camada, item['id'], entrada, plugin)
                 if comando:
                     camada['comandos'].append(comando)
+        itens_aplicaveis = {i['id'] for i in camada['itens']}
         for receita in camada.get('parcelas_por_receita', []):
+            if receita['item'] not in itens_aplicaveis:
+                continue
             comando = comando_receita(receita, camada, receita['item'], entrada, plugin, papel='parcela')
             if comando:
                 camada['comandos'].append(comando)
@@ -171,6 +178,14 @@ def planejar(args):
                             'Privacidade: buscar o mercado, sem nome, número nem fala do cliente nos termos de busca. '
                             'Grave apenas o arquivo agente indicado. Na segunda passada use .agente-2.json. '
                             'Os comandos de dados públicos gravam somente no arquivo .script.json.')
+        if ident == 'dinheiro':
+            publico = shlex.join(['python', (plugin / 'scripts/dados_publicos.py').as_posix(), 'produto'])
+            saidas = shlex.join(['--coleta', camada['coleta'], '--saida', camada['saida_script'],
+                                 '--camada', ident, '--item', 'mercado_comparacao', '--papel', 'parcela'])
+            camada['tarefa'] += (f' Comece pelas receitas acima. Para produto industrial, liste as classes do IBGE com '
+                                 f'{publico} --buscar "<termo público do produto>". Escolha pelo recorte e rode '
+                                 f'{publico} --classe "<código numérico da busca>" {saidas}. '
+                                 'A receita traz a série nacional. Confira o que a classe abrange antes de usar.')
         camadas.append(camada)
     teto = {k: sum(orcamento_total(c['orcamento'])[k] for c in camadas if c['estado'] == 'prevista')
             for k in ('buscas', 'aberturas', 'coletas')}

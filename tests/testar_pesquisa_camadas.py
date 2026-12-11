@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -132,6 +133,27 @@ class PesquisaCamadas(unittest.TestCase):
         self.assertIn('locais_de_referencia', plano['dinheiro']['tarefa'])
         self.entrada['locais_de_referencia'] = ['UF:SC'] * 13
         self.assertIn('12 locais de referência', self.planejar(codigo=1))
+
+    def test_dinheiro_planeja_as_parcelas_e_orienta_a_busca_de_produto(self):
+        self.entrada.update(locais=['MUN:5208707'], locais_de_referencia=['UF:GO', 'UF:MG'],
+                            cnaes_concorrentes=['31.01-2'], cnaes_compradores=['47.51-2'])
+        dinheiro = next(c for c in self.planejar()['camadas'] if c['id'] == 'dinheiro')
+        comandos = [shlex.split(comando) for comando in dinheiro['comandos']]
+        dados = {(c[2], c[c.index('--item') + 1], c[c.index('--local') + 1], c[c.index('--cnae') + 1])
+                 for c in comandos if '--cnae' in c}
+        self.assertEqual(dados, {
+            ('industria', 'mercado_comparacao', 'BR', '31.01-2'),
+            ('industria', 'mercado_recorte', 'MUN:5208707', '31.01-2'),
+            ('industria', 'por_regiao', 'UF:GO,UF:MG', '31.01-2'),
+            ('comercio', 'gasto_medio', 'MUN:5208707,BR,UF:GO,UF:MG', '47.51-2'),
+        })
+        for comando in comandos:
+            self.assertEqual(comando[-2:], ['--papel', 'parcela'])
+        self.assertIn('produto --buscar', dinheiro['tarefa'])
+        self.assertIn('produto --classe', dinheiro['tarefa'])
+        self.entrada['locais_de_referencia'] = []
+        dinheiro = next(c for c in self.planejar()['camadas'] if c['id'] == 'dinheiro')
+        self.assertFalse(any('--item por_regiao' in c for c in dinheiro['comandos']))
 
     def test_exclusao_e_hipotese_validam_a_camada(self):
         self.entrada['camadas_fora'] = [{'id': 'preco', 'motivo': 'Referência fora do escopo'}]

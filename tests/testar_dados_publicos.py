@@ -59,7 +59,14 @@ class DadosPublicos(unittest.TestCase):
                 partes = urlsplit(self.path).path.split('/')
                 if 'agregados' in partes and partes[-1] != 'agregados':
                     tabela = partes[partes.index('agregados') + 1]
-                    nome = f'meta-{tabela}' if partes[-1] == 'metadados' else f'sidra-{tabela}-{partes[-1]}'
+                    if partes[-1] == 'metadados':
+                        nome = f'meta-{tabela}'
+                    elif partes[-1] == 'periodos':
+                        nome = f'periodos-{tabela}'
+                    elif 'localidades' in partes:
+                        nome = f'locais-{tabela}-{partes[-1]}'
+                    else:
+                        nome = f'sidra-{tabela}-{partes[-1]}'
                 elif 'bcdata.sgs.' in self.path:
                     serie = self.path.split('bcdata.sgs.')[1].split('/')[0]
                     nome = f'sgs-{serie}'
@@ -141,6 +148,62 @@ class DadosPublicos(unittest.TestCase):
         self.assertEqual(resultado['dados'], [])
         self.assertEqual(resultado['tentativas'][0]['resultado'], 'sem dado')
         self.assertIn('CNAE', resultado['tentativas'][0]['detalhe'])
+
+    def conferir_serie_de_dinheiro(self, receita, opcoes, valores):
+        resultado = self.cli(receita, *opcoes)
+        linhas = resultado['dados']
+        observados = {(urlsplit(d['link']).path.split('/')[4], urlsplit(d['link']).path.split('/')[-1],
+                       d['periodo'], d['valor'], d['unidade']) for d in linhas}
+        self.assertEqual(observados, valores)
+        self.assertEqual(len(linhas), len(valores))
+        for d in linhas:
+            periodos = unquote(urlsplit(d['link']).path).split('/')[6].split('|')
+            self.assertIn(d['periodo'], periodos)
+            self.assertTrue(all(p.isdigit() for p in periodos))
+            self.assertTrue(conferir_na_coleta(d['link'], d['valor'], d['ref'], self.coleta)[0])
+        repeticao = self.cli(receita, *opcoes)
+        self.assertEqual([d['ref'] for d in repeticao['dados']], [d['ref'] for d in linhas])
+        return resultado
+
+    def test_industria_usa_a_receita_do_grupo_e_so_as_areas_publicadas(self):
+        resultado = self.conferir_serie_de_dinheiro(
+            'industria', ('--local', 'BR,UF:MG,UF:ES,REGIAO:NE', '--cnae', '31.01-2'),
+            {('10454', '836', '2024', '56557650', 'Mil Reais'),
+             ('10454', '836', '2024', '6929161', 'Mil Reais')})
+        for d in resultado['dados']:
+            for termo in ('grupo 31.0', '31.01-2', '31.02-1'):
+                self.assertIn(termo, d['obs'])
+            self.assertEqual(parse_qs(urlsplit(d['link']).query)['localidades'], ['N1[all]|N3[31]'])
+        faltas = ' '.join(t['detalhe'] for t in resultado['tentativas'])
+        self.assertIn('UF:ES', faltas)
+        self.assertIn('REGIAO:NE', faltas)
+
+    def test_comercio_usa_compras_e_quantidade_com_o_agrupamento_publicado(self):
+        resultado = self.conferir_serie_de_dinheiro(
+            'comercio', ('--local', 'BR,UF:GO', '--cnae', '47.51-2'),
+            {('10645', '504', '2024', '26089267', 'Mil Reais'),
+             ('10645', '310', '2024', '45099', 'Unidades')})
+        for d in resultado['dados']:
+            for termo in ('classes', '47.51-2', '47.52-1'):
+                self.assertIn(termo, d['obs'])
+            self.assertEqual(parse_qs(urlsplit(d['link']).query)['localidades'], ['N1[all]'])
+        self.assertIn('UF:GO', ' '.join(t['detalhe'] for t in resultado['tentativas']))
+
+    def test_produto_busca_classe_e_usa_serie_corrente_e_anterior(self):
+        busca = self.cli('produto', '--buscar', 'bicicletas e outros ciclos', gravar=False)
+        self.assertIn('56305', busca.stdout)
+        self.assertFalse(self.saida.exists())
+        self.conferir_serie_de_dinheiro('produto', ('--classe', '56305'), {
+            ('10476', '215', '2024', '1849697', 'Mil Reais'),
+            ('10476', '864', '2024', '1552266', 'Mil Reais'),
+            ('10476', '1982', '2024', '3244', 'Mil unidades'),
+            ('7752', '215', '2022', '1951462', 'Mil Reais'),
+            ('7752', '215', '2023', '1699998', 'Mil Reais'),
+            ('7752', '864', '2022', '1701647', 'Mil Reais'),
+            ('7752', '864', '2023', '1567148', 'Mil Reais'),
+            ('7752', '1982', '2022', '3143', 'Mil unidades'),
+            ('7752', '1982', '2023', '3245', 'Mil unidades'),
+        })
 
     def test_simbolos_nao_numericos_viram_tentativa_e_traco_vira_zero(self):
         original = json.loads((FIXTURES / 'sidra-4709-93.json').read_text(encoding='utf-8'))

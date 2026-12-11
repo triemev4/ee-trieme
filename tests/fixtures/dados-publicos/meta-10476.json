@@ -1,0 +1,63 @@
+{
+  "id": 10476,
+  "nome": "Produção e vendas dos produtos e/ou serviços industriais, segundo as classes de atividades e os produtos - Prodlists Indústria 2016, 2019 e 2022 (série nova)",
+  "URL": "https://sidra.ibge.gov.br/tabela/10476",
+  "pesquisa": "Pesquisa Industrial Anual - Produto",
+  "assunto": "Indústria",
+  "periodicidade": {
+    "frequencia": "anual",
+    "inicio": 2024,
+    "fim": 2024
+  },
+  "nivelTerritorial": {
+    "Administrativo": [
+      "N1"
+    ],
+    "Especial": [],
+    "IBGE": []
+  },
+  "variaveis": [
+    {
+      "id": 215,
+      "nome": "Valor da produção",
+      "unidade": "Mil Reais",
+      "sumarizacao": []
+    },
+    {
+      "id": 1982,
+      "nome": "Quantidade vendida",
+      "unidade": "Vide categorias da classificação 'Classes das atividades industriais e produtos - Prodlist 2016, Prodlist 2019 e Prodlist 2022'",
+      "sumarizacao": []
+    },
+    {
+      "id": 864,
+      "nome": "Receita líquida de vendas",
+      "unidade": "Mil Reais",
+      "sumarizacao": []
+    }
+  ],
+  "classificacoes": [
+    {
+      "id": 1264,
+      "nome": "Classes das atividades industriais e produtos - Prodlist 2016, Prodlist 2019 e Prodlist 2022",
+      "sumarizacao": {
+        "status": true,
+        "excecao": []
+      },
+      "categorias": [
+        {
+          "id": 56305,
+          "nome": "3092.2020 Bicicletas e outros ciclos (incluídos os triciclos), sem motor",
+          "unidade": "Mil unidades",
+          "nivel": 1
+        },
+        {
+          "id": 56306,
+          "nome": "3092.2030 Cadeiras de rodas e outros veículos para pessoas com necessidades especiais, mesmo com motor ou outro mecanismo de propulsão",
+          "unidade": "Unidades",
+          "nivel": 1
+        }
+      ]
+    }
+  ]
+}

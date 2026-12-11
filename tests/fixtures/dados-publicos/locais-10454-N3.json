@@ -1,0 +1,18 @@
+[
+  {
+    "id": "31",
+    "nome": "Minas Gerais",
+    "nivel": {
+      "id": "N3",
+      "nome": "Unidade da Federação"
+    }
+  },
+  {
+    "id": "33",
+    "nome": "Rio de Janeiro",
+    "nivel": {
+      "id": "N3",
+      "nome": "Unidade da Federação"
+    }
+  }
+]

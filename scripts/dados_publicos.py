@@ -81,6 +81,36 @@ def valor_brasileiro(cru):
     return texto.replace('.', ',')
 
 
+def codigo_cnae(texto):
+    texto = texto.strip()
+    if not re.fullmatch(r'\d{2}(?:\.\d{1,2}(?:-\d(?:/\d{2})?)?)?|\d{3,5}|\d{7}', texto):
+        raise ValueError(f'CNAE inválida: {texto}. Informe um código público de atividade.')
+    return re.sub(r'\D', '', texto)
+
+
+def codigos_da_categoria(nome):
+    prefixo = re.match(r'^([\d.-]+(?: +\+ +[\d.-]+)*)\s', nome)
+    return tuple(re.sub(r'\D', '', c)[:4] for c in prefixo[1].split('+')) if prefixo else ()
+
+
+def nota_atividade(nome, prefixos, pedidos, classes):
+    codigos = [codigo_cnae(cnae) for cnae in pedidos]
+    raizes = {cnae[:4] for cnae in codigos}
+    tem_subclasse = any(len(cnae) == 7 for cnae in codigos)
+    if len(prefixos) == 1 and raizes == {prefixos[0]} and not tem_subclasse:
+        return ''
+    nivel = 'classes agrupadas' if len(prefixos) > 1 else {2: 'divisão', 3: 'grupo', 4: 'classe'}[len(prefixos[0])]
+    outras = [f"{c['id'][:2]}.{c['id'][2:4]}-{c['id'][4:]} {c['descricao']}"
+              for c in classes if c['id'].startswith(prefixos)
+              and not any(c['id'].startswith(raiz) for raiz in raizes)]
+    nota = f"A tabela abre {nivel} {nome} para CNAE {', '.join(pedidos)}."
+    if outras:
+        nota += f" Inclui também {', '.join(outras)}."
+    if tem_subclasse:
+        nota += ' A linha abrange também as demais subclasses das classes pedidas.'
+    return nota
+
+
 def linhas_sidra(resposta, tabela, nome):
     """Normaliza as séries, preservando uma linha e os dígitos de cada observação."""
     linhas, ausentes = [], []
@@ -227,9 +257,9 @@ class Consulta:
         reg['procurar'] = coletor.juntar_buscas(reg.get('procurar'), buscas)
         gravar_json(caminho, indice)
 
-    def sidra(self, tabela, variavel, periodo='-1', classificacao='', tipo_valor='observado'):
+    def sidra(self, tabela, variavel, periodo='-1', classificacao='', tipo_valor='observado', *, locais=None, nota=''):
         base = f'{self.ibge}/api/v3/agregados/{tabela}/periodos/'
-        parametros = {'localidades': local_sidra(self.args.local)}
+        parametros = {'localidades': local_sidra(locais if locais is not None else self.args.local)}
         if classificacao:
             parametros['classificacao'] = classificacao
         sufixo = f'/variaveis/{variavel}?' + urlencode(parametros, quote_via=quote)
@@ -239,6 +269,9 @@ class Consulta:
             meta = self.obter(f'{self.ibge}/api/v3/agregados/{tabela}/metadados', cache=True)
             resposta = self.obter(url)
             linhas, ausentes = linhas_sidra(resposta, tabela, meta.get('pesquisa', meta['nome']))
+            if nota:
+                for linha in linhas:
+                    linha['obs'] = ' '.join(filter(None, (linha['obs'], nota)))
             link = url
             if periodo.startswith('-') and linhas:
                 codigos = sorted({p for v in resposta for r in v.get('resultados', [])
@@ -255,6 +288,91 @@ class Consulta:
 
     def metadados(self, tabela):
         return self.obter(f'{self.ibge}/api/v3/agregados/{tabela}/metadados', cache=True)
+
+    def periodos_publicados(self, tabela, limite=None):
+        periodos = self.obter(f'{self.ibge}/api/v3/agregados/{tabela}/periodos')
+        anos = sorted({str(p['id']) for p in periodos})
+        if not anos:
+            raise ValueError(f'Tabela {tabela} sem períodos publicados.')
+        return '|'.join(anos[-limite:] if limite else anos)
+
+    def locais_publicados(self, tabela, meta):
+        base = f'{self.ibge}/api/v3/agregados/{tabela}'
+        niveis = {n for grupo in meta['nivelTerritorial'].values() for n in grupo}
+        publicados = {'N1': {'all'}} if 'N1' in niveis else {}
+        selecionados = []
+        for local in dict.fromkeys(self.args.local.upper().replace(' ', '').split(',')):
+            nivel, codigo = local_sidra(local).rstrip(']').split('[')
+            if nivel in niveis and nivel not in publicados:
+                publicados[nivel] = {str(l['id']) for l in self.obter(f'{base}/localidades/{nivel}', cache=True)}
+            if codigo in publicados.get(nivel, set()):
+                selecionados.append(local)
+            else:
+                self.tentativa(base + '/metadados', f'Tabela {tabela} sem abertura para {local}.')
+        return ','.join(selecionados)
+
+    def dinheiro_por_atividade(self):
+        industria = self.args.receita == 'industria'
+        tabela, classificacao = ('10454', 12762) if industria else ('10645', 11070)
+        meta_url = f'{self.ibge}/api/v3/agregados/{tabela}/metadados'
+        try:
+            meta = self.metadados(tabela)
+            locais = self.locais_publicados(tabela, meta)
+            if not locais:
+                return
+            periodo = self.periodos_publicados(tabela, 3 if industria else 1)
+            classe = next(c for c in meta['classificacoes'] if c['id'] == classificacao)
+            categorias = {c['id']: (c['nome'], codigos_da_categoria(c['nome'])) for c in classe['categorias']}
+            por_categoria = {}
+            for cnae in self.args.cnae.split(','):
+                cnae = cnae.strip()
+                raiz = codigo_cnae(cnae)[:4]
+                opcoes = [(len(p), ident) for ident, (_, prefixos) in categorias.items()
+                          for p in prefixos if raiz.startswith(p)]
+                if not opcoes:
+                    self.tentativa(meta_url, f'CNAE {cnae} sem categoria na tabela {tabela}.')
+                    continue
+                _, ident = max(opcoes, key=lambda opcao: opcao[0])
+                pedidos = por_categoria.setdefault(ident, [])
+                if cnae not in pedidos:
+                    pedidos.append(cnae)
+
+            variaveis = ('836',) if industria else ('504', '310')
+            for categoria_id, pedidos in por_categoria.items():
+                nome, prefixos = categorias[categoria_id]
+                classes = []
+                if len(prefixos) > 1 or len(prefixos[0]) < 4:
+                    classes_url = f'{self.ibge}/api/v2/cnae/classes'
+                    try:
+                        classes = self.obter(classes_url, cache=True)
+                    except (OSError, ValueError) as erro:
+                        self.tentativa(classes_url, f'Detalhe das atividades agrupadas indisponível: {erro}', 'falhou')
+                nota = nota_atividade(nome, prefixos, pedidos, classes)
+                for variavel in variaveis:
+                    self.sidra(tabela, variavel, periodo, f'{classificacao}[{categoria_id}]', locais=locais, nota=nota)
+        except (OSError, KeyError, ValueError, StopIteration) as erro:
+            self.tentativa(meta_url, str(erro), 'falhou')
+
+    def categorias_produto(self, tabela):
+        meta = self.metadados(tabela)
+        return next(c['categorias'] for c in meta['classificacoes'] if c['id'] == 1264)
+
+    def produto(self):
+        categoria = self.args.classe
+        for tabela in ('10476', '7752'):
+            meta_url = f'{self.ibge}/api/v3/agregados/{tabela}/metadados'
+            try:
+                if not any(str(c['id']) == categoria for c in self.categorias_produto(tabela)):
+                    self.tentativa(meta_url, f'Classe de produto {categoria} ausente da tabela {tabela}.')
+                    continue
+                locais = self.locais_publicados(tabela, self.metadados(tabela))
+                if not locais:
+                    continue
+                periodo = self.periodos_publicados(tabela)
+                for variavel in ('215', '864', '1982'):
+                    self.sidra(tabela, variavel, periodo, f'1264[{categoria}]', locais=locais)
+            except (OSError, KeyError, ValueError, StopIteration) as erro:
+                self.tentativa(meta_url, str(erro), 'falhou')
 
     def demografia(self):
         receita = self.args.receita
@@ -360,6 +478,8 @@ class Consulta:
                     codigo = d['id']
                     codigo = f'{codigo[:2]}.{codigo[2:4]}-{codigo[4:]}' if tipo == 'classes' else codigo
                     linhas.append(f"{codigo} · {d['descricao']}")
+        elif receita == 'produto':
+            linhas = [f"{c['id']} · {c['nome']}" for c in self.categorias_produto('10476')]
         else:
             resposta = self.obter(self.ibge + '/api/v3/agregados', cache=True)
             linhas = [f"{d['id']} · {d['nome']}" for grupo in resposta for d in grupo['agregados']]
@@ -378,10 +498,11 @@ def principal():
             pass
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('receita', choices=['localidade', 'cnae', 'tabelas', 'populacao', 'idade', 'renda',
-                                      'pib', 'empresas', 'macro', 'sidra', 'sgs'])
+                                      'pib', 'empresas', 'macro', 'sidra', 'sgs', 'industria', 'comercio', 'produto'])
     ap.add_argument('--local')
     ap.add_argument('--buscar')
     ap.add_argument('--cnae')
+    ap.add_argument('--classe', help='código numérico da classe de produto que aparece na busca')
     ap.add_argument('--tabela')
     ap.add_argument('--variavel')
     ap.add_argument('--classificacao', action='append', default=[])
@@ -398,18 +519,26 @@ def principal():
     ap.add_argument('--timeout', type=float, default=25)
     args = ap.parse_args()
     try:
-        busca = args.receita in ('localidade', 'cnae', 'tabelas')
+        busca_produto = args.receita == 'produto' and args.buscar is not None
+        busca = args.receita in ('localidade', 'cnae', 'tabelas') or busca_produto
         if busca and not args.buscar:
             raise ValueError('a busca precisa de --buscar')
+        if args.receita == 'produto':
+            if (busca_produto and args.classe is not None) or (not busca_produto and not args.classe):
+                raise ValueError('produto precisa de --buscar ou --classe')
+            args.local = args.local or 'BR'
         if not busca and not (args.coleta and args.saida):
             raise ValueError('a receita precisa de --coleta e --saida')
         if args.receita not in ('localidade', 'cnae', 'tabelas', 'macro', 'sgs'):
             if not args.local:
                 raise ValueError('a receita precisa de --local')
             local_sidra(args.local)
-        if args.receita == 'empresas' and not args.cnae:
-            raise ValueError('empresas precisa de --cnae')
-        for campo in ('tabela', 'variavel', 'serie'):
+        if args.receita in ('empresas', 'industria', 'comercio') and not args.cnae:
+            raise ValueError(f'{args.receita} precisa de --cnae')
+        if args.receita in ('industria', 'comercio'):
+            for cnae in args.cnae.split(','):
+                codigo_cnae(cnae)
+        for campo in ('tabela', 'variavel', 'serie', 'classe'):
             valor = getattr(args, campo)
             if valor is not None and not re.fullmatch(r'\d+', valor):
                 raise ValueError(f'--{campo} precisa ser um código público numérico')
@@ -435,6 +564,10 @@ def principal():
             consulta.demografia()
         elif args.receita == 'empresas':
             consulta.empresas()
+        elif args.receita in ('industria', 'comercio'):
+            consulta.dinheiro_por_atividade()
+        elif args.receita == 'produto':
+            consulta.produto()
         elif args.receita == 'sidra':
             consulta.sidra(args.tabela, args.variavel, args.periodo, '|'.join(classificacoes))
         elif args.receita == 'sgs':

@@ -1,0 +1,35 @@
+[
+  {
+    "id": "215",
+    "variavel": "Valor da produção",
+    "unidade": "Mil Reais",
+    "resultados": [
+      {
+        "classificacoes": [
+          {
+            "id": "1264",
+            "nome": "Classes das atividades industriais e produtos - Prodlist 2016, Prodlist 2019 e Prodlist 2022",
+            "categoria": {
+              "56305": "3092.2020 Bicicletas e outros ciclos (incluídos os triciclos), sem motor"
+            }
+          }
+        ],
+        "series": [
+          {
+            "localidade": {
+              "id": "1",
+              "nivel": {
+                "id": "N1",
+                "nome": "Brasil"
+              },
+              "nome": "Brasil"
+            },
+            "serie": {
+              "2024": "1849697"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

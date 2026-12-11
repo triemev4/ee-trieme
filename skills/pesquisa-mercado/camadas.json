@@ -214,6 +214,30 @@
           "receita": "pib",
           "local": "recorte_e_comparacao",
           "item": "mercado_recorte"
+        },
+        {
+          "receita": "industria",
+          "local": "comparacao",
+          "cnae": "concorrentes",
+          "item": "mercado_comparacao"
+        },
+        {
+          "receita": "industria",
+          "local": "recorte",
+          "cnae": "concorrentes",
+          "item": "mercado_recorte"
+        },
+        {
+          "receita": "industria",
+          "local": "referencia",
+          "cnae": "concorrentes",
+          "item": "por_regiao"
+        },
+        {
+          "receita": "comercio",
+          "local": "recorte_comparacao_e_referencia",
+          "cnae": "compradores",
+          "item": "gasto_medio"
         }
       ],
       "itens": [

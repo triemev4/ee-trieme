@@ -1,0 +1,61 @@
+{
+  "id": 10645,
+  "nome": "Número de empresas comerciais, Unidades locais com receita de revenda, Pessoal ocupado, Gastos com pessoal, Receitas, Valor adicionado, Margem e Taxa de margem de comercialização e compras e estoques segundo divisão de comércio, grupo e classe de atividade (série nova)",
+  "URL": "https://sidra.ibge.gov.br/tabela/10645",
+  "pesquisa": "Pesquisa Anual de Comércio",
+  "assunto": "Comércio",
+  "periodicidade": {
+    "frequencia": "anual",
+    "inicio": 2024,
+    "fim": 2024
+  },
+  "nivelTerritorial": {
+    "Administrativo": [
+      "N1"
+    ],
+    "Especial": [],
+    "IBGE": []
+  },
+  "variaveis": [
+    {
+      "id": 310,
+      "nome": "Número de empresas comerciais",
+      "unidade": "Unidades",
+      "sumarizacao": [
+        "nivelTerritorial"
+      ]
+    },
+    {
+      "id": 504,
+      "nome": "Compras de mercadoria para revenda em empresas comerciais",
+      "unidade": "Mil Reais",
+      "sumarizacao": [
+        "nivelTerritorial"
+      ]
+    }
+  ],
+  "classificacoes": [
+    {
+      "id": 11070,
+      "nome": "Divisão de comércio, grupo e classe de atividade",
+      "sumarizacao": {
+        "status": true,
+        "excecao": []
+      },
+      "categorias": [
+        {
+          "id": 83345,
+          "nome": "47.5 Comércio de equipamentos de informática e comunicação e equipamentos e artigos de uso doméstico",
+          "unidade": null,
+          "nivel": 2
+        },
+        {
+          "id": 83346,
+          "nome": "4751 + 4752 Comércio de equipamentos de informática e comunicação",
+          "unidade": null,
+          "nivel": 3
+        }
+      ]
+    }
+  ]
+}
