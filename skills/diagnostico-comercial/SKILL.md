@@ -70,7 +70,7 @@ Origens aceitas: id de Números-fonte (`N21`), `dados-pesquisa.json#D07`, `arqui
 - Gere o HTML (o HTML sai sempre do molde; `--listar` mostra os caminhos que ele espera):
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/preencher_molde.py" --validar "${CLAUDE_PLUGIN_ROOT}/moldes/semana-4.html" "<semana>/_fonte/textos.json"
-  python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/textos.json" "<semana>/diagnostico-comercial-<slug>.html" --semana 4 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo rascunho --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
+  python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/textos.json" "<semana>" --semana 4 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo rascunho --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
   ```
 - O que o esqueleto manda para o DOCX vai em `<semana>/detalhe-<slug>.html`, em até 1.500 palavras. Comece por `<section class="abertura">` antes do corpo, com contexto, meta, decisões vigentes, limites e plano. Escreva sem IDs/códigos internos.
 - O preparador atualiza `_fonte/telas.md` e o manifesto. O gatilho reconhece a conferência básica pelos hashes; corrija erros e prepare novamente.
@@ -82,7 +82,7 @@ Origens aceitas: id de Números-fonte (`N21`), `dados-pesquisa.json#D07`, `arqui
 2. Junte numa lista os ajustes e os cortes. Em conflito, vale o que tem prova e respeita o esqueleto; condensação segue B4, com cobertura no detalhe; aprovação segue com o consultor. Aplique tudo de uma vez (a ficha primeiro, se mexer em número; depois o `textos.json`), reconcilie a revisão corrigida pela mesma regra e prepare a revisão final no próximo passo.
 3. Conferência final, uma vez só, com a passada por `padrao/estilo-de-escrita.md`:
    ```
-   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/textos.json" "<semana>/diagnostico-comercial-<slug>.html" --semana 4 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --detalhe "<semana>/detalhe-<slug>.html" --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/textos.json" "<semana>" --semana 4 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --detalhe "<semana>/detalhe-<slug>.html" --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
    ```
    Sem detalhe, omita `--detalhe`. Em acervo congelado, use `--fontes congeladas --coleta "<semana>/_fonte/coleta"`; não pesquise fora dele. Depois da última correção, prepare novamente a revisão final, inclusive sua extração; avaliação experimental usa os hashes finais. Erro ou etapa obrigatória não realizada impede conclusão técnica. A aprovação do consultor continua separada. Erro se corrige; aviso se lê e se corrige quando é real. Número calculado que o `checar_fontes.py` não acha na página é esperado: a fonte dele é a conta.
 4. No registro interno (`<cliente>/_ensaios-internos/registro.md`), em "Ensaios e mesa", a linha do ensaio, com a decisão do consultor sobre cada corte. Segunda rodada, só a pedido do consultor.

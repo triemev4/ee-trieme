@@ -23,7 +23,7 @@ Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/extrair_insumos.py" "<cliente>/0. Inputs e Transcrições"
   ```
-- Das Semanas 2 a 4, só a capa, "Próximos passos" e "A trava e o plano" de cada deck (`pesquisa-mercado-`, `diagnostico-marketing-` e `diagnostico-comercial-<slug>.html`). Da S2 leia também Posicionamento (PUV em decks anteriores); os números saem de Números-fonte:
+- Das Semanas 2 a 4, só a capa, "Próximos passos" e "A trava e o plano". Na pasta de cada semana, abra o HTML de entrega, cujo nome não começa com `_` nem contém "detalhe". Da S2 leia também Posicionamento (PUV em decks anteriores). Os números saem de Números-fonte.
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/extrair_telas.py" "<deck.html>" --tela "Próximos passos" --tela "A trava e o plano" --tela "A trava deste encontro" --tela "Plano de ação" --tela "Concorrentes" --tela "Posicionamento" --tela "PUV" --tela "Proposta Única de Valor" --tela 2
   ```
@@ -72,7 +72,7 @@ Se o plano propuser aumento de verba, aplique [Teto de aquisição e pedidos nec
 - Gere o HTML (o HTML sai sempre do molde; `--listar` mostra os caminhos que ele espera):
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/preencher_molde.py" --validar "${CLAUDE_PLUGIN_ROOT}/moldes/semana-5.html" "<pasta>/_fonte/textos.json"
-  python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<pasta>/_fonte/textos.json" "<pasta>/plano-final-<slug>.html" --semana 5 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo rascunho --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
+  python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<pasta>/_fonte/textos.json" "<pasta>" --semana 5 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo rascunho --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
   ```
 - O preparador atualiza `_fonte/telas.md` e o manifesto. O gatilho reconhece a conferência básica pelos hashes; corrija erros e prepare novamente.
 
@@ -83,7 +83,7 @@ Se o plano propuser aumento de verba, aplique [Teto de aquisição e pedidos nec
 2. Junte numa lista os ajustes e os cortes. Em conflito, vale o que tem prova e respeita o esqueleto; condensação segue B4, com cobertura no detalhe; aprovação segue com o consultor. Aplique tudo de uma vez (a ficha primeiro, se mexer em número; depois o `textos.json`), reconcilie a revisão corrigida por **Viabilidade do Mapa** e prepare a revisão final no próximo passo.
 3. Conferência final, uma vez só, com a passada por `padrao/estilo-de-escrita.md`. Abra os links da tela de Entregáveis um a um.
    ```
-   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<pasta>/_fonte/textos.json" "<pasta>/plano-final-<slug>.html" --semana 5 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --detalhe "<pasta>/detalhe-<slug>.html" --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<pasta>/_fonte/textos.json" "<pasta>" --semana 5 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --detalhe "<pasta>/detalhe-<slug>.html" --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
    ```
    Sem detalhe, omita `--detalhe`. Em acervo congelado, use `--fontes congeladas --coleta "<pasta>/_fonte/coleta"`; não pesquise fora dele. Depois da última correção, prepare novamente a revisão final, inclusive sua extração; avaliação experimental usa os hashes finais. Erro ou etapa obrigatória não realizada impede conclusão técnica. A aprovação do consultor continua separada. Erro se corrige; aviso se lê e se corrige quando é real. Número calculado que o `checar_fontes.py` não acha na página é esperado: a fonte dele é a conta.
 4. No registro interno (`<cliente>/_ensaios-internos/registro.md`), em "Ensaios e mesa", a linha do ensaio, com a decisão do consultor sobre cada corte. Segunda rodada, só a pedido do consultor.

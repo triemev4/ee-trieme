@@ -1,8 +1,9 @@
 """Gera e confere uma revisão da EE. Nunca executa avaliação por modelo.
 
-Uso: preparar_entrega.py conteudo.json entrega.html --semana 2 --cliente Nome
+Uso: preparar_entrega.py conteudo.json pasta_da_semana --semana 2 --cliente Nome
      --ficha ficha.md --modo rascunho [--consultor Nome --cargo Cargo]
      --modo final exige --fontes online|congeladas [--coleta pasta].
+Também aceita um caminho explícito de arquivo .html para saída.
 Pocket: preparar_entrega.py --etapa pocket-final --ficha ficha.md [--consultor Nome --cargo Cargo]
 """
 import sys
@@ -18,6 +19,7 @@ import uuid
 from pathlib import Path
 
 from manifesto_entrega import RAIZ_PACOTE, capturar, capturar_insumos, fora_do_pacote, gravar_atomico
+from nome_entrega import nome_da_entrega
 
 SCRIPTS = RAIZ_PACOTE / "scripts"
 TEMPO_VERIFICADOR = 90
@@ -100,9 +102,13 @@ def portao_pesquisa(fonte, numeros):
 
 
 def preparar(a):
-    html = fora_do_pacote(a.saida)
-    if html.suffix.lower() != ".html":
-        raise ValueError("saida: use arquivo .html")
+    destino = fora_do_pacote(a.saida)
+    if destino.is_dir():
+        html = destino / nome_da_entrega(a.cliente, a.semana)
+    elif destino.suffix.lower() == ".html":
+        html = destino
+    else:
+        raise ValueError("saida: use a pasta da semana ou um arquivo .html")
     semana_da_pasta = re.match(r"^([1-5])\.", html.parent.name)
     if html.parent.parent.parent.name == "Clientes" and semana_da_pasta and int(semana_da_pasta.group(1)) != a.semana:
         raise ValueError(f"semana: --semana {a.semana} não corresponde à pasta {html.parent.name}")
@@ -255,6 +261,7 @@ def preparar(a):
         m["pacote"]["sha256"] = hashlib.sha256(json.dumps(pacote, sort_keys=True).encode()).hexdigest()
         gravar_atomico(manifesto, m)
     print(f"Preparação {m['revisao']} · {a.modo} · {m['conclusao_tecnica']} · aprovação humana pendente")
+    print(f"Entrega: {html}")
     print(f"Manifesto: {manifesto}")
     return m
 
@@ -264,7 +271,7 @@ def main():
     console_utf8()
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("entrada", nargs="?")
-    ap.add_argument("saida", nargs="?")
+    ap.add_argument("saida", nargs="?", help="pasta da semana ou arquivo .html")
     perfil = ap.add_mutually_exclusive_group(required=True)
     perfil.add_argument("--semana", type=int, choices=(2, 3, 4, 5))
     perfil.add_argument("--etapa", choices=("pocket-final",))

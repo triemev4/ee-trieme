@@ -35,6 +35,7 @@ import io, json, re, unicodedata
 from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+from nome_entrega import pesquisa_na_pasta
 
 VAZIAS = {
     "para", "como", "com", "das", "dos", "que", "mais", "sem", "entre", "ainda", "antes", "depois", "sobre", "pela",
@@ -851,8 +852,8 @@ def main(argv):
         pasta, deck = alvo.parent, alvo
     else:
         pasta = alvo
-        deck = next(iter(sorted(alvo.glob("pesquisa-mercado-*.html"))), None)
-    txt = texto_visivel(io.open(deck, encoding="utf-8").read()) if deck else ""
+        deck = pesquisa_na_pasta(alvo)
+    txt = texto_visivel(deck.read_text(encoding="utf-8")) if deck else ""
     erros, avisos = conferir(pasta, txt)
     print(f"Conferência da pesquisa · {pasta}")
     for e in erros:

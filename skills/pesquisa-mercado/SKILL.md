@@ -133,7 +133,7 @@ Grave `<semana>/_fonte/ideia-central.md` com **400 a 700 palavras no total**: id
 ```
 python "${CLAUDE_PLUGIN_ROOT}/scripts/pesquisa_camadas.py" detalhe --semana "<semana>" --conteudo "<semana>/_fonte/conteudo.json"
 python "${CLAUDE_PLUGIN_ROOT}/skills/pesquisa-mercado/gerador/gerar_pesquisa.py" "<semana>/_fonte/conteudo.json" --validar
-python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/conteudo.json" "<semana>/pesquisa-mercado-<slug>.html" --semana 2 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo rascunho --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
+python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/conteudo.json" "<semana>" --semana 2 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo rascunho --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
 ```
 - O gatilho reconhece a conferência dessa revisão pelos hashes. Sem comprovante válido executa a básica; não abre navegador nem rede. Corrija erros na ficha e no JSON e prepare novamente.
 
@@ -165,7 +165,7 @@ Mostre quais telas de camada entraram e quais ficaram de fora, com o motivo em u
 Se a decisão alterou contas ou conteúdo, rode `detalhe` de novo e regenere o rascunho e o placar para a mesma revisão. Prepare o final:
 
    ```
-   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/conteudo.json" "<semana>/pesquisa-mercado-<slug>.html" --semana 2 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/conteudo.json" "<semana>" --semana 2 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
    ```
    Em execução com acervo congelado, troque por `--fontes congeladas --coleta "<semana>/_fonte/coleta"`; não faça pesquisa adicional. O relatório declara as limitações das evidências salvas. Erro ou etapa obrigatória não realizada impede conclusão. A extração e o DOCX são da revisão final; qualquer edição posterior exige nova preparação. A revisão editorial continua única. Uma segunda revisão depende de pedido do consultor. A avaliação experimental usa os hashes finais e a rubrica externa.
 

@@ -8,7 +8,7 @@ O comando completo, com o caminho do pacote, está em `skills/kick-off/SKILL.md`
 
 | Arquivo | Para quê |
 |---|---|
-| `gerar_kickoff.py` | Gera `kickoff-<slug>.html`, a pauta que o cliente recebe. Com `--docx`, gera também o DOCX do deck de perguntas (uso interno) |
+| `gerar_kickoff.py` | Recebe a pasta da semana e imprime o caminho do HTML da pauta com o nome padrão. Com `--docx`, gera também o DOCX do deck de perguntas (uso interno) |
 | `gerar_dossie.py` | Gera o Registro do Kickoff (`registro-kickoff-<slug>.docx`) a partir de `registro.json`, depois da reunião |
 | `modelo-conteudo.json` | Esqueleto do conteúdo do Kickoff |
 | `modelo-registro.json` | Esqueleto do Registro do Kickoff |

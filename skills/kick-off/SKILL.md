@@ -45,10 +45,10 @@ O DOCX do deck é só para uso interno e sai com `--docx`.
 **Pronto quando:** o roteiro soma 1h30 e as perguntas ficam entre 20 e 28.
 
 ## 4. Conferir
-A passada final por `padrao/estilo-de-escrita.md` e os scripts. O `--visual` abre cada tela em 1280x720: texto estourando e fonte pequena são erro; texto demais e tela alta, aviso.
+A passada final por `padrao/estilo-de-escrita.md` e os scripts. Use em `<deck.html>` o caminho HTML que o gerador imprimiu. Para material existente, localize na pasta da semana o HTML que não começa com `_` e não tem "detalhe" no nome. O `--visual` abre cada tela em 1280x720: texto estourando e fonte pequena são erro; texto demais e tela alta, aviso.
 ```
-python "${CLAUDE_PLUGIN_ROOT}/scripts/verificar_entrega.py" "<pasta>/1. Kick-Off/kickoff-<slug>.html" --semana 1 --cliente "<Nome>" --ficha "<pasta>/<Nome>.md" --visual
-python "${CLAUDE_PLUGIN_ROOT}/scripts/checar_fontes.py" "<pasta>/1. Kick-Off/kickoff-<slug>.html" --sem-numeros
+python "${CLAUDE_PLUGIN_ROOT}/scripts/verificar_entrega.py" "<deck.html>" --semana 1 --cliente "<Nome>" --ficha "<pasta>/<Nome>.md" --visual
+python "${CLAUDE_PLUGIN_ROOT}/scripts/checar_fontes.py" "<deck.html>" --sem-numeros
 ```
 
 ## 5. Decisão do consultor

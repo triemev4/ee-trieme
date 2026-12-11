@@ -23,9 +23,9 @@ Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/extrair_insumos.py" "<cliente>/0. Inputs e Transcrições"
   ```
-- Da Semana 2, só a capa, Posicionamento (ou PUV, nome anterior), "Próximos passos" e "A trava e o plano"; os números saem de Números-fonte:
+- Da Semana 2, só a capa, Posicionamento (ou PUV, nome anterior), "Próximos passos" e "A trava e o plano". Os números saem de Números-fonte. Em `2. Pesquisa de Mercado`, localize o HTML de entrega, cujo nome não começa com `_` nem contém "detalhe".
   ```
-  python "${CLAUDE_PLUGIN_ROOT}/scripts/extrair_telas.py" "<cliente>/2. Pesquisa de Mercado/pesquisa-mercado-<slug>.html" --tela "Próximos passos" --tela "Concorrentes" --tela "Posicionamento" --tela "PUV" --tela "Proposta Única de Valor" --tela "A trava e o plano" --tela "A trava deste encontro" --tela "Plano de ação" --tela 2
+  python "${CLAUDE_PLUGIN_ROOT}/scripts/extrair_telas.py" "<deck-da-semana-2.html>" --tela "Próximos passos" --tela "Concorrentes" --tela "Posicionamento" --tela "PUV" --tela "Proposta Única de Valor" --tela "A trava e o plano" --tela "A trava deste encontro" --tela "Plano de ação" --tela 2
   ```
 - Dos padrões, só a seção da semana, por Grep: `metodo-pse.md`, `formatos-de-negocio.md` (Semana 3 e maturidade), `mapa-de-pessoas.md`. O visual vem pronto no molde.
 - **Confira na ficha:** o acesso às contas de anúncio (classe Bloqueia), a verba mínima e máxima (classe Limita) e o endereço do site. Sem o endereço na ficha, procure nos insumos (`grep -i -E "www\.|\.com"` em `_texto/`) e grave o achado em Dados mínimos; só sem achado o site vira pendência.
@@ -80,7 +80,7 @@ Origens aceitas: id de Números-fonte (`N05`), `dados-pesquisa.json#D07`, `arqui
 - Gere o HTML (o HTML sai sempre do molde; `--listar` mostra os caminhos que ele espera):
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/preencher_molde.py" --validar "${CLAUDE_PLUGIN_ROOT}/moldes/semana-3.html" "<semana>/_fonte/textos.json"
-  python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/textos.json" "<semana>/diagnostico-marketing-<slug>.html" --semana 3 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo rascunho --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
+  python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/textos.json" "<semana>" --semana 3 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo rascunho --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
   ```
 - O que a tela não comporta (autor e método do LIFT, derivação do forecast, fontes, notas da auditoria) vai para `<semana>/detalhe-<slug>.html`, em até 1.500 palavras. Abra o detalhe com `<section class="abertura">` antes do corpo: contexto, meta, decisões vigentes, limites e plano. Use linguagem natural e omita IDs e códigos internos.
 - O preparador atualiza `_fonte/telas.md` e o manifesto. O gatilho reconhece a conferência básica pelos hashes; corrija erros e prepare novamente.
@@ -92,7 +92,7 @@ Origens aceitas: id de Números-fonte (`N05`), `dados-pesquisa.json#D07`, `arqui
 2. Junte numa lista os ajustes e os cortes. Em conflito, vale o que tem prova e respeita o esqueleto; condensação segue B4, com cobertura no detalhe; aprovação segue com o consultor. Aplique tudo de uma vez (a ficha primeiro, se mexer em número; depois o `textos.json`), reconcilie a revisão corrigida pela mesma regra e prepare a revisão final no próximo passo.
 3. Conferência final, uma vez só, com a passada por `padrao/estilo-de-escrita.md`. Sem detalhe, gere o DOCX sem `--detalhe`.
    ```
-   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/textos.json" "<semana>/diagnostico-marketing-<slug>.html" --semana 3 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --detalhe "<semana>/detalhe-<slug>.html" --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/textos.json" "<semana>" --semana 3 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --detalhe "<semana>/detalhe-<slug>.html" --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
    ```
    Sem detalhe, omita `--detalhe`. Em acervo congelado, use `--fontes congeladas --coleta "<semana>/_fonte/coleta"`; não pesquise fora dele. Depois da última correção, prepare novamente a revisão final, inclusive sua extração; avaliação experimental usa os hashes finais. Erro ou etapa obrigatória não realizada impede conclusão técnica. A aprovação do consultor continua separada. Erro se corrige; aviso se lê e se corrige quando é real. Número calculado que o `checar_fontes.py` não acha na página é esperado: a fonte dele é a conta.
 4. No registro interno (`<cliente>/_ensaios-internos/registro.md`), em "Ensaios e mesa", a linha do ensaio, com a decisão do consultor sobre cada corte. Segunda rodada, só a pedido do consultor.

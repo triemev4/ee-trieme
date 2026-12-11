@@ -26,6 +26,7 @@ sys.path.insert(0, str(RAIZ / "scripts"))
 from docx_common import *  # noqa: E402,F403
 from preencher_molde import validar_dados
 from conferir_pesquisa import conferir_estrutura, fonte_externa
+from nome_entrega import nome_da_entrega
 
 REF = RAIZ / "referencias" / "layout" / "pesquisa-mercado.html"
 REF_NOME = "Cliente"
@@ -708,11 +709,10 @@ def main():
         C = aplicar_consultor(C, cons)
         html = gerar_html(C)
         saida.mkdir(parents=True, exist_ok=True)
-        slug = C["slug"]
-        caminho_html = saida / f"pesquisa-mercado-{slug}.html"
+        caminho_html = saida / nome_da_entrega(C["cliente"], 2)
         caminho_html.write_text(html, encoding="utf-8")
         print(caminho_html)
-        print(gerar_docx(C, str(saida / f"pesquisa-mercado-{slug}.docx"), cons))
+        print(gerar_docx(C, str(caminho_html.with_suffix(".docx")), cons))
         return 0
     except (ValueError, OSError) as e:
         print(f"ERRO: {e}", file=sys.stderr)
