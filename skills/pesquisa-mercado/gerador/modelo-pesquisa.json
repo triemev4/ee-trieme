@@ -69,6 +69,7 @@
  "telas": [
   {
    "eyebrow": "01 · Análise de mercado",
+   "_dados_da_pesquisa": "Preencha as três células e barras com população, dinheiro e preço. Cenário usa macro e referências em até três fatos pertinentes. Regulação vem da camada regulação.",
    "h2": "PREENCHER: leitura clara do cenário e do preço comparável, sem exceder a evidência",
    "amarra": {
     "pilar": "PREENCHER: pilar do escopo",
@@ -136,6 +137,7 @@
   },
   {
    "eyebrow": "02 · Tamanho do mercado (TAM, SAM e SOM)",
+   "_dados_da_pesquisa": "Elipses e contagem vêm de dinheiro, empresas ou população. Use a escada e compare fatia atual, fatia da meta e parcela igual.",
    "h2": "PREENCHER: título em frase completa com o achado sobre o mercado alcançável frente à meta. Título: não diz mais que os rótulos da tela; mantém o mesmo recorte e o mesmo tipo (hipótese continua hipótese). Ruim: “A fila faz o cliente sair”, com o rótulo “cancelamentos registrados em 2025”. Bom: “Os cancelamentos registrados em 2025 somam 120; a causa ainda é hipótese”.",
    "amarra": {
     "pilar": "PREENCHER: pilar do escopo",
@@ -218,6 +220,7 @@
   },
   {
    "eyebrow": "03 · Camadas e papéis",
+   "_dados_da_pesquisa": "Use comprador.segmentos, populacao.idade, empresas e comprador.perfil. Dê a contagem de cada grupo ou o limite após a escada.",
    "h2": "PREENCHER: grupos pertinentes e papel na compra",
    "fontes": [
     [
@@ -245,6 +248,7 @@
   },
   {
    "eyebrow": "04 · Concorrentes",
+   "_dados_da_pesquisa": "Use concorrentes para a oferta, o porte e a presença digital, incluindo reputação. A linha Preço usa preço publicado. O cartão do substituto usa concorrentes.substitutos e o custo da alternativa.",
    "h2": "PREENCHER: o que a comparação permite decidir",
    "amarra": {
     "pilar": "PREENCHER: pilar do escopo",
@@ -264,32 +268,32 @@
       [
        "Público-alvo",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida ou sinal a verificar"
       ],
       [
        "Diferencial",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida ou sinal a verificar"
       ],
       [
        "Atendimento",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida ou sinal a verificar"
       ],
       [
        "Preço (unidade e período)",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida ou sinal a verificar"
       ],
       [
        "Canal",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida ou sinal a verificar"
       ],
       [
        "Como anunciam",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida ou sinal a verificar"
       ]
      ]
     }
@@ -301,7 +305,7 @@
      null
     ]
    ],
-   "_concorrentes": "Somente nomes com identidade e pertinência demonstradas; nenhum mínimo de vagas. Substituto entra se documentado: cartão Substituto · nome e coluna equivalente na matriz. Sem concorrente confirmado, registrar sinais, fonte a coletar, dono e prazo; não inventar player.",
+   "_concorrentes": "Somente nomes com identidade e pertinência demonstradas; nenhum mínimo de vagas. Substituto entra se documentado: cartão Substituto · nome e coluna equivalente na matriz. Sem concorrente confirmado, registrar sinais, fonte a verificar, dono e prazo; não inventar player.",
    "posicionamento": {
     "frase": "PREENCHER: posição defensável ou hipótese específica",
     "prova": "PREENCHER: evidência, origem, alcance e limite; uma premissa não se torna prova",
@@ -319,6 +323,7 @@
   },
   {
    "eyebrow": "05 · Forças, Fraquezas, Oportunidades e Ameaças (SWOT)",
+   "_dados_da_pesquisa": "Oportunidades e ameaças vêm de referencias.movimentos, macro e concorrentes.descoberta.",
    "h2": "PREENCHER: título em frase completa com o achado do SWOT. Título: não diz mais que os rótulos da tela; mantém o mesmo recorte e o mesmo tipo (hipótese continua hipótese). Ruim: “A fila faz o cliente sair”, com o rótulo “cancelamentos registrados em 2025”. Bom: “Os cancelamentos registrados em 2025 somam 120; a causa ainda é hipótese”.",
    "amarra": {
     "pilar": "PREENCHER: pilar do escopo",
@@ -370,10 +375,11 @@
      null
     ]
    ],
-   "_sem_fonte_externa": "SWOT permanece. Oportunidade/ameaça sem fonte externa vira sinal a coletar, onde coletar e quem confirma; não afirmar especulação."
+   "_sem_fonte_externa": "SWOT permanece. Oportunidade/ameaça sem fonte externa vira sinal a verificar, onde coletar e quem confirma; não afirmar especulação."
   },
   {
    "eyebrow": "06 · Perfil de Cliente Ideal e personas (ICP)",
+   "_dados_da_pesquisa": "Perfil, personas e comitê vêm de comprador. Inclua termos e intenção de procura quando documentados.",
    "h2": "PREENCHER: papéis na decisão de compra e critérios do público",
    "amarra": {
     "pilar": "PREENCHER: pilar do escopo",
@@ -420,6 +426,7 @@
   },
   {
    "eyebrow": "08 · Onde concentrar",
+   "_dados_da_pesquisa": "Use populacao.praca_comparada, empresas.onde_estao e dinheiro.por_regiao para a prioridade por praça. A tabela integral vai ao detalhe.",
    "h2": "PREENCHER: concentração sustentada ou provisória",
    "fontes": [
     [
@@ -568,7 +575,7 @@
    "blocos": [
     {
      "t": "lede",
-     "texto": "PREENCHER: identidade, pertinência, fonte/data, oferta e limites de cada concorrente efetivamente confirmado; sinais a coletar quando ausente."
+     "texto": "PREENCHER: identidade, pertinência, fonte/data, oferta e limites de cada concorrente efetivamente confirmado; sinais a verificar quando ausente."
     }
    ]
   },

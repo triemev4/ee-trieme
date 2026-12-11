@@ -17,7 +17,7 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 ## B2 · Número com dono, unidade e fonte
 - **Ficha primeiro.** Todo número nasce em Números-fonte (id, valor, unidade, período, dono, fonte, data), e o deck copia de lá. Valor que muda vira linha nova; a antiga fica "substituído". (o verificador compara deck e ficha)
 - **Conta pelo `calcular.py`.** Soma, percentual, TAM, SAM, SOM, forecast, funil, conversão e projeção: o script calcula e grava valor, fórmula e origem. O texto copia o valor no formato que ele devolve. O pesquisador traz as parcelas com fonte; a conta é do script.
-- **Fonte web com trecho.** Número de página da web vale só com o trecho achado nela (`coletar_fontes.py --procurar`); sem o trecho, o `calcular.py` recusa.
+- **Fonte web com trecho.** Número de página da web vale só com o trecho achado nela (`coletar_fontes.py --procurar`); sem o trecho, o `calcular.py` recusa. Na Pesquisa de Mercado, `dados_publicos.py` traz valores de bases públicas com a mesma prova na coleta.
 - **Fonte na tela.** Toda tela com dado tem `.fonte-rodape`: rótulo do dado, fonte, ano e link. Nos moldes, o link se escreve `[texto](https://...)`. No fim, o `checar_fontes.py` abre cada link: link que não abre vira fonte oficial equivalente, e número que a fonte não traz sai.
 - O que é do cliente cita a reunião ou o documento. Estimativa V4 mostra a conta. Print de evidência é um recorte legível, com o link de origem.
 - Números decisivos (trava, SOM, forecast, Mapa de Ações) ficam "decisivo = sim" na ficha e são conferidos um a um.
@@ -86,7 +86,7 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 ## B11 · Mercado
 - Um nível de mercado por vez, o que os insumos sustentam. O outro nível aparece só como fato da situação do cliente, nunca alternado na mesma frase.
 - Cada mercado que o cliente declara tem bloco próprio na S2; grupos e camadas seguem os compradores reais, sem cardinalidade fixa. A prioridade entre eles é decidida em "Onde concentrar", com fundamento no ICP, compra, economia e capacidade. TAM/SAM/SOM continuam três dimensões distintas, sem confundir com a quantidade de segmentos.
-- O SOM distingue tração observada, cenário condicional e previsão, com premissas, período e limites. A meta é referência de comparação, não parcela da conta. Sem base para estimar, declare a lacuna e a verificação necessária; o rótulo de hipótese não autoriza um número sem premissas.
+- O SOM distingue tração observada, cenário condicional e previsão, com premissas, período e limites. A meta é referência de comparação, não parcela da conta. Na Pesquisa de Mercado, aplique a escada do passo 6. Se ela terminar em lacuna, declare as tentativas e a próxima verificação.
 - A decisão por contas considera acesso às contas, ciclo de compra, concorrência e capacidade, além do tamanho da meta. Querer poucos clientes grandes, sozinho, não justifica ABM.
 
 ## B12 · Antes de entregar

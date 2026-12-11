@@ -45,37 +45,52 @@ Chame a ferramenta Agent (`general-purpose`, `model: "sonnet"`) com a pasta `_te
 
 Você lê a tabela e confronta as divergências alegadas com a ficha já lida, pela B0. **Pronto quando:** cada linha tem tipo e origem; contradições têm base comparável e contextos não conciliados têm verificação pendente.
 
-## 3. Perguntar uma vez
-Numa rodada só, cada pergunta com a resposta recomendada: o que a ficha e os insumos não trazem (concorrente não citado, praça de preço, mercado secundário). Plano de negócios ausente entra na rodada, porque a meta e o preço saem dele. Na mesma rodada, liste cada prova possivelmente decisiva lida por OCR, com o número, o arquivo e a página, para o consultor conferir. Conferida, ela pode ser decisiva e o tipo continua o mesmo; sem conferência, fica "não: OCR sem conferência", com pendência na ficha.
+## 3. Montar a entrada da pesquisa
+Leia a ficha e os blocos pertinentes do Kickoff. Grave `<semana>/_fonte/pesquisa-entrada.json` com `esquema_entrada: 1`, `tipo_comprador` (B2B, B2C ou B2G), `produto`, `locais`, `local_de_comparacao`, `consumo_final_importa`, `setor_regulado`, `cnaes_compradores`, `cnaes_concorrentes`, `concorrentes_citados`, `hipoteses` e `camadas_fora`. Use `setor` quando houver registro de fontes e `notas_por_camada` para explicar a decisão pertinente. Use `locais_de_referencia` para até 12 vizinhos, estados ou regiões cuja comparação muda uma decisão.
 
-**Pronto quando:** cada resposta está na ficha ou virou pendência com dono e data.
+Resolva os códigos públicos com `dados_publicos.py localidade --buscar "<praça>"` e `cnae --buscar "<atividade>"`. Use `BR`, `REGIAO:S`, `UF:SC` ou `MUN:<código>`. Cite cada concorrente como ouvido, em `nome` e `origem` com horário. Transforme afirmações sobre mercado, comprador, preço e concorrentes em hipóteses com `id`, `afirmacao`, `origem` e `camada`. Use o assunto de mercado sem o nome do cliente. Concorrente desconhecido, praça de preço ou mercado secundário entram nas perguntas de pesquisa. Justifique cada camada excluída em `camadas_fora` com `id` e `motivo`.
 
-## 4. Coletar os dados de mercado
-Chame o agente `ee-trieme:pesquisador-mercado` (ferramenta Agent, `model: "sonnet"`) com a ficha, o setor, o foco de mercado com o nível, `${CLAUDE_PLUGIN_ROOT}/base/<setor>/fontes.md`, a pasta `<semana>/_fonte/` e as perguntas de dado do esqueleto (TAM, SAM, SOM, concorrentes, preço, ICP, benchmarks). Cada pergunta leva um id e a decisão que pode mudar ("se A, faço X; se B, faço Y"); pergunta que não muda decisão e que o contrato não pede fica fora. Na pergunta de concorrentes, passe cada nome que o cliente citou no Kickoff, como foi ouvido e com o horário. O pesquisador segue `concorrentes.md` desta pasta: até três buscas por candidato dentro do teto global de dez, encerrando assim que a identidade estiver demonstrada. Registre separadamente identidade, pertinência e página. Grafia ou página não confirmada vira pergunta, sem completar por semelhança de nome. Passe o comando já resolvido:
+**Pronto quando:** o planejador lê a entrada, com códigos, recortes e hipóteses rastreáveis.
+
+## 4. Coletar por camada
 ```
-python "${CLAUDE_PLUGIN_ROOT}/scripts/coletar_fontes.py" "<semana>/_fonte/coleta/lista.txt" --saida "<semana>/_fonte/coleta" --procurar "<semana>/_fonte/coleta/procurar.json"
+python "${CLAUDE_PLUGIN_ROOT}/scripts/pesquisa_camadas.py" planejar "<semana>/_fonte/pesquisa-entrada.json" --camadas "${CLAUDE_PLUGIN_ROOT}/skills/pesquisa-mercado/camadas.json" --semana "<semana>" --plugin "${CLAUDE_PLUGIN_ROOT}" --ficha "<cliente>/<Nome>.md"
+python "${CLAUDE_PLUGIN_ROOT}/scripts/pesquisa_camadas.py" juntar --semana "<semana>"
+python "${CLAUDE_PLUGIN_ROOT}/scripts/pesquisa_camadas.py" placar --semana "<semana>"
 ```
-Ele devolve `_fonte/dados-pesquisa.json`; você lê esse arquivo, e a coleta de páginas e PDFs fica com o script. Dado com `valor: null` permanece pendente. Uma estimativa distinta exige premissas documentadas e cálculo; o valor ausente não vira número por receber um rótulo. Valor de fonte web vale com o trecho achado na página; sem o trecho, fica pendente até o consultor escrever `conferido` na linha.
+1. Rode `planejar`. Execute as receitas das camadas de script, em sequência dentro da mesma camada.
+2. Na mesma mensagem, chame um `ee-trieme:pesquisador-mercado` por camada de agente, com `model: "sonnet"` e o texto `tarefa` do plano. Cada um usa a sua pasta e grava a sua saída. Rode `juntar` e `placar` depois dos retornos.
+3. Faça uma única segunda passada para itens obrigatórios em branco, com o orçamento que sobrou. Quando a receita de uma camada de script falhar, use o `orcamento_reserva` num pesquisador. Diga quais itens faltaram, passe o bloco da camada e indique `saida_agente_2`. Rode de novo `juntar` e `placar`.
+4. Leia o placar e o `dados-pesquisa.json`. Os pesquisadores leem páginas. Use os IDs do arquivo comum nas contas. Para número da web, confira o trecho achado na coleta, inclusive para dado de API. Prova fraca aguarda `conferido` pelo consultor.
 
-**Pronto quando:** cada pergunta de dado tem valor com fonte e trecho, ou está pendente com o motivo.
+**Pronto quando:** o placar identifica dados, parcelas, lacunas e tentativas de cada camada aplicável.
 
-## 5. Contas pelo Python
-Toda conta (TAM, SAM, SOM, soma, percentual) vai em `<semana>/_fonte/contas.json`. Número decisivo que não é conta (preço de referência) também entra, com a fórmula igual à própria entrada. Grave o arquivo com a ferramenta Write e rode o script:
-```json
-Exemplo fictício de estrutura: os campos entre sinais de menor e maior são marcadores; substitua-os por valores documentados antes de executar o cálculo.
-{"contas": [{"dado": "TAM em moeda", "formula": "compradores * preco", "unidade": "moeda",
-  "periodo": "<período>", "decisivo": "sim", "usado_em": "S2 · TAM", "entradas": {
-    "compradores": {"valor": "<quantidade verificada>", "unidade": "<unidade compradora>", "origem": "dados-pesquisa.json#<ID>"},
-    "preco": {"valor": "<preço comparável>", "unidade": "moeda", "origem": "N<ID>"}}}]}
-```
+## 5. Perguntar uma vez
+Depois da coleta, reúna numa rodada capacidade, carteira, plano de negócios e demais dados que só o cliente ou o consultor conhecem. Mostre as hipóteses marcadas `contradiz`, com as duas origens comparáveis (B0). Liste as provas possivelmente decisivas de OCR com número, arquivo e página. Depois da conferência elas podem ser decisivas, com o tipo preservado. Registre o que falta na ficha, com dono e data.
+
+**Pronto quando:** cada resposta está na ficha ou tem pendência com dono e data.
+
+## 6. Contas e escada da estimativa
+Use a escada para TAM, SAM e SOM em R$ e em compradores, mercado em R$ e participação.
+
+1. Use **dado direto** com fonte. Para levar um número decisivo à ficha, a fórmula pode ser a própria entrada.
+2. Componha **parcelas com fonte**, em `estimativa.degrau: 2`. Use, por exemplo, compradores vezes gasto, mercado de referência vezes peso do recorte no PIB ou população vezes gasto por pessoa. Mostre receita sobre mercado e parcela igual, que é um dividido pelo número de concorrentes.
+3. Componha com **premissa proposta**, em `estimativa.degrau: 3`. Use até duas por conta. Cada entrada tem `fundamento`, `piso`, `teto` e origem `premissa: consultoria (proposta), dd/mm/aaaa`. No bloco `estimativa`, escreva `teste` e `substitui_quando`. O consultor confirma no passo 10.
+4. Registre **lacuna** quando as parcelas não sustentarem a estimativa. Mostre as tentativas e o que destrava, uma vez no deck e com detalhe no DOCX.
+
+Para mercado em R$, use dois caminhos quando houver parcelas. Na conta de cima para baixo, aplique ao mercado de comparação a participação do recorte. Na de baixo para cima, multiplique compradores por gasto anual por comprador. Grave cada caminho em `contas.json`, com o mesmo item em `cobre`. Se divergirem, mostre os dois, indique o principal e justifique. Com um caminho só, informe que falta a segunda conta. O SOM usa capacidade da ficha, horizonte explícito e `cobre: []`. Compare o SOM com a fatia do SAM que representa e use a meta como referência.
+
+Toda estimativa lista em `estimativa.cobre` os itens `camada.item` que responde. Na tela, mostre o rótulo "estimativa V4", a faixa e a conta. A estimativa orienta cenários e decisões condicionais. A prova factual vem das fontes.
+
 ```
 python "${CLAUDE_PLUGIN_ROOT}/scripts/calcular.py" "<semana>/_fonte/contas.json" --ficha "<cliente>/<Nome>.md" --dados "<semana>/_fonte/dados-pesquisa.json"
+python "${CLAUDE_PLUGIN_ROOT}/scripts/pesquisa_camadas.py" placar --semana "<semana>" --contas "<semana>/_fonte/contas.resultado.json"
 ```
-Origens aceitas: id de Números-fonte (`N03`), `dados-pesquisa.json#D07`, `arquivo.txt · página 3` (de `_texto`) e `premissa: consultor, dd/mm/aaaa`. Fórmula: `+ - * / ( )`, ponto decimal, nomes das entradas, `min`, `max`, `round`, `soma`. Erro do script se corrige na entrada. O deck copia o valor de `contas.resultado.json`.
+Cada entrada leva valor, unidade e origem rastreável (ID da ficha, ID do dado, arquivo e página, ou premissa proposta). Fórmula usa ponto decimal, nomes de entradas, `+ - * / ( )`, `min`, `max`, `round` e `soma`. Corrija erros na entrada e copie o valor e a faixa de `contas.resultado.json`.
 
-**Pronto quando:** cada número estimável está em Números-fonte, com fórmula e origem; a parcela sem base tem lacuna, responsável e verificação, sem número inventado.
+**Pronto quando:** cada conta tem fórmula e origem na ficha, os cenários estão rotulados e as lacunas têm tentativas e próxima verificação.
 
-## 6. Ideia central e títulos
+## 7. Ideia central e títulos
 Grave `<semana>/_fonte/ideia-central.md` com **400 a 700 palavras no total**: ideia central, três linhas contratuais, decisão, títulos e índice curto. O registro de decisão tem aproximadamente 300 palavras dentro desse total. As provas completas ficam em `provas-cliente.md`.
 
 1. Releia as provas depois da coleta e das contas. Quando o estado mudar, registre ID, estado anterior, novo e motivo em `Reclassificações`. Rebaixar uma decisiva exige justificativa; OCR sem conferência não vira decisiva.
@@ -89,24 +104,25 @@ Grave `<semana>/_fonte/ideia-central.md` com **400 a 700 palavras no total**: id
 4. Registro de decisão, pela regra de inferência de `padrao/estilo-de-escrita.md`:
    - **Decisão proposta:** escolha, público, prioridade e condições de viabilidade (equipe, orçamento, dependências).
    - **Alternativa considerada:** alternativa plausível e razão de não a escolher, vinculada à trava e às fontes. Aplique **Escolha e prioridade** do esqueleto à comparação e à relação entre registro, capa, ICP e plano.
-   - **Evidências e premissa crítica:** provas a favor, evidência contrária mais relevante com referência e o que não está demonstrado. Sem evidência contrária encontrada, declare a ausência e os limites da busca.
+   - **Evidências e premissa crítica:** provas a favor, evidência contrária mais relevante com referência, começando pelas hipóteses marcadas `contradiz` e o que não está demonstrado. Sem evidência contrária encontrada, declare a ausência e os limites da busca.
    - **Teste e mudança de decisão:** primeira ação ou verificação, responsável, prazo, resultado observável e condição de rever a escolha. Incorpora os antigos campos “Primeira ação” e “O que faria mudar”.
 5. Leve a proposta sustentada para a capa; cerca de dez palavras orienta clareza, sem exceder o recorte da evidência. Em `Títulos`, liste 01 a 08, omitindo 07 se a opcional não ajudar. Tema curto é válido quando comunica melhor. Feche com referências às provas, contradições e exclusões no detalhe.
 
 **Pronto quando:** o resumo cabe no total, preserva as três linhas únicas, a alternativa e a contrária foram examinadas, e os títulos contam o argumento. Ausência de base é pendência de decisão, com teste; não exige tese inventada.
 
-## 7. Escrever o deck
+## 8. Escrever o deck
 - Copie `${CLAUDE_PLUGIN_ROOT}/skills/pesquisa-mercado/gerador/modelo-pesquisa.json` para `<semana>/_fonte/conteudo.json`, se ainda não existir, e troque cada "PREENCHER:" pelo texto do cliente, seguindo a nota do próprio campo. Edite campo a campo, com a ferramenta Edit.
 - O modelo padrão usa `esquema_pesquisa:2`, `meta_declarada` booleano e `tipo_comprador` B2B/B2G/B2C. Essa versão exige a nova espinha. JSON antigo sem versão permanece legível; quando um campo novo é introduzido, seu contrato é validado. Migre o fecho antigo `plano` para `proximos_passos`, sem apagar decisões históricas.
-- Preencha cenário com fonte/ano/impacto; regulação quando pertinente. TAM/SAM/SOM permanecem três medidas, com dinheiro e compradores comparáveis; contagem ausente exige proxy fundamentado ou lacuna. Com meta, `leitura_meta` e `mercado_limita`; sem meta, pergunta de resultado/prazo, sem número fabricado.
-- Em 03, `camadas` tem um ou mais grupos, com recorte, contagem ou lacuna, fonte e papel. B2B/B2G exige `comite_compra` em 06 (decide/influencia/usa), inclusive papéis ainda a confirmar. Em 08, `onde_concentrar` compara por critérios comuns e registra papéis e o que fica fora.
-- SWOT, posicionamento e TOWS são concluídos após a coleta: SWOT permanece em 05; oportunidade/ameaça sem fonte vira sinal a coletar (onde/quem), e os quatro cruzamentos TOWS ficam no DOCX. Concorrentes confirmados e matriz de oferta ficam juntos em 04; substituto só quando documentado.
+- Preencha cenário com fonte/ano/impacto; regulação quando pertinente. TAM/SAM/SOM permanecem três medidas, com dinheiro e compradores comparáveis; contagem segue a escada do passo 6. Com meta, `leitura_meta` e `mercado_limita`; sem meta, pergunta de resultado/prazo, sem número fabricado.
+- Em 03, `camadas` tem um ou mais grupos, com recorte, contagem, fonte e papel. Se a escada parar em lacuna, indique a verificação. B2B/B2G exige `comite_compra` em 06 (decide/influencia/usa), inclusive papéis ainda a confirmar. Em 08, `onde_concentrar` compara por critérios comuns e registra papéis e o que fica fora.
+- SWOT, posicionamento e TOWS são concluídos após a coleta: SWOT permanece em 05; oportunidade/ameaça sem fonte vira sinal a verificar (onde/quem), e os quatro cruzamentos TOWS ficam no DOCX. Concorrentes confirmados e matriz de oferta ficam juntos em 04; substituto só quando documentado.
 - Aplique **Posicionamento, oferta e alcance da prova** do esqueleto à frase de 04 e a `fundamento_oferta`: comprador, situação de compra, promessa, diferencial, provas, objeções e próximo passo. Hipótese traz fundamento e teste. Esse registro já sustenta a LP entre S3 e S4, mesmo sem Manual de Copy contratado; o manual da S5 formaliza o que foi construído.
+- Em 01, combine população, dinheiro e preços pertinentes, e selecione até três fatos de macro e referências no cenário. Use a camada de regulação quando aplicável. Em 02, compare a fatia atual, a que a meta pede e a parcela igual. Em 03, use segmentos de comprador e as contagens aplicáveis. Na matriz 04, inclua porte, reputação e preço publicado, e ligue o cartão de substituto ao custo comparável. Em 05, use movimentos, macro e descoberta para o SWOT. Em 06, use perfil, compra e termos públicos de procura. A tela 08 compara praças por indicador pertinente. A comparação completa vai para o detalhe.
 - O DOCX abre com tela `so_docx:true, abertura_docx:true`, com achados que mudam a decisão e como ler dado/estimativa/premissa, indicando o dado que substituirá cada estimativa. O gerador a promove após a capa, sem repeti-la no detalhe. Feche o detalhe com PSE traduzido, sem códigos da ficha.
 - Preencha o Destino de cada prova em `provas-cliente.md`: a tela ("tela 08"), "DOCX" ou "fora: motivo".
 - **Antes de gerar, confira as 6 falhas que mais derrubam a nota** (regra completa no esqueleto):
   1. Cada título diz no máximo o que os rótulos da tela dizem, no mesmo recorte e no mesmo tipo. Ruim: "o preço do setor" para o preço de 2 concorrentes. Bom: "o preço de 2 concorrentes da região".
-  2. Diferencie tração observada, cenário condicional e previsão. Premissa proposta segue a regra de estilo: origem, fundamento e teste; fato ausente continua ausente. Sem fundamento, mantenha a estimativa pendente uma vez na tela.
+  2. Diferencie tração observada, cenário condicional e previsão. Premissa proposta segue a regra de estilo: origem, fundamento e teste; fato ausente continua ausente. Quando a escada terminar em lacuna, mostre uma vez na tela o que falta verificar.
   3. Todo fato duro, inclusive no SWOT, tem "Consequência para o cliente" e "Decisão" na mesma tela, e o título traz a saída, não o medo.
   4. Diferença entre relatos segue B0: só chame contradição após conferir a comparabilidade. Preserve as duas origens e o que falta conciliar, sem criar entidades ou universos adicionais.
   5. Cada fraqueza e ameaça do SWOT tem destino: decisão no TOWS do detalhe, próximo passo ou semana que trata.
@@ -124,22 +140,31 @@ O fecho usa um bloco `proximos_passos` com `trava`, `acoes`, `pausa` e `gancho`.
 
 Inclua iniciar o cliente oculto após a Pesquisa, com dono/data: cliente e dois concorrentes identificados, persona coerente com praça/DDD/e-mail e roteiro comum. Em contas que se conhecem, apenas canais públicos. Registre execução válida, parcial, inválida ou ausente; teste contaminado não gera score e não elimina evidência independente. Se algum insumo faltar, a ação explicita a condição e sua resolução, sem inventar realização.
 
-## 8. Revisão numa rodada
+## 9. Revisão numa rodada
 1. Use `_fonte/telas.md` atualizado pelo preparador e confira no manifesto os hashes da extração, do HTML e do `_fonte/conteudo.json` da mesma preparação. As telas `so_docx` desse JSON são a fonte do conteúdo exclusivo do DOCX; a extração HTML não as contém.
-2. Na mesma mensagem, chame os dois revisores: o agente `ee-trieme:avaliador-pesquisa` (ferramenta Agent, `model: "sonnet"`), com os caminhos de `telas.md`, de `_fonte/conteudo.json`, de `_fonte/ideia-central.md`, de `_fonte/provas-cliente.md`, da ficha e da saída `<cliente>/_ensaios-internos/qualidade-semana-2.md`; e o ensaio, `/ee-trieme:ensaio-cliente <Nome> 2`.
+   Rode o placar sobre esses arquivos antes da revisão.
+   ```
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/pesquisa_camadas.py" placar --semana "<semana>" --telas "<semana>/_fonte/telas.md" --conteudo "<semana>/_fonte/conteudo.json" --contas "<semana>/_fonte/contas.resultado.json"
+   ```
+2. Na mesma mensagem, chame os dois revisores: o agente `ee-trieme:avaliador-pesquisa` (ferramenta Agent, `model: "sonnet"`), com os caminhos de `_fonte/placar-pesquisa.json`, `telas.md`, de `_fonte/conteudo.json`, de `_fonte/ideia-central.md`, de `_fonte/provas-cliente.md`, da ficha e da saída `<cliente>/_ensaios-internos/qualidade-semana-2.md`; e o ensaio, `/ee-trieme:ensaio-cliente <Nome> 2`.
 3. Junte numa lista os ajustes dos dois e os cortes do ensaio. Em conflito, vale o que tem prova e respeita o esqueleto; condensação segue B4, com destino no DOCX; aprovação continua com o consultor. Aplique tudo de uma vez (a ficha primeiro, se mexer em número; depois o `conteudo.json`). Confira a revisão corrigida por **Escolha e prioridade** e **Vínculo com a compra** do esqueleto. Reconcilie o plano corrigido inteiro pela checagem **Condições e ordem de execução** de B8, inclusive quando um ajuste acrescentar condição a uma etapa. Essa conferência do autor integra a mesma passagem de correção, sem outra chamada de avaliador ou ensaio. Prepare a revisão final no próximo passo.
-4. Depois da última correção, passe por `padrao/estilo-de-escrita.md` e prepare a revisão final uma vez:
-   ```
-   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/conteudo.json" "<semana>/pesquisa-mercado-<slug>.html" --semana 2 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
-   ```
-   Em execução com acervo congelado, troque por `--fontes congeladas --coleta "<semana>/_fonte/coleta"`; não faça pesquisa adicional. O relatório declara as limitações das evidências salvas. Erro ou etapa obrigatória não realizada impede conclusão. A extração e o DOCX são da revisão final; qualquer edição posterior exige nova preparação. A revisão editorial continua única, com segunda rodada só a pedido do consultor. A avaliação experimental, separada, usa os hashes finais e a rubrica externa.
+4. Depois da última correção, passe por `padrao/estilo-de-escrita.md`, regenere o rascunho e rode o placar sobre a revisão atual. Leve o veredito para o próximo passo.
 
 5. No registro interno (`<cliente>/_ensaios-internos/registro.md`), em "Ensaios e mesa": a linha do ensaio, com a decisão do consultor sobre cada corte, e abaixo da tabela a do avaliador (data, média, defeitos marcados e arquivo). Segunda rodada, só a pedido do consultor.
 
-**Pronto quando:** a conferência final passa sem erro e as duas linhas estão no registro.
+**Pronto quando:** os ajustes foram aplicados, o placar está atualizado e as duas linhas estão no registro.
 
-## 9. Decisão do consultor
-Ele lê a nota do avaliador e o rascunho, confere o SOM contra a meta, decide a trava do encontro e se a tela opcional "Como os concorrentes se posicionam" entra.
+## 10. Decisão do consultor
+Mostre em três linhas o veredito do placar, a cobertura e as lacunas que pesam na decisão. Leve a lista de premissas propostas, a nota do avaliador e o rascunho. O consultor confere SOM e meta, decide a trava e a tela opcional. Cada premissa depende da confirmação dele. Só depois da resposta, grave `conferido` na entrada de `contas.json` com nome e data e rode `calcular.py`; se ele tirar o número, atualize a conta, a ficha e o deck. Se o placar disser `raso`, registre a decisão de seguir e o motivo em `_ensaios-internos/registro.md`. Resolva os erros do placar antes da entrega.
 
-## 10. Depois da reunião
+Se a decisão alterou contas ou conteúdo, regenere o rascunho e o placar para a mesma revisão. Prepare o final:
+
+   ```
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/conteudo.json" "<semana>/pesquisa-mercado-<slug>.html" --semana 2 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
+   ```
+   Em execução com acervo congelado, troque por `--fontes congeladas --coleta "<semana>/_fonte/coleta"`; não faça pesquisa adicional. O relatório declara as limitações das evidências salvas. Erro ou etapa obrigatória não realizada impede conclusão. A extração e o DOCX são da revisão final; qualquer edição posterior exige nova preparação. A revisão editorial continua única. Uma segunda revisão depende de pedido do consultor. A avaliação experimental usa os hashes finais e a rubrica externa.
+
+**Pronto quando:** a preparação final passa e a decisão do consultor fica registrada.
+
+## 11. Depois da reunião
 Siga `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/rotina-pos-encontro.md` com `--semana 2`. Desta semana: a trava e a pergunta da Semana 3 vão para a ficha, e as fontes públicas novas são propostas ao curador para `base/<setor>/fontes.md` (fonte, link, o que traz, data de abertura; dado de cliente fica fora). O consultor decide o envio do HTML, do DOCX e da mensagem.

@@ -1,6 +1,7 @@
 """Plano, junção e profundidade pela CLI com dados fictícios."""
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -11,9 +12,19 @@ SCRIPT = RAIZ / 'scripts/pesquisa_camadas.py'
 CAMADAS = RAIZ / 'skills/pesquisa-mercado/camadas.json'
 sys.path.insert(0, str(RAIZ / 'scripts'))
 from coletar_fontes import conferir_na_coleta
+from verificar_entrega import CAMPO_PENDENTE
 
 
 class PesquisaCamadas(unittest.TestCase):
+    def test_guias_e_modelos_nao_prescrevem_campo_pendente_reprovado(self):
+        ocorrencias = []
+        for caminho in (RAIZ / 'skills').rglob('*'):
+            if caminho.suffix in ('.md', '.json'):
+                for numero, linha in enumerate(caminho.read_text(encoding='utf-8').splitlines(), 1):
+                    if re.search(CAMPO_PENDENTE, linha, re.I):
+                        ocorrencias.append(f'{caminho.relative_to(RAIZ)}:{numero}')
+        self.assertFalse(ocorrencias, '\n'.join(ocorrencias))
+
     def setUp(self):
         area = TemporaryDirectory()
         self.addCleanup(area.cleanup)

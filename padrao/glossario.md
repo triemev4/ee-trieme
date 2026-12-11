@@ -66,7 +66,7 @@ O script `coletar_auditoria.py`, que na Semana 3 tira os prints do site e do Goo
 _Evitar_: auditor automático, robô de auditoria
 
 **Pesquisador de mercado**:
-O agente `pesquisador-mercado`, chamado pelo guia da Semana 2: lê o texto limpo do coletor, busca o que falta na web e devolve `dados-pesquisa.json`, um dado por linha, com o trecho literal que prova e o pendente com o motivo.
+O agente `pesquisador-mercado`, chamado pelo guia da Semana 2: pesquisa uma camada por chamada e entrega um arquivo com os trechos, as parcelas, as hipóteses e as tentativas. A junção das camadas escreve `dados-pesquisa.json`.
 _Evitar_: analista de mercado, robô de pesquisa
 
 **Curador**:
@@ -122,7 +122,7 @@ O que falta do lado do cliente ou da equipe, com dono, data e o que não será c
 _Evitar_: tarefa de casa, "a coletar"
 
 **Estimativa V4**:
-Número calculado pela equipe com as duas premissas com fonte e o método à vista.
+Número calculado depois de procurar o dado direto, por composição de parcelas com fonte ou com premissas propostas com fundamento, faixa e teste. O método e o rótulo ficam na tela. O consultor confirma a premissa ou tira o número. Quando a escada não sustenta conta, a lacuna leva as tentativas e a próxima verificação.
 _Evitar_: projeção sem método, chute, ordem de grandeza sem fonte
 
 ## O contrato (interno)
