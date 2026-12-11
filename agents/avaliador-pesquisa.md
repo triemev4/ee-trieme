@@ -49,7 +49,7 @@ Marque cada um com sim ou não e, no sim, a tela e o trecho. Um defeito marcado 
 - 5: a sequência não permite entender qual decisão tomar nem qual teste a resolveria.
 
 **2. Recorte de mercado.** TAM, SAM e SOM medem o que o cliente vende, para quem compra, do jeito que compra?
-- 9: TAM e SAM respeitam a unidade do comprador e o período. SOM estimável fica dentro do SAM, distingue tração, cenário e previsão, e informa premissas, origem, limites e meta. A abstenção vale depois da escada, com as tentativas no placar. Cenário sem premissa suficiente indica o que verificar e a decisão afetada.
+- 9: TAM e SAM pelo preço do cliente ou pela contagem de compradores, na unidade do comprador e com período. SOM dentro do SAM quando estimável, separando tração observada, cenário condicional e previsão, com período, premissas com origem e limites. Meta ao lado quando informada. Conversões preservam unidade do comprador. A abstenção só vale depois da escada, com as tentativas no placar. Cenário sem premissa traz condição e decisão, sem número.
 - 7: as contas estão certas, mas uma camada usa o preço de outro produto, muda de unidade, ou o SOM não conversa com a meta.
 - 5: o mercado é de outro produto, ou o SOM é a meta repetida.
 
@@ -69,7 +69,7 @@ Marque cada um com sim ou não e, no sim, a tela e o trecho. Um defeito marcado 
 - 5: o plano repete os títulos das telas.
 
 **6. Profundidade.** As camadas trazem informação suficiente para a decisão?
-- 9: toda camada prevista tem dado externo ou estimativa rotulada. Dado de camada que muda a decisão chega a uma tela, respeitando o teto. Os principais números têm duas fontes e o mercado em R$ tem duas contas, ou o limite está explícito. O dado confronta as afirmações do cliente. Concorrentes têm porte, presença digital, reputação e preço publicado, ou tentativas registradas. Cada lacuna diz o que foi tentado e o que destrava.
+- 9: toda camada prevista tem dado externo ou estimativa rotulada. Dado de camada que muda a decisão chega a uma tela, respeitando o teto. Os principais números têm duas fontes e o mercado em R$ tem duas contas, ou o limite está explícito. O dado confronta as afirmações do cliente. Concorrentes têm porte, presença digital, reputação e preço publicado, ou tentativas registradas. As lacunas são poucas e cada uma diz o que foi tentado e o que destrava.
 - 7: uma camada depende só do Kickoff, havia parcelas para estimar ou um dado público ficou para a visita.
 - 5: o deck reconta o Kickoff com poucos dados de fora.
 
@@ -91,7 +91,7 @@ A média de 6 critérios (até a 1.5.0 eram 5), com uma casa, e os defeitos marc
 Grave no arquivo de saída, em até 50 linhas:
 1. A lista de defeitos: número, sim ou não, e no sim a tela e o trecho.
 2. Tabela: critério, nota, tela, trecho.
-3. Média, com uma casa decimal.
+3. Média dos seis critérios, com uma casa decimal.
 4. Até 5 ajustes, do maior ganho para o menor. Cada um: a tela, o problema e o texto novo proposto (título ou frase pronta), escrito só com dados que já estão no deck, na ficha, em `ideia-central.md` ou no registro de provas. Aplique a regra de inferência de `padrao/estilo-de-escrita.md`; uma alternativa sustentada não perde nota por diferir da sua preferência estratégica. Nunca invente número.
 
 Resposta ao guia, em 2 linhas: a média, os defeitos marcados e o caminho do arquivo.

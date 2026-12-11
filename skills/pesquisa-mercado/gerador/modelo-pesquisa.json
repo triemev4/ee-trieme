@@ -227,8 +227,8 @@
       [
        "SOM",
        "Mercado Alcançável",
-       "PREENCHER: N <unidade do comprador> em 12 meses (conservador); médio e agressivo com premissa fundamentada, inclusive proposta pela consultoria. Distinguir tração observada, cenário condicional e previsão. Hipótese exige premissas com origem; sem base, declarar a lacuna e a verificação necessária, sem número.",
-       "PREENCHER: capacidade demonstrada e a premissa de cada cenário, com origem e limites; premissa proposta: autor, justificativa e teste; sem fundamento, lacuna no DOCX"
+       "PREENCHER: N <unidade do comprador> em 12 meses (conservador), médio e agressivo com premissa fundamentada, inclusive proposta pela consultoria. Distinga tração observada, cenário condicional e previsão. Siga a escada da estimativa do passo 6. Se ela terminar em lacuna, diga o que verificar, sem número.",
+       "PREENCHER: capacidade demonstrada e premissas com origem e limites. Para premissa proposta, dê autor, justificativa e teste. Registre a lacuna no DOCX quando a escada terminar nela."
       ]
      ]
     }
@@ -271,7 +271,7 @@
    ],
    "pausa": "A meta faz sentido frente a esse tamanho de mercado?",
    "tam_compradores": {
-    "valor": "PREENCHER: contagem, ordem de grandeza com premissas ou lacuna",
+    "valor": "PREENCHER: contagem de compradores, ordem de grandeza ou lacuna pela escada da estimativa do passo 6",
     "fonte": "PREENCHER: cadastro/fonte da contagem ou razão da lacuna"
    },
    "sam_compradores": {
@@ -342,7 +342,7 @@
   },
   {
    "eyebrow": "04 · Concorrentes",
-   "_dados_da_pesquisa": "Use concorrentes para a oferta, o porte e a presença digital, incluindo reputação. A linha Preço usa preço publicado. O cartão do substituto usa concorrentes.substitutos e o custo da alternativa.",
+   "_dados_da_pesquisa": "Use as linhas do esqueleto da Semana 2. Apague Porte e Reputação e presença digital quando faltar dado para a respectiva linha. A linha Preço usa preço publicado. Siga a escada da estimativa do passo 6 para os números em falta. O cartão do substituto usa concorrentes.substitutos e o custo da alternativa.",
    "h2": "PREENCHER: o que a comparação permite decidir",
    "amarra": {
     "pilar": "PREENCHER: pilar do escopo",
@@ -388,6 +388,16 @@
        "Como anunciam",
        "PREENCHER: dado ou estado da lacuna",
        "PREENCHER: referência conferida ou sinal a verificar"
+      ],
+      [
+       "Porte",
+       "PREENCHER: porte com fonte e data",
+       "PREENCHER: porte da referência com fonte e data"
+      ],
+      [
+       "Reputação e presença digital",
+       "PREENCHER: reputação e sinal de presença digital com fonte e data",
+       "PREENCHER: reputação e sinal de presença digital da referência com fonte e data"
       ]
      ]
     }

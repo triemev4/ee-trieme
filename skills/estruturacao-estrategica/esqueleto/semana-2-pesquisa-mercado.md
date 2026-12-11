@@ -23,7 +23,7 @@ Base: `../base-de-todo-encontro.md` vale antes deste esqueleto. Guia da etapa: `
 | 3 | 01 · Análise de mercado | Contexto | `.cell`, `.barra`, `.rtable` | Preço comparável, cenário e macroeconomia: de 1 a 3 fatos com fonte, ano e efeito sobre a venda. Regulação quando pertinente, indicando limites na venda e comunicação |
 | 4 | 02 · Tamanho do mercado (TAM, SAM e SOM) | Contexto | 3 elipses e legenda | Dinheiro e compradores; fórmula, premissas, fonte e período. Meta numérica exige leitura da participação no SAM e se o mercado limita; sem meta, pergunta de resultado e prazo. SOM segue capacidade e oportunidade, não a meta |
 | 5 | 03 · Camadas e papéis | P | `.rtable` | Um ou mais grupos pertinentes, com nome, recorte, contagem ou lacuna, fonte e papel econômico/na compra. Duas camadas são válidas; não inventar terceira |
-| 6 | 04 · Concorrentes | P → S | `.rtable`, `.segcard`, frase | Matriz com público, diferencial, atendimento, preço, canal e como anunciam; fonte/data. Colunas só para atores confirmados e substituto quando real. Posicionamento com prova e estado; fundamento da oferta antes da LP |
+| 6 | 04 · Concorrentes | P → S | `.rtable`, `.segcard`, frase | A matriz traz público, diferencial, atendimento, preço por unidade e período, canal e como anunciam. As linhas **Porte** e **Reputação e presença digital** entram quando houver dado para cada uma. Registre fonte e data. Colunas só para atores confirmados e substituto quando real. Posicionamento com prova e estado. Fundamento da oferta antes da LP |
 | 7 | 05 · Forças, Fraquezas, Oportunidades e Ameaças (SWOT) | P | 4 `.segcard` | Quadrantes permanecem. Oportunidade/ameaça sem fonte externa vira sinal a verificar, onde e quem verifica; nunca fato fabricado |
 | 8 | 06 · Perfil de Cliente Ideal e personas (ICP) | P | `.cell`, `.segcard`, `.rtable` | Critérios e necessidades de compra; B2B/B2G traz quem decide, influencia e usa, com origem ou pendência explícita. A prioridade entre mercados fica em 08 |
 | 9 | 07 · Como os concorrentes se posicionam (opcional) | P | mapa ou cards | Só quando fontes pertinentes sustentam a comparação e ela muda a decisão; decisão do consultor |
@@ -39,7 +39,7 @@ O TOWS (quatro cruzamentos) e o detalhe dos concorrentes vão para o DOCX. Abert
 | 01 · Análise de mercado | três células, barras, cenário e regulação | `populacao`, `dinheiro` e `preco`. Para os até três fatos de cenário, use `macro` e `referencias.movimentos`. A regra do setor vem de `regulacao`. |
 | 02 · Tamanho do mercado | elipses, `tam_compradores`, `sam_compradores` e `leitura_meta` | `dinheiro`, `empresas` ou `populacao`. Mostre fatia de hoje, fatia exigida pela meta e parcela igual. |
 | 03 · Camadas e papéis | `camadas` | `comprador.segmentos`, `populacao.idade`, `empresas` e `comprador.perfil`. Dê a contagem de cada grupo. |
-| 04 · Concorrentes | matriz e substituto | `concorrentes` e `preco`. Registre porte, reputação, presença digital e preço publicado, além de custo do substituto documentado. |
+| 04 · Concorrentes | matriz e substituto | `concorrentes` e `preco`. Siga a matriz da sequência de telas, com preço publicado. Registre o custo do substituto documentado. |
 | 05 · SWOT | oportunidades e ameaças | `referencias.movimentos`, `macro` e `concorrentes.descoberta`. |
 | 06 · ICP | personas e `comite_compra` | `comprador`, incluindo termos de busca documentados quando disponíveis. |
 | 08 · Onde concentrar | `onde_concentrar` | Comparações de praça em `praca_comparada`, `onde_estao` e `por_regiao`. |
@@ -49,7 +49,7 @@ Quando a comparação mudar a decisão, use 02 · Onde estão os compradores ou,
 
 ## Telas de camada
 
-Uma tela de camada de pesquisa mostra dado externo que muda uma decisão deste cliente. Use até seis no deck, duas por seção e uma por camada. Coloque-a depois da tela principal da sua seção e antes da principal seguinte. Repita o número da seção no eyebrow e escreva a conclusão no título. Use uma tabela curta ou até três células, com o limite de palavras de B5. Termine com `e_dai` em até duas frases, ligando o dado a uma decisão, risco ou prioridade. Fonte com link no rodapé e rótulo quando for estimativa. A faixa `amarra` fica nas telas principais.
+Uma tela de camada de pesquisa mostra dado externo que muda uma decisão deste cliente. Use até seis no deck, duas por seção e uma por camada. Coloque-a depois da tela principal da sua seção e antes da principal seguinte. Repita o número da seção no eyebrow. Escreva a conclusão com o número principal no título. Use uma tabela curta ou até três células, com o limite de palavras de B5. Termine com `e_dai` em até duas frases, ligando o dado a uma decisão, risco ou prioridade. Fonte com link no rodapé e rótulo quando for estimativa. A faixa `amarra` fica nas telas principais.
 
 | Seção | Camada e eyebrow |
 |---|---|

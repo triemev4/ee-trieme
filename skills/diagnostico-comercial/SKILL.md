@@ -24,7 +24,7 @@ Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/extrair_insumos.py" "<cliente>/0. Inputs e Transcrições"
   ```
-- Das Semanas 2 e 3, só a capa, "Próximos passos" e "A trava e o plano"; da Semana 2, leia também ICP e Posicionamento (PUV em decks anteriores). Os números saem de Números-fonte:
+- Das Semanas 2 e 3, só a capa, "Próximos passos" e "A trava e o plano". Da Semana 2 leia também ICP e Posicionamento (PUV em decks anteriores). Na pasta de cada semana, abra o HTML de entrega, cujo nome não começa com `_` nem contém "detalhe". Os números saem de Números-fonte.
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/extrair_telas.py" "<deck.html>" --tela "Próximos passos" --tela "A trava e o plano" --tela "A trava deste encontro" --tela "Plano de ação" --tela "Perfil de Cliente Ideal" --tela "Concorrentes" --tela "Posicionamento" --tela "PUV" --tela "Proposta Única de Valor" --tela 2
   ```

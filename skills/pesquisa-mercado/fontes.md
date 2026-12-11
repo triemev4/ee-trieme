@@ -1,6 +1,6 @@
 # Fontes por nicho
 
-Toda estatística leva fonte e ano. Sem fonte, o número vira "estimativa V4" com o método à vista, ou pergunta ao cliente. O índice de fontes públicas já abertas por setor fica em `base/<setor>/fontes.md`; esta lista é o ponto de partida da pesquisa.
+Toda estatística leva fonte e ano. Quando a busca não trouxer fonte suficiente para o número, siga a escada da estimativa do passo 6 do guia da pesquisa. Comece pelo índice de fontes públicas já abertas por setor em `base/<setor>/fontes.md` e pela lista abaixo.
 
 ## Nível 1 · Fontes oficiais brasileiras (transversais)
 

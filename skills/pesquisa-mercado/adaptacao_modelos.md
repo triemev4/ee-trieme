@@ -5,7 +5,7 @@ A sequência de telas do esqueleto é a mesma para todo modelo. O que muda é o 
 ## Regras para todo modelo
 
 - Toda tela e todo detalhe se aplicam. Quando uma análise não cabe literalmente, trocar pelo equivalente funcional e dizer na primeira linha do detalhe: "Neste modelo, a análise equivalente cobre X".
-- Fontes em 3 níveis (`fontes.md`) e estimativa com as duas premissas (B1).
+- Use os três níveis de `fontes.md` e siga a escada da estimativa do passo 6 do guia.
 - TAM, SAM e SOM na tela 02, com o SOM por capacidade demonstrada ao lado da meta (B11).
 - Posicionamento e fundamento da oferta seguem **Posicionamento, oferta e alcance da prova** do esqueleto S2, inclusive **Vínculo com a compra**. A LP usa esse fundamento antes da S5; Manual de Copy, quando contratado, formaliza-o.
 - Em 03, use tantos grupos quanto os papéis econômicos e de compra exigirem, ao menos um. Duas camadas são válidas; TAM/SAM/SOM continua com exatamente três medidas em 02. Em 08, priorize pelos mesmos critérios, com papéis e exclusões explícitos.

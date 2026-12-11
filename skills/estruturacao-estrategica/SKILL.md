@@ -43,6 +43,8 @@ A EE é um diagnóstico de dores e travas que termina em plano. A Normal segue o
 ## O ciclo de cada semana
 Ler (base, esqueleto, as seções da ficha que o guia pede e os insumos novos) · perguntar uma vez, com a resposta recomendada · produzir pelo molde e pelos scripts · revisar numa rodada (ensaio e, na Semana 2, avaliador) · conferir uma vez no fim · o consultor decide e envia · depois da reunião, a rotina pós-encontro. Os passos com comandos estão no guia de cada etapa.
 
+Na Semana 2, a rodada de perguntas vem depois da coleta.
+
 **Uma conversa por semana.** A conversa longa custa a cada resposta (no primeiro teste real, uma conversa só chegou a 390 mil tokens por resposta). Ao fechar cada semana, termine a resposta com este aviso: "Semana N fechada. Abra uma conversa nova (`/clear`) antes da próxima: a ficha guarda tudo o que a próxima semana precisa."
 
 **Modelo dos agentes.** Todo guia que chama um agente passa `model: "sonnet"` na chamada, porque o parâmetro da chamada vale mais que o do arquivo do agente. As exceções são a cabeceira da mesa e o `designer-lp-stitch`: o guia chama os dois sem passar `model`, e eles rodam no modelo do próprio arquivo (opus), porque os dois julgam qualidade (o plano e o visual).
