@@ -320,6 +320,51 @@ class PesquisaCamadas(unittest.TestCase):
         self.assertEqual(placar['obrigatorios_por_estado']['dado'], 1)
         self.assertEqual(placar['itens']['preco.precos_publicados']['ids'], ['D03'])
 
+    def test_placar_avisa_consultas_acima_do_teto_sem_bloquear(self):
+        self.plano_curto({'concorrentes': [('x', 'moeda')]})
+        plano = self.ler('plano-pesquisa.json')
+        plano['camadas'][0]['orcamento'] = {
+            'buscas_de_descoberta': 6, 'buscas_por_candidato': 3, 'candidatos': 6,
+            'aberturas_por_candidato': 1, 'coletas_por_candidato': 4,
+        }
+        self.json(self.fonte / 'plano-pesquisa.json', plano)
+        for buscas in (24, 25):
+            with self.subTest(buscas=buscas):
+                self.autor('concorrentes', dados=[self.dado('x')],
+                           consultas={'buscas': buscas, 'aberturas': 6, 'coletas': 24, 'api': 3})
+                self.juntar()
+                placar = self.placar()
+                self.assertEqual(placar['veredito'], 'apto')
+                self.assertEqual(placar['erros'], [])
+                self.assertEqual(placar['avisos'],
+                                 ['camada concorrentes: 25 buscas declaradas, orçamento de 24'] if buscas == 25 else [])
+
+    def test_placar_considera_reserva_da_camada_de_script_na_segunda_passada(self):
+        self.plano_curto({'publica': [('x', 'moeda')]})
+        plano = self.ler('plano-pesquisa.json')
+        plano['camadas'][0].update(executor='script', orcamento_reserva={'buscas': 2})
+        self.json(self.fonte / 'plano-pesquisa.json', plano)
+        self.autor('publica', 'script', consultas={'api': 1})
+        for buscas in (2, 3):
+            with self.subTest(buscas=buscas):
+                self.autor('publica', 'agente-2', dados=[self.dado('x')], consultas={'buscas': buscas})
+                self.juntar()
+                r = self.placar()
+                self.assertEqual(r['veredito'], 'apto')
+                self.assertEqual(r['avisos'],
+                                 ['camada publica: 3 buscas declaradas, orçamento de 2'] if buscas == 3 else [])
+
+    def test_dado_gravado_antes_do_limite_sobrevive_a_segunda_passada(self):
+        self.plano_curto({'preco': [('primeiro', 'preco'), ('segundo', 'preco')]})
+        self.autor('preco', dados=[self.dado('primeiro', 'R$ 50')])
+        primeira, = self.juntar()['dados']
+        antes = self.placar()
+        self.assertEqual(antes['itens']['preco.primeiro']['estado'], 'dado')
+        self.assertEqual(antes['itens']['preco.segundo']['estado'], 'lacuna sem tentativa')
+        self.autor('preco', 'agente-2', dados=[self.dado('segundo', 'R$ 65')])
+        self.assertEqual(self.juntar()['dados'][0], primeira)
+        self.assertEqual(self.placar()['veredito'], 'apto')
+
     def test_detalhe_le_arquivo_misto_e_preserva_telas_existentes(self):
         self.preparar_pesquisa_antiga()
         telas = [{'eyebrow': '01 · Análise', 'h2': 'Mercado de teste'}]

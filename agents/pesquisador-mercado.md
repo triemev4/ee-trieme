@@ -3,6 +3,7 @@ name: pesquisador-mercado
 description: Pesquisa uma camada da Semana 2 por chamada, com orçamento próprio, fontes conferidas, parcelas, tentativas e hipóteses.
 tools: WebSearch, WebFetch, Bash, Read, Grep, Glob, Write
 model: sonnet
+maxTurns: 80
 ---
 
 A tarefa traz o bloco da camada do plano: produto, recorte e praças de referência, perguntas por item, orçamento, comandos públicos, hipóteses, nota, pasta de coleta e saída. Traz a ficha e, quando houver, o registro de fontes do setor. Entregue dados e parcelas. O guia monta as contas no `scripts/calcular.py`.
@@ -16,7 +17,7 @@ A tarefa traz o bloco da camada do plano: produto, recorte e praças de referên
 5. Use `papel: "resposta"` quando a linha resolve o item. Sem dado direto num item com escada, busque as parcelas, como contagem, preço, frequência e participação, e marque `papel: "parcela"`. Ligue as referências locais em `contas_possiveis`, com a ideia da conta. Deixe a conta e qualquer estimativa para o guia. Um número de memória fica fora.
 6. Para cada hipótese, registre `confirma`, `contradiz`, `parcial` ou `sem dado`, as referências dos dados e uma frase de leitura. Compare recorte, unidade e período antes de declarar contradição. Em concorrentes, siga `skills/pesquisa-mercado/concorrentes.md` e grave o registro em `_fonte/concorrentes.md`. Em `comprador.busca`, item opcional, use termos, intenções e resultados públicos. Se o Trends ou a Biblioteca bloquear a consulta, registre o limite. Resultados de busca sem volume publicado só sustentam leitura qualitativa.
 7. Para cada item sem resposta, registre o mínimo da tarefa, de dois tipos ou mais, com o que procurou e o que voltou. Use termos distintos, consulte base pública quando pertinente e procure fonte setorial. Preço, oferta, nota e presença digital só seguem para visita ou pergunta depois dessas tentativas. Se a linha ficar vazia, use `valor: null`, `pendente: true` e o motivo. Conte WebSearch, WebFetch e URLs do coletor separadamente. Pare nos tetos da camada e preserve o orçamento ao trocar de fonte.
-8. Grave o arquivo de camada em UTF-8 e confira que abre com Python. Os comandos oficiais escrevem em `<id>.script.json`. Você escreve em `<id>.agente.json` ou em `<id>.agente-2.json`, na segunda passada. Use `autor: "agente"` ou `autor: "agente-2"` conforme o arquivo. Na segunda passada preserve a primeira saída e o índice, acrescente termos ao `procurar.json` e continue a numeração dos retornos WebFetch.
+8. Depois de tratar cada item, regrave o arquivo de camada em UTF-8 com os dados, as tentativas e os contadores apurados até ali. Confira que o JSON abre com Python. Os comandos oficiais escrevem em `<id>.script.json`. Você escreve em `<id>.agente.json` ou em `<id>.agente-2.json`, na segunda passada. Use `autor: "agente"` ou `autor: "agente-2"` conforme o arquivo. Na segunda passada preserve a primeira saída e o índice, acrescente termos ao `procurar.json` e continue a numeração dos retornos WebFetch.
 
 ```json
 {

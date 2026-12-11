@@ -481,13 +481,22 @@ def medir_itens(fonte, plano, dados, contas, saida):
                                       ('dado', 'estimativa', 'lacuna com tentativa', 'lacuna sem tentativa')}
     saida['cobertura_obrigatorios'] = len(respondidos) / sum(obrigatorios.values()) if obrigatorios else 1
     saida['camadas'] = {}
+    avisos = saida.setdefault('avisos', [])
     for ident, camada in camadas.items():
         tem_dado = any(k.startswith(ident + '.') and i['estado'] in ('dado', 'estimativa')
                        for k, i in profundidade.items())
+        consultas = dados.get('consultas', {}).get(ident, {})
+        orcamento = orcamento_total(camada.get('orcamento', {}))
+        reserva = camada.get('orcamento_reserva', {})
         saida['camadas'][ident] = {'estado': 'com dado ou estimativa' if tem_dado else 'só lacuna',
-                                  'consultas': dados.get('consultas', {}).get(ident, {}),
-                                  'orcamento': orcamento_total(camada.get('orcamento', {})),
-                                  'orcamento_reserva': camada.get('orcamento_reserva', {})}
+                                  'consultas': consultas, 'orcamento': orcamento, 'orcamento_reserva': reserva}
+        usou_reserva = (camada.get('executor') == 'script'
+                       and (fonte / 'camadas' / f'{ident}.agente-2.json').is_file())
+        for campo, inicial in orcamento.items():
+            teto = inicial + (reserva.get(campo, 0) if usou_reserva else 0)
+            total = consultas.get(campo, 0)
+            if isinstance(total, int) and total > teto:
+                avisos.append(f'camada {ident}: {total} {campo} declaradas, orçamento de {teto}')
         if not tem_dado:
             saida['motivos'].append(f'camada {ident} só tem lacuna')
     saida['camadas_fora'] = {c['id']: c['estado'].removeprefix('fora: ') for c in plano['camadas']
@@ -508,7 +517,7 @@ def placar(args):
     plano = ler_para_placar(fonte / 'plano-pesquisa.json', None)
     contas = ler_para_placar(args.contas or fonte / 'contas.resultado.json', {}).get('resultados', [])
     valores = [d for d in dados['dados'] if tem_valor(d)]
-    saida = {'veredito': 'sem plano', 'erros': [], 'motivos': [],
+    saida = {'veredito': 'sem plano', 'erros': [], 'avisos': [], 'motivos': [],
              'linhas_com_valor': len(valores), 'linhas_em_branco': len(dados['dados']) - len(valores),
              'linhas_api': sum(d.get('via') == 'api' for d in valores),
              'fontes_por_tipo': dict(Counter(d['tipo_fonte'] for d in valores if d.get('tipo_fonte'))),
@@ -532,6 +541,8 @@ def placar(args):
         saida['veredito'] = 'erro' if saida['erros'] else 'raso' if saida['motivos'] else 'apto'
     gravar_json(fonte / 'placar-pesquisa.json', saida)
     print(f"Placar {saida['veredito']}: {len(valores)} linhas com valor, {len(saida['erros'])} erros.")
+    for aviso in saida['avisos'][:14]:
+        print(f'Aviso: {aviso}')
 
 
 def tabela_detalhe(cab, linhas):

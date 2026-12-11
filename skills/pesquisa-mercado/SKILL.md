@@ -59,8 +59,8 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/pesquisa_camadas.py" juntar --semana "<sem
 python "${CLAUDE_PLUGIN_ROOT}/scripts/pesquisa_camadas.py" placar --semana "<semana>"
 ```
 1. Rode `planejar`. Execute as receitas das camadas de script, em sequência dentro da mesma camada.
-2. Na mesma mensagem, chame um `ee-trieme:pesquisador-mercado` por camada de agente, com `model: "sonnet"` e o texto `tarefa` do plano. Cada um usa a sua pasta e grava a sua saída. Rode `juntar` e `placar` depois dos retornos.
-3. Faça uma única segunda passada para itens obrigatórios em branco, com o orçamento que sobrou. Quando a receita de uma camada de script falhar, use o `orcamento_reserva` num pesquisador. Diga quais itens faltaram, passe o bloco da camada e indique `saida_agente_2`. Rode de novo `juntar` e `placar`.
+2. Na mesma mensagem, chame um `ee-trieme:pesquisador-mercado` por camada de agente, com `model: "sonnet"` e o texto `tarefa` do plano. Cada um usa a sua pasta e grava a sua saída a cada item. Rode `juntar` e `placar` depois dos retornos, com o que ficou gravado quando o limite de voltas interromper a pesquisa.
+3. Faça uma única segunda passada para itens obrigatórios em branco, com o orçamento que sobrou. Abra uma nova sessão para cada pesquisador dessa passada. Quando a receita de uma camada de script falhar, use o `orcamento_reserva` num pesquisador. Diga quais itens faltaram, passe o bloco da camada e indique `saida_agente_2`. Rode de novo `juntar` e `placar`.
 4. Leia o placar e o `dados-pesquisa.json`. Os pesquisadores leem páginas. Use os IDs do arquivo comum nas contas. Para número da web, confira o trecho achado na coleta, inclusive para dado de API. Prova fraca aguarda `conferido` pelo consultor.
 
 **Pronto quando:** o placar identifica dados, parcelas, lacunas e tentativas de cada camada aplicável.
