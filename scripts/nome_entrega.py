@@ -15,7 +15,7 @@ ENTREGAS = {
 def nome_da_entrega(cliente, semana, extensao="html"):
     normalizado = unicodedata.normalize("NFKD", cliente)
     sem_acento = "".join(c for c in normalizado if not unicodedata.category(c).startswith("M"))
-    nome = "".join(p.capitalize() if semana != 2 or p.islower() else p
+    nome = "".join(p.capitalize() if p.islower() else p
                    for p in re.findall(r"[^\W_]+", sem_acento))
     if not nome:
         raise ValueError("cliente: informe um nome com pelo menos uma letra ou número")

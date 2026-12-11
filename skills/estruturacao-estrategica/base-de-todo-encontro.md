@@ -29,7 +29,7 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 - Concorrente sempre pelo nome. Célula sem fonte: "não informado"; critério que não cabe: "não se aplica".
 
 ## B4 · O esqueleto é o teto
-- A sequência do esqueleto fixa a ordem e o máximo de telas principais e, na Semana 2, permite até seis telas de camada de pesquisa a mais, nas seções e com os campos que o esqueleto define para elas, com dado de fora que muda uma decisão. As telas principais têm nome fixo. Tela "(opcional)" entra quando o caso pede. Uma nova tela principal entra no lugar de outra, indicando qual sai.
+- A sequência do esqueleto fixa a ordem e o máximo de telas principais e, na Semana 2, permite até seis telas de camada de pesquisa a mais, nas seções e com os campos que o esqueleto define para elas, com dado de fora que muda uma decisão. As telas principais têm nome fixo. Tela "(opcional)" entra quando o caso pede. Uma nova tela principal entra no lugar de outra, indicando qual sai. (o verificador confere)
 - Todo pilar permanece coberto. Cada lacuna aparece uma vez na apresentação; tópico sem achado próprio fica no DOCX, com fonte, limite e verificação. Na S2 use `so_docx: true`; nos moldes S3–S5, `opcionais.tela-NN: false` e conteúdo no detalhe. Preserve ponte, capa e fechamento/plano.
 - Condense na escrita ou na revisão única, registrando destino no JSON/índice do detalhe. O ensaio pode sugerir condensação; aprovação e envio continuam com o consultor.
 

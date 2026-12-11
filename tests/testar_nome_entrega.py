@@ -64,7 +64,7 @@ class NomesDeEntrega(unittest.TestCase):
             for semana, rotulo in enumerate(NOMES, 1):
                 for extensao in ('html', 'docx'):
                     with self.subTest(cliente=cliente, semana=semana, extensao=extensao):
-                        esperado = pesquisa if semana == 2 else legado
+                        esperado = pesquisa
                         self.assertEqual(nome_da_entrega(cliente, semana, extensao),
                                          f'V4TriemeeCo_{esperado}_{rotulo}.{extensao}')
         anterior = self.cliente / 'V4TriemeeCo_AcmeSul_PesquisadeMercado.html'

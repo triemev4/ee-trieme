@@ -20,7 +20,7 @@ Registre unidades, funcionários, faturamento ou capacidade para medir porte. Pa
 
 Pesquise substitutos perguntando quem faria o trabalho amanhã se o cliente não existisse. Para cada alternativa descreva oferta, fornecedor e custo, com fonte. Inclua o custo de seguir como está quando houver medida. Cartão e coluna entram quando o substituto está documentado, com o nome decidido em `ideia-central.md`.
 
-Na tela 04, siga as linhas da matriz de oferta definidas no [esqueleto da Semana 2](../estruturacao-estrategica/esqueleto/semana-2-pesquisa-mercado.md#sequência-de-telas). Sustente a comparação com fonte e data. Só entram colunas dos atores identificados. Registre o limite e os sinais a verificar, com responsável. Mantenha o detalhe no DOCX.
+Na tela 04, siga as linhas da matriz de oferta definidas no [esqueleto da Semana 2](../estruturacao-estrategica/esqueleto/semana-2-pesquisa-mercado.md). Sustente a comparação com fonte e data. Só entram colunas dos atores identificados. Registre o limite e os sinais a verificar, com responsável. Mantenha o detalhe no DOCX.
 
 ## Registro e anúncios
 
