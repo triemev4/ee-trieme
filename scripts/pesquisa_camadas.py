@@ -188,6 +188,11 @@ def chave_dado(dado):
     return tuple(dado.get(k) for k in ('camada', 'item', 'link', 'periodo', 'dado', 'valor'))
 
 
+def numero_id(dado):
+    ident = str(dado.get('id', ''))
+    return int(ident[1:]) if re.fullmatch(r'D\d+', ident) else 0
+
+
 def tem_valor(linha):
     valor = linha.get('valor')
     return valor is not None and bool(str(valor).strip())
@@ -214,14 +219,17 @@ def url_chave(url):
 def combinar_coletas(fonte, camadas):
     """Reaponta provas completas para a coleta comum, preservando todas as versões de uma URL."""
     coleta = fonte / 'coleta'
+    caminho_indice = coleta / 'indice.json'
+    anterior = ler_json(caminho_indice, [])
     por_url = defaultdict(list)
     for ident in camadas:
         pasta = coleta / ident
         for registro in ler_json(pasta / 'indice.json', []):
             por_url[url_chave(registro['url'])].append((pasta, registro))
     coleta.mkdir(parents=True, exist_ok=True)
-    indice = []
-    for versoes in por_url.values():
+    indice = [r for r in anterior if url_chave(r['url']) not in por_url]
+    registros_anteriores = {url_chave(r['url']): r for r in anterior}
+    for chave, versoes in por_url.items():
         boas = [(pasta, reg) for pasta, reg in versoes if reg.get('status') == 'ok']
         if not boas:
             indice.append(versoes[0][1])
@@ -239,9 +247,17 @@ def combinar_coletas(fonte, camadas):
         for _, versao in boas:
             buscas = [b for b in versao.get('procurar', []) if b.get('achou')]
             entradas = coletor.juntar_buscas(entradas, buscas)
-        registro['procurar'] = coletor.aplicar_procurar(coleta, registro, entradas)
+        provas = coletor.aplicar_procurar(coleta, registro, entradas)
+        anterior_da_url = registros_anteriores.get(chave, {})
+        if anterior_da_url.get('arquivo') == registro['arquivo']:
+            provas_anteriores = {coletor.chave_busca(p): p for p in anterior_da_url.get('procurar') or []}
+            for prova in provas:
+                antiga = provas_anteriores.get(coletor.chave_busca(prova), {})
+                if 'procurado_em' in antiga and {**antiga, 'procurado_em': prova['procurado_em']} == prova:
+                    prova['procurado_em'] = antiga['procurado_em']
+        registro['procurar'] = provas
         indice.append(registro)
-    gravar_json(coleta / 'indice.json', indice)
+    gravar_json(caminho_indice, indice)
 
 
 def juntar(args):
@@ -252,12 +268,17 @@ def juntar(args):
     camadas = camadas_previstas(plano)
     caminho = fonte / 'dados-pesquisa.json'
     anterior = ler_json(caminho, {})
-    antigos = {chave_dado(d): d for d in anterior.get('dados', [])}
-    maior_id_ainda_em_uso = max((int(d['id'][1:]) for d in antigos.values()
-                                 if re.fullmatch(r'D\d+', d.get('id', ''))), default=0)
+    anteriores = anterior.get('dados', [])
+    antigos = {chave_dado(d): d for d in anteriores if 'camada' in d}
+    legados = {posicao: dado for posicao, dado in enumerate(anteriores) if 'camada' not in dado}
+    legados_por_observacao = defaultdict(list)
+    for posicao, dado in legados.items():
+        if numero_id(dado):
+            legados_por_observacao[chave_dado(dado)[1:]].append(posicao)
+    maior_id_ainda_em_uso = max(map(numero_id, anteriores), default=0)
     proximo = max(maior_id_ainda_em_uso, anterior.get('ultimo_id_dado', 0)) + 1
     dados = {}
-    resultado = {'dados': [], 'tentativas': [], 'contas_possiveis': [], 'hipoteses': [], 'consultas': {}}
+    resultado = {**anterior, 'tentativas': [], 'contas_possiveis': [], 'hipoteses': [], 'consultas': {}}
     for ident, camada in camadas.items():
         itens = {i['id'] for i in camada['itens']}
         consultas = Counter()
@@ -279,6 +300,10 @@ def juntar(args):
                 chave = chave_dado(dado)
                 if chave not in dados:
                     antigo = antigos.get(chave, {})
+                    candidatos_legados = (legados_por_observacao.get(chave[1:])
+                                          or legados_por_observacao.get((None, *chave[2:])))
+                    if not antigo and candidatos_legados:
+                        antigo = legados.pop(candidatos_legados.pop(0))
                     dado['id'] = antigo.get('id') or f'D{proximo:02d}'
                     if not antigo.get('id'):
                         proximo += 1
@@ -301,11 +326,11 @@ def juntar(args):
             consultas.update({k: v for k, v in arquivo.get('consultas', {}).items()
                               if k in ('buscas', 'aberturas', 'coletas', 'api') and isinstance(v, int)})
         resultado['consultas'][ident] = dict(consultas)
-    resultado['dados'] = sorted(dados.values(), key=lambda d: int(d['id'][1:]))
+    resultado['dados'] = sorted([*legados.values(), *dados.values()], key=numero_id)
     resultado['ultimo_id_dado'] = proximo - 1
     combinar_coletas(fonte, camadas)
     gravar_json(caminho, resultado)
-    print(f"Junção: {len(dados)} dados e {len(resultado['tentativas'])} tentativas.")
+    print(f"Junção: {len(resultado['dados'])} dados e {len(resultado['tentativas'])} tentativas.")
 
 
 def unidade_compativel(item, dado):
@@ -407,7 +432,7 @@ def medir_itens(fonte, plano, dados, contas, saida):
     itens = {f'{ident}.{item["id"]}': item for ident, camada in camadas.items() for item in camada['itens']}
     por_item = defaultdict(list)
     for linha in dados['dados']:
-        if linha.get('papel', 'resposta') == 'resposta':
+        if 'camada' in linha and linha.get('papel', 'resposta') == 'resposta':
             por_item[f"{linha.get('camada')}.{linha.get('item')}"].append(linha)
     estimativas = defaultdict(list)
     for conta in contas:
@@ -537,9 +562,10 @@ def tabela_de_locais(dados):
 
 def blocos_detalhe(fonte, plano, dados, contas):
     por_camada = defaultdict(list)
-    por_id = {d['id']: d for d in dados['dados'] if tem_valor(d)}
+    por_id = {d['id']: d for d in dados['dados'] if d.get('id') and tem_valor(d)}
     for dado in por_id.values():
-        por_camada[dado['camada']].append(dado)
+        if 'camada' in dado:
+            por_camada[dado['camada']].append(dado)
     medicao = {'erros': [], 'motivos': []}
     medir_itens(fonte, plano, dados, contas, medicao)
     blocos, hipoteses = [], []

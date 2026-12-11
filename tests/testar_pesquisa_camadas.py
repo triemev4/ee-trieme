@@ -1,10 +1,14 @@
 """Plano, junção e profundidade pela CLI com dados fictícios."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from threading import Thread
 import unittest
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -174,6 +178,158 @@ class PesquisaCamadas(unittest.TestCase):
         segunda = self.juntar()
         self.assertEqual([(d['id'], d['valor']) for d in segunda['dados']], [(ident, '140'), ('D02', '260')])
         self.assertEqual(segunda, self.juntar())
+
+    def preparar_pesquisa_antiga(self):
+        self.plano_curto({'preco': [('precos_publicados', 'preco')]})
+        antigas = [
+            {'id': 'D01', 'dado': 'Lojas no estado', 'valor': '473', 'unidade': 'lojas',
+             'link': 'https://example.org/varejo', 'via': 'coletor'},
+            {'id': 'D02', 'dado': 'Preço publicado', 'valor': 'R$ 10', 'unidade': 'R$',
+             'link': 'https://example.org/catalogo', 'via': 'coletor'},
+        ]
+        self.json(self.fonte / 'dados-pesquisa.json', {
+            'dados': antigas, 'gerado_em': '2025-11-30', 'setor': 'Varejo',
+            'foco': {'local': 'UF:PR'}, 'anotacao': 'Registro anterior'})
+        coleta = self.fonte / 'coleta'
+        anterior = {'url': antigas[0]['link'], 'status': 'ok', 'arquivo': 'varejo.txt'}
+        self.json(coleta / 'indice.json', [anterior])
+        (coleta / 'varejo.txt').write_text('473 lojas no estado.', encoding='utf-8')
+        nova = {**self.dado('precos_publicados', 'R$ 12'), 'dado': 'Preço atualizado'}
+        self.autor('preco', dados=[nova])
+        self.fonte_coletada('preco', nova['link'], 'R$ 12')
+        return antigas, anterior, nova
+
+    def test_juncao_acrescenta_camada_e_preserva_acervo_antigo(self):
+        antigas, anterior, nova = self.preparar_pesquisa_antiga()
+        registro_antigo = self.fonte / 'coleta/varejo.txt'
+        bytes_antes = registro_antigo.read_bytes()
+        modificado_antes = registro_antigo.stat().st_mtime_ns
+        dados = self.juntar()['dados']
+        self.assertEqual(dados[:2], antigas)
+        self.assertEqual(dados[2], {**nova, 'id': 'D03', 'camada': 'preco', 'papel': 'resposta'})
+        indice = self.ler('coleta/indice.json')
+        self.assertEqual(indice[0], anterior)
+        self.assertEqual(len(indice), 2)
+        self.assertEqual(indice[1]['url'], nova['link'])
+        self.assertTrue(conferir_na_coleta(nova['link'], 'R$ 12', '', self.fonte / 'coleta')[0])
+        self.assertEqual(registro_antigo.read_bytes(), bytes_antes)
+        self.assertEqual(registro_antigo.stat().st_mtime_ns, modificado_antes)
+
+    def test_juncao_substitui_prova_quando_url_tambem_esta_na_camada(self):
+        _, anterior, _ = self.preparar_pesquisa_antiga()
+        self.fonte_coletada('preco', anterior['url'] + '#secao', '524')
+        self.juntar()
+        indice = self.ler('coleta/indice.json')
+        self.assertEqual(len(indice), 1)
+        self.assertEqual(indice[0]['url'], anterior['url'] + '#secao')
+        self.assertTrue(conferir_na_coleta(indice[0]['url'], '524', '', self.fonte / 'coleta')[0])
+
+    def test_coletor_e_dados_publicos_preservam_provas_no_mesmo_indice_da_camada(self):
+        servidor_raiz = self.pasta / 'servidor'
+        caminho = servidor_raiz / 'dados/serie/bcdata.sgs.1/dados/ultimos/1'
+        self.json(caminho, [{'data': '10/12/2025', 'valor': '5.4321'}])
+        atender = partial(SimpleHTTPRequestHandler, directory=servidor_raiz)
+        with ThreadingHTTPServer(('127.0.0.1', 0), atender) as servidor:
+            thread = Thread(target=servidor.serve_forever, daemon=True)
+            thread.start()
+            try:
+                base = f'http://127.0.0.1:{servidor.server_port}'
+                url_pagina = base + '/pagina.html'
+                pagina = '<p>Valor conferido: 9.405.</p>' + (
+                    '<p>O boletim fictício apresenta a contagem mensal de lojas por praça. '
+                    'O setor reúne pontos de venda ativos ao final de cada mês.</p>' * 4)
+                (servidor_raiz / 'pagina.html').write_text(pagina, encoding='utf-8')
+                coleta = self.fonte / 'coleta/macro'
+                coletor = [sys.executable, '-B', str(SCRIPT.with_name('coletar_fontes.py')),
+                           url_pagina, '--saida', str(coleta)]
+                r = subprocess.run(coletor, capture_output=True, encoding='utf-8', timeout=25)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                registro_pagina = self.ler('coleta/macro/indice.json')[0]
+                self.assertEqual(registro_pagina['status'], 'ok', registro_pagina)
+
+                args = [sys.executable, '-B', str(SCRIPT.with_name('dados_publicos.py')), 'sgs',
+                        '--serie', '1', '--coleta', str(coleta),
+                        '--saida', str(self.fonte / 'camadas/macro.script.json'), '--camada', 'macro']
+                r = subprocess.run(args, env=dict(os.environ, EE_BCB_SGS_BASE=base),
+                                   capture_output=True, encoding='utf-8', timeout=25)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                indice = self.ler('coleta/macro/indice.json')
+                self.assertEqual(indice[0], registro_pagina)
+                self.assertEqual(indice[1]['api']['tipo'], 'sgs')
+                self.assertTrue(conferir_na_coleta(indice[1]['url'], '5,4321', '', coleta)[0])
+
+                r = subprocess.run(coletor, capture_output=True, encoding='utf-8', timeout=25)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(self.ler('coleta/macro/indice.json'), indice)
+            finally:
+                servidor.shutdown()
+                thread.join()
+
+    def test_juncao_repetida_grava_os_mesmos_dados_e_indice(self):
+        self.preparar_pesquisa_antiga()
+        caminhos = [self.fonte / 'dados-pesquisa.json', self.fonte / 'coleta/indice.json']
+        self.juntar()
+        primeira = [c.read_bytes() for c in caminhos]
+        self.juntar()
+        self.assertEqual([c.read_bytes() for c in caminhos], primeira)
+        self.assertEqual(len(self.ler('dados-pesquisa.json')['dados']), 3)
+        self.assertEqual(len(self.ler('coleta/indice.json')), 2)
+
+    def test_juncao_preserva_data_de_prova_combinada_ja_conferida(self):
+        self.preparar_pesquisa_antiga()
+        self.juntar()
+        indice = self.ler('coleta/indice.json')
+        indice[-1]['procurar'][0]['procurado_em'] = '2025-11-30 09:00'
+        self.json(self.fonte / 'coleta/indice.json', indice)
+        self.juntar()
+        self.assertEqual(self.ler('coleta/indice.json'), indice)
+
+    def test_juncao_preserva_as_chaves_legadas_do_topo(self):
+        self.preparar_pesquisa_antiga()
+        antes = self.ler('dados-pesquisa.json')
+        depois = self.juntar()
+        for chave in ('gerado_em', 'setor', 'foco', 'anotacao'):
+            self.assertEqual(depois[chave], antes[chave])
+
+    def test_planejar_na_pasta_antiga_preserva_pesquisa_e_indice(self):
+        self.preparar_pesquisa_antiga()
+        caminhos = [self.fonte / 'dados-pesquisa.json', self.fonte / 'coleta/indice.json']
+        antes = [arquivo.read_bytes() for arquivo in caminhos]
+        self.planejar()
+        self.assertEqual([arquivo.read_bytes() for arquivo in caminhos], antes)
+
+    def test_juncao_reaproveita_id_antigo_da_mesma_observacao(self):
+        antigas, _, nova = self.preparar_pesquisa_antiga()
+        repetida = {k: v for k, v in antigas[1].items() if k != 'id'}
+        repetida.update(item='precos_publicados', prova='normal', pendente=False)
+        self.autor('preco', dados=[repetida, nova])
+        dados = self.juntar()['dados']
+        self.assertEqual(len(dados), 3)
+        self.assertEqual(dados[0], antigas[0])
+        self.assertEqual(dados[1], {**repetida, 'id': 'D02', 'camada': 'preco', 'papel': 'resposta'})
+        self.assertEqual(dados[2]['id'], 'D03')
+
+    def test_placar_conta_linhas_antigas_sem_dar_cobertura(self):
+        antigas, _, _ = self.preparar_pesquisa_antiga()
+        antigas[1]['item'] = 'precos_publicados'
+        self.json(self.fonte / 'dados-pesquisa.json', {'dados': antigas})
+        self.juntar()
+        placar = self.placar()
+        self.assertEqual(placar['veredito'], 'apto')
+        self.assertEqual(placar['linhas_com_valor'], 3)
+        self.assertEqual(placar['obrigatorios_por_estado']['dado'], 1)
+        self.assertEqual(placar['itens']['preco.precos_publicados']['ids'], ['D03'])
+
+    def test_detalhe_le_arquivo_misto_e_preserva_telas_existentes(self):
+        self.preparar_pesquisa_antiga()
+        telas = [{'eyebrow': '01 · Análise', 'h2': 'Mercado de teste'}]
+        caminho = self.json(self.fonte / 'conteudo.json', {'telas': telas})
+        self.juntar()
+        self.cli('detalhe', '--semana', self.semana, '--conteudo', caminho)
+        resultado = self.ler('conteudo.json')['telas']
+        self.assertEqual(resultado[:1], telas)
+        self.assertIn('D03 · Preço atualizado', str(resultado[1]['blocos']))
+        self.assertEqual(len(self.ler('dados-pesquisa.json')['dados']), 3)
 
     def test_juncao_valida_linhas_antes_de_escrever(self):
         self.plano_curto({'dinheiro': [('mercado', 'moeda')]})
