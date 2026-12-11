@@ -11,6 +11,9 @@ from copy import deepcopy
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "calcular.py"
+sys.path.insert(0, str(SCRIPT.parent))
+from verificar_entrega import faixa_da_ficha, ler_numeros_fonte
+
 CABECALHO = """
 # Cliente fictício
 
@@ -92,6 +95,41 @@ class ContasTest(unittest.TestCase):
         self.assertEqual(r['valor_num'], '20')
         self.assertEqual(r['premissas_propostas'], ['a'])
         self.assertNotIn('estimativa', r)
+
+    def test_faixa_de_estimativa_recalculada_na_ficha_com_e_sem_premissa_proposta(self):
+        conta = self.estimativa()
+        conta['formula'] = 'a*1000'
+        caminho = self.json('contas.json', {'contas': [conta]})
+        self.cli(caminho)
+        vigente, = ler_numeros_fonte(self.ficha)
+        esperado = ('R$ 10.000,00', 'R$ 30.000,00')
+        self.assertIn('[premissa proposta: a]', vigente['fonte e data'])
+        self.assertEqual(faixa_da_ficha(vigente), esperado)
+
+        conta['entradas']['a']['conferido'] = 'Equipe de consultoria, 30/11/2026'
+        self.cli(self.json('contas.json', {'contas': [conta]}))
+        conta['entradas']['a']['valor'] = '25'
+        self.cli(self.json('contas.json', {'contas': [conta]}))
+        antiga, nova = ler_numeros_fonte(self.ficha)
+        self.assertEqual((antiga['situacao'], nova['situacao']), ('substituído', 'vigente'))
+        self.assertIn('substituído por N02', antiga['fonte e data'])
+        self.assertIn('substitui N01', nova['fonte e data'])
+        self.assertEqual(faixa_da_ficha(antiga), esperado)
+        self.assertEqual(faixa_da_ficha(nova), esperado)
+
+        conta['entradas']['a'].pop('conferido')
+        self.cli(self.json('contas.json', {'contas': [conta]}))
+        vigente = next(d for d in ler_numeros_fonte(self.ficha) if d['situacao'] == 'vigente')
+        self.assertIn('[premissa proposta: a] · substitui N01', vigente['fonte e data'])
+        self.assertEqual(faixa_da_ficha(vigente), esperado)
+
+    def test_leitor_delimita_as_pontas_em_celulas_com_texto_adicional(self):
+        for piso, teto in (('R$ 10.000,00', 'R$ 30.000,00'), ('-R$ 1,20 mil', 'R$ 2,80 mil'),
+                           ('-2,50%', '3,10%'), ('30', '150')):
+            for sufixo in ('', ' · nota da consultoria', ' [premissa proposta: a]', ' (anotação da consulta)'):
+                with self.subTest(piso=piso, teto=teto, sufixo=sufixo):
+                    fonte = f'Cálculo · estimativa V4 (degrau 3) · faixa: de {piso} a {teto}{sufixo}'
+                    self.assertEqual(faixa_da_ficha({'fonte e data': fonte}), (piso, teto))
 
     def test_estimativa_valida_metodo_estado_fundamento_e_faixa(self):
         casos = []

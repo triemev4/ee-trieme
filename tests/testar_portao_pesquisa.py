@@ -89,7 +89,7 @@ class PortaoPesquisa(unittest.TestCase):
         outro = self.verificar('<p>R$ 6.321</p>', semana=3)
         self.assertFalse(any('estimativa sem rótulo' in e for e in outro['erros']))
 
-    def preparar(self, modo='final', semana=2):
+    def preparar(self, modo='final', semana=2, conferir_fontes=None):
         if semana == 2:
             modelo = RAIZ / 'skills/pesquisa-mercado/gerador/modelo-pesquisa.json'
         else:
@@ -105,10 +105,43 @@ class PortaoPesquisa(unittest.TestCase):
                             fontes='congeladas', consultor='Equipe Exemplo', cargo='Consultoria')
         etapas = {k: {'status': 'aprovada', 'erros': [], 'avisos': []} for k in ('basica', 'visual')}
         with patch.object(preparar_entrega, 'rodar_verificador', return_value={'etapas': etapas}), \
-             patch.object(checar_fontes, 'conferir', return_value={'status': 'aprovada', 'erros': [], 'avisos': []}), \
+             patch.object(checar_fontes, 'conferir', side_effect=conferir_fontes,
+                          return_value={'status': 'aprovada', 'erros': [], 'avisos': []}), \
              redirect_stdout(StringIO()):
             preparar_entrega.preparar(a)
         return json.loads((self.fonte / 'manifesto-entrega.json').read_text(encoding='utf-8'))
+
+    def test_estimativa_recalculada_conta_como_decisiva_e_isenta_as_pontas_na_fonte(self):
+        coleta = self.fonte / 'coleta'
+        url = 'https://example.org/mercado'
+        self.json(coleta / 'indice.json', [{'url': url, 'status': 'ok', 'arquivo': 'fonte.txt'}])
+        (coleta / 'fonte.txt').write_text('O ano registrou 1.234 lojas.', encoding='utf-8')
+        texto = ('<div class="eyebrow">01 · Mercado</div>'
+                 '<p>Estimativa V4 de R$ 10.000,00 a R$ 30.000,00. O ano registrou 1.234 lojas.</p>'
+                 f'<div class="fonte-rodape"><a href="{url}">Fonte</a></div>')
+        deck = self.pasta / 'deck-de-faixa.html'
+        deck.write_text(f'<section>{texto}</section>', encoding='utf-8')
+        conferir = checar_fontes.conferir
+
+        def conferir_com_deck_de_faixa(_, modo, _coleta, **opcoes):
+            return conferir(deck, modo, coleta, **opcoes)
+
+        base = 'Cálculo · estimativa V4 (degrau 3) · faixa: de R$ 10.000,00 a R$ 30.000,00'
+        for sufixo in ('', ' · substitui N00', ' [premissa proposta: a]',
+                       ' [premissa proposta: a] · substitui N00'):
+            with self.subTest(sufixo=sufixo):
+                self.gravar_ficha(base + sufixo)
+                basica = self.verificar(texto)
+                self.assertFalse(any('número decisivo vigente da ficha não aparece' in a
+                                     for a in basica['avisos']), basica['avisos'])
+                sem_rotulo = self.verificar(texto.replace('Estimativa V4 de', 'A conta vai de'))
+                self.assertTrue(any('estimativa sem rótulo' in e for e in sem_rotulo['erros']))
+                final = self.preparar(conferir_fontes=conferir_com_deck_de_faixa)
+                fonte = final['etapas']['fontes']
+                self.assertEqual(fonte['status'], 'aprovada', fonte['erros'])
+                self.assertEqual(any('premissa proposta ainda não confirmada' in e
+                                     for e in final['etapas']['basica']['erros']),
+                                 'premissa proposta' in sufixo)
 
     def test_portao_atinge_basica_so_no_final_da_semana_2(self):
         self.gravar_ficha('Cálculo · estimativa V4 (degrau 3) [premissa proposta: frequencia]')

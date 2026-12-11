@@ -482,7 +482,8 @@ def aparece(valor, unidade, texto_deck, arredondado=False):
 
 def faixa_da_ficha(linha):
     fonte = linha.get("fonte e data", "")
-    faixa = re.search(r" · faixa: de (.+?) a (.+?)(?: \[|$)", fonte, re.I)
+    valor = r"(?:-?R\$\s*)?-?\d+(?:\.\d{3})*(?:,\d+)?(?:%| (?:milhões|bilhões|mil)\b)?"
+    faixa = re.search(rf" · faixa: de ({valor}) a ({valor})(?!\d|[.,]\d)", fonte, re.I)
     return faixa.groups() if faixa else ()
 
 
