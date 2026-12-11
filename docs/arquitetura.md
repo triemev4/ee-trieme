@@ -23,6 +23,8 @@ O cadastro persiste `modalidade_ee` na ficha. O maestro e os comandos produtivos
 
 Na pesquisa, `scripts/dados_publicos.py` registra consultas oficiais com as provas, e `scripts/pesquisa_camadas.py` reúne as saídas e gera o placar de cobertura da Semana 2.
 
+Após a coleta da Semana 2, `pesquisa_camadas.py leituras` prepara fatias dos dados por especialidade e indica quais ajudam a responder a cada pergunta de decisão. Os analistas de mercado leem todas as fatias com dados. O analista de decisão cruza as leituras disponíveis para responder às perguntas. Ambos trabalham com arquivos locais. O guia confere as provas, usa `calcular.py` para as contas, escreve o deck e registra o destino dos achados em `leituras/uso.md`. [Decisão sobre a camada de leitura](decisoes/0052-leituras-antes-do-deck.md)
+
 O plugin é tratado como material de referência. Arquivos específicos de clientes, credenciais e configurações locais ficam fora do plugin. Cada recomendação deve distinguir fatos fornecidos, fontes externas, estimativas, hipóteses e lacunas; um exemplo de documentação nunca é evidência para um projeto.
 
 ## Autoridade e precedência
