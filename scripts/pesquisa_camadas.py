@@ -1,0 +1,515 @@
+"""Resolve as camadas de pesquisa, reúne autores e mede profundidade.
+
+Uso: python pesquisa_camadas.py planejar|juntar|placar --help
+A lista de camadas e os mínimos vêm do arquivo de dados do plugin.
+"""
+import sys
+sys.dont_write_bytecode = True
+import argparse
+from collections import Counter, defaultdict
+from copy import deepcopy
+import hashlib
+import json
+from pathlib import Path
+import re
+import shlex
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dados_publicos import gravar_json, ler_json, local_sidra
+import coletar_fontes as coletor
+
+
+def aplica(regra, entrada):
+    if not regra:
+        return True
+    def marca(campo):
+        valor = entrada.get(campo)
+        return valor is True or isinstance(valor, list) and bool(valor)
+    if 'quando' in regra:
+        return marca(regra['quando'])
+    return entrada['tipo_comprador'] in regra.get('tipo_comprador', []) or marca(regra.get('ou'))
+
+
+def validar_camadas(config):
+    if config.get('esquema_camadas') != 1 or not isinstance(config.get('camadas'), list):
+        raise ValueError('camadas precisa de esquema_camadas 1 e lista de camadas')
+    ids = set()
+    for camada in config['camadas']:
+        ident = camada.get('id', '')
+        if not re.fullmatch(r'[a-z][a-z0-9_-]*', ident) or ident in ids:
+            raise ValueError(f'id de camada inválido ou repetido: {ident}')
+        ids.add(ident)
+        if camada.get('executor') not in ('script', 'agente'):
+            raise ValueError(f'executor inválido em {ident}')
+        itens = set()
+        for item in camada['itens']:
+            if not re.fullmatch(r'[a-z][a-z0-9_-]*', item['id']) or item['id'] in itens:
+                raise ValueError(f'item inválido ou repetido em {ident}')
+            itens.add(item['id'])
+            if item['tipo'] not in ('moeda', 'preco', 'percentual', 'contagem', 'numero', 'texto'):
+                raise ValueError(f"tipo inválido em {ident}.{item['id']}")
+
+
+def orcamento_total(orcamento):
+    candidatos = orcamento.get('candidatos', 0)
+    return {'buscas': orcamento.get('buscas', 0) + orcamento.get('buscas_de_descoberta', 0) +
+                      candidatos * orcamento.get('buscas_por_candidato', 0),
+            'aberturas': orcamento.get('aberturas', 0) + candidatos * orcamento.get('aberturas_por_candidato', 0),
+            'coletas': orcamento.get('coletas', 0) + candidatos * orcamento.get('coletas_por_candidato', 0)}
+
+
+def lista_de_locais(valor):
+    return [local.strip() for local in valor.split(',')] if isinstance(valor, str) else list(valor)
+
+
+def comando_receita(receita, camada, item, entrada, plugin, papel='resposta'):
+    args = ['python', (plugin / 'scripts/dados_publicos.py').as_posix(), receita['receita']]
+    locais = lista_de_locais(entrada['locais'])
+    comparacao = lista_de_locais(entrada['local_de_comparacao'])
+    seletores = {'recorte': locais, 'comparacao': comparacao,
+                 'recorte_e_comparacao': locais + comparacao,
+                 'referencia': entrada.get('locais_de_referencia', [])}
+    if receita.get('local'):
+        locais = seletores[receita['local']]
+        args.extend(['--local', ','.join(dict.fromkeys(locais))])
+    if receita.get('cnae'):
+        codigos = entrada.get('cnaes_' + receita['cnae'], [])
+        if not codigos:
+            return None
+        args.extend(['--cnae', ','.join(codigos)])
+    if receita.get('grupo'):
+        args.extend(['--grupo', receita['grupo']])
+    args.extend(['--coleta', camada['coleta'], '--saida', camada['saida_script'], '--camada', camada['id'],
+                 '--item', item, '--papel', papel])
+    return shlex.join(args)
+
+
+def planejar(args):
+    entrada = ler_json(args.entrada, {})
+    config = ler_json(args.camadas, {})
+    validar_camadas(config)
+    if entrada.get('tipo_comprador') not in ('B2C', 'B2B', 'B2G'):
+        raise ValueError('tipo_comprador inválido: use B2C, B2B ou B2G')
+    if entrada.get('esquema_entrada') != 1:
+        raise ValueError('esquema_entrada precisa ser 1')
+    referencias = entrada.get('locais_de_referencia', [])
+    if not isinstance(referencias, list):
+        raise ValueError('locais_de_referencia precisa ser uma lista')
+    if len(referencias) > 12:
+        raise ValueError('use no máximo 12 locais de referência')
+    for valor in (entrada['locais'], entrada['local_de_comparacao'], referencias):
+        for local in lista_de_locais(valor):
+            local_sidra(local)
+    conhecidas = {c['id']: c for c in config['camadas']}
+    fora = {}
+    avisos = []
+    for excluida in entrada.get('camadas_fora', []):
+        ident = excluida['id']
+        if ident not in conhecidas:
+            raise ValueError(f'camada desconhecida: {ident}')
+        if not aplica(conhecidas[ident].get('aplica'), entrada):
+            avisos.append(f'{ident} já não se aplica ao perfil')
+            continue
+        if not str(excluida.get('motivo') or '').strip():
+            raise ValueError(f'camada {ident} tirada sem motivo')
+        fora[ident] = excluida['motivo']
+    selecionadas = {c['id'] for c in config['camadas'] if aplica(c.get('aplica'), entrada) and c['id'] not in fora}
+    for hipotese in entrada.get('hipoteses', []):
+        if hipotese.get('camada') not in selecionadas:
+            raise ValueError(f"hipótese {hipotese.get('id')} com camada inválida ou fora: {hipotese.get('camada')}")
+    fonte = args.semana.resolve() / '_fonte'
+    plugin = args.plugin.resolve()
+    camadas = []
+    for original in config['camadas']:
+        ident = original['id']
+        if ident in fora:
+            camadas.append({'id': ident, 'nome': original['nome'], 'estado': 'fora: ' + fora[ident]})
+            continue
+        if ident not in selecionadas:
+            continue
+        camada = deepcopy(original)
+        camada['estado'] = 'prevista'
+        camada['itens'] = [i for i in camada['itens'] if aplica(i.get('aplica'), entrada)]
+        camada['coleta'] = (fonte / 'coleta' / ident).as_posix()
+        camada['saida_script'] = (fonte / 'camadas' / f'{ident}.script.json').as_posix()
+        camada['saida'] = (fonte / 'camadas' / f"{ident}.{camada['executor']}.json").as_posix()
+        camada['saida_agente'] = (fonte / 'camadas' / f'{ident}.agente.json').as_posix()
+        camada['saida_agente_2'] = (fonte / 'camadas' / f'{ident}.agente-2.json').as_posix()
+        camada['hipoteses'] = [h for h in entrada.get('hipoteses', []) if h['camada'] == ident]
+        camada['nota'] = entrada.get('notas_por_camada', {}).get(ident, '')
+        camada['comandos'] = []
+        for item in camada['itens']:
+            for receita in item.get('receitas', []):
+                comando = comando_receita(receita, camada, item['id'], entrada, plugin)
+                if comando:
+                    camada['comandos'].append(comando)
+        for receita in camada.get('parcelas_por_receita', []):
+            comando = comando_receita(receita, camada, receita['item'], entrada, plugin, papel='parcela')
+            if comando:
+                camada['comandos'].append(comando)
+        setor = entrada.get('setor')
+        fontes = plugin / 'base' / setor / 'fontes.md' if setor and re.fullmatch(r'[a-z0-9-]+', setor) else None
+        contexto = {'produto': entrada.get('produto'), 'tipo_comprador': entrada['tipo_comprador'],
+                    'locais': entrada['locais'], 'local_de_comparacao': entrada['local_de_comparacao'],
+                    'locais_de_referencia': referencias,
+                    'concorrentes_citados': entrada.get('concorrentes_citados', []) if ident == 'concorrentes' else []}
+        camada['tarefa'] = (f"Pesquise uma camada. Ficha: {args.ficha.resolve().as_posix()}. "
+                            f"Fontes do setor: {fontes.as_posix() if fontes and fontes.is_file() else 'use fontes.md da pesquisa'}. "
+                            f"Contexto: {json.dumps(contexto, ensure_ascii=False)}. "
+                            f"Camada: {json.dumps(camada, ensure_ascii=False)}. "
+                            f"Mínimo de tentativas por lacuna: {config['minimos']['tentativas_para_lacuna']}, de dois tipos ou mais. "
+                            'Privacidade: buscar o mercado, sem nome, número nem fala do cliente nos termos de busca. '
+                            'Grave apenas o arquivo agente indicado. Na segunda passada use .agente-2.json. '
+                            'Os comandos de dados públicos gravam somente no arquivo .script.json.')
+        camadas.append(camada)
+    teto = {k: sum(orcamento_total(c['orcamento'])[k] for c in camadas if c['estado'] == 'prevista')
+            for k in ('buscas', 'aberturas', 'coletas')}
+    plano = {'esquema_plano': 1, 'estado': config['estado'], 'minimos': config['minimos'],
+             'camadas': camadas, 'orcamento_total': teto, 'avisos': avisos}
+    gravar_json(fonte / 'plano-pesquisa.json', plano)
+    print(f"Plano: {len(selecionadas)} camadas. Teto: {teto['buscas']} buscas, {teto['aberturas']} aberturas, {teto['coletas']} coletas.")
+
+
+def camadas_previstas(plano):
+    return {c['id']: c for c in plano['camadas'] if c['estado'] == 'prevista'}
+
+
+def chave_dado(dado):
+    return tuple(dado.get(k) for k in ('camada', 'item', 'link', 'periodo', 'dado', 'valor'))
+
+
+def tem_valor(linha):
+    valor = linha.get('valor')
+    return valor is not None and bool(str(valor).strip())
+
+
+def validar_dado(dado, itens):
+    if bool(dado.get('pendente')) == tem_valor(dado):
+        raise ValueError('pendente precisa ser verdadeiro só quando o valor está vazio')
+    via = dado.get('via')
+    if via not in ('coletor', 'webfetch', 'websearch', 'api'):
+        raise ValueError(f'via inválida: {via}')
+    if via == 'webfetch' and dado.get('prova') != 'fraca':
+        raise ValueError('webfetch exige prova fraca')
+    if dado.get('item') not in itens:
+        raise ValueError(f"item inválido ou ausente: {dado.get('item')}")
+    if dado.get('papel', 'resposta') not in ('resposta', 'parcela'):
+        raise ValueError(f"papel inválido: {dado.get('papel')}")
+
+
+def url_chave(url):
+    return str(url).strip().split('#', 1)[0].rstrip('/')
+
+
+def combinar_coletas(fonte, camadas):
+    """Reaponta provas completas para a coleta comum, preservando todas as versões de uma URL."""
+    coleta = fonte / 'coleta'
+    por_url = defaultdict(list)
+    for ident in camadas:
+        pasta = coleta / ident
+        for registro in ler_json(pasta / 'indice.json', []):
+            por_url[url_chave(registro['url'])].append((pasta, registro))
+    coleta.mkdir(parents=True, exist_ok=True)
+    indice = []
+    for versoes in por_url.values():
+        boas = [(pasta, reg) for pasta, reg in versoes if reg.get('status') == 'ok']
+        if not boas:
+            indice.append(versoes[0][1])
+            continue
+        registro = dict(next((r for _, r in boas if r.get('api')), boas[0][1]))
+        corpos = [coletor.ler_corpo(pasta, reg)[0] for pasta, reg in boas]
+        texto = '\n\n'.join(dict.fromkeys(corpos))
+        url = registro['url']
+        sufixo = hashlib.sha256(texto.encode()).hexdigest()[:12]
+        arquivos = coletor.gravar(coleta, f'{coletor.nome_de(url)}-{sufixo}', url,
+                                  registro.get('titulo'), registro.get('publicado'),
+                                  registro.get('coletado_em', ''), '', texto, 25000)
+        registro.update(arquivo=arquivos[0], partes=arquivos, caracteres=len(texto))
+        entradas = []
+        for _, versao in boas:
+            buscas = [b for b in versao.get('procurar', []) if b.get('achou')]
+            entradas = coletor.juntar_buscas(entradas, buscas)
+        registro['procurar'] = coletor.aplicar_procurar(coleta, registro, entradas)
+        indice.append(registro)
+    gravar_json(coleta / 'indice.json', indice)
+
+
+def juntar(args):
+    fonte = args.semana / '_fonte'
+    plano = ler_json(fonte / 'plano-pesquisa.json', None)
+    if plano is None:
+        raise ValueError('plano-pesquisa.json ausente. Rode planejar primeiro.')
+    camadas = camadas_previstas(plano)
+    caminho = fonte / 'dados-pesquisa.json'
+    anterior = ler_json(caminho, {})
+    antigos = {chave_dado(d): d for d in anterior.get('dados', [])}
+    proximo = max((int(d['id'][1:]) for d in antigos.values()
+                   if re.fullmatch(r'D\d+', d.get('id', ''))), default=0) + 1
+    dados = {}
+    resultado = {'dados': [], 'tentativas': [], 'contas_possiveis': [], 'hipoteses': [], 'consultas': {}}
+    for ident, camada in camadas.items():
+        itens = {i['id'] for i in camada['itens']}
+        consultas = Counter()
+        for autor in ('script', 'agente', 'agente-2'):
+            nome = f'{ident}.{autor}.json'
+            arquivo = ler_json(fonte / 'camadas' / nome, None)
+            if arquivo is None:
+                continue
+            if arquivo.get('camada') != ident or arquivo.get('autor') != autor:
+                raise ValueError(f'{nome}: cabeçalho precisa identificar camada {ident} e autor {autor}')
+            por_ref = {}
+            for linha in arquivo.get('dados', []):
+                try:
+                    validar_dado(linha, itens)
+                except ValueError as erro:
+                    raise ValueError(f'{nome}: {erro}') from erro
+                dado = {**linha, 'camada': ident, 'papel': linha.get('papel', 'resposta')}
+                ref = dado.pop('ref', None)
+                chave = chave_dado(dado)
+                if chave not in dados:
+                    antigo = antigos.get(chave, {})
+                    dado['id'] = antigo.get('id') or f'D{proximo:02d}'
+                    if not antigo.get('id'):
+                        proximo += 1
+                    if antigo.get('conferido') and not dado.get('conferido'):
+                        dado['conferido'] = antigo['conferido']
+                    dados[chave] = dado
+                if ref:
+                    if ref in por_ref and por_ref[ref] != dados[chave]['id']:
+                        raise ValueError(f'{nome}: ref repetida: {ref}')
+                    por_ref[ref] = dados[chave]['id']
+            for campo in ('contas_possiveis', 'hipoteses'):
+                for linha in arquivo.get(campo, []):
+                    try:
+                        refs = [por_ref[ref] for ref in linha.get('dados', [])]
+                    except KeyError as erro:
+                        raise ValueError(f'{nome}: ref inexistente em {campo}: {erro}') from erro
+                    resultado[campo].append({**linha, 'camada': ident, 'dados': refs})
+            resultado['tentativas'].extend({**t, 'camada': ident, 'autor': autor}
+                                           for t in arquivo.get('tentativas', []))
+            consultas.update({k: v for k, v in arquivo.get('consultas', {}).items()
+                              if k in ('buscas', 'aberturas', 'coletas', 'api') and isinstance(v, int)})
+        resultado['consultas'][ident] = dict(consultas)
+    resultado['dados'] = sorted(dados.values(), key=lambda d: int(d['id'][1:]))
+    combinar_coletas(fonte, camadas)
+    gravar_json(caminho, resultado)
+    print(f"Junção: {len(dados)} dados e {len(resultado['tentativas'])} tentativas.")
+
+
+def unidade_compativel(item, dado):
+    tipo = item['tipo']
+    if tipo == 'texto':
+        return tem_valor(dado)
+    if not tem_valor(dado) or coletor.alvo_numerico(str(dado['valor'])) is None:
+        return False
+    unidade = coletor.sem_acento(dado.get('unidade', ''))
+    moeda = (re.search(r'\br\$', unidade) or 'reais' in unidade or unidade == 'real')
+    percentual = '%' in unidade or 'percent' in unidade
+    if tipo in ('moeda', 'preco'):
+        return bool(moeda)
+    if tipo == 'percentual':
+        return percentual
+    if tipo == 'contagem':
+        return bool(unidade) and not (moeda or percentual)
+    return True
+
+
+def urls_no_texto(texto):
+    return [u.rstrip('.,;:') for u in re.findall(r'https?://[^\s<>"\')\]]+', texto)]
+
+
+def sites(urls):
+    return sorted({coletor.sem_www(urlsplit(u).hostname) for u in urls if urlsplit(u).hostname})
+
+
+def regua_deck(caminho, conteudo, respondidos):
+    texto = caminho.read_text(encoding='utf-8-sig')
+    partes = re.split(r'^## Tela \d+[ \t]*(?:·[ \t]*)?([^\n]*)\n', texto, flags=re.M)
+    telas = [t for t in conteudo.get('telas', []) if isinstance(t, dict)]
+    titulos_detalhe = {t.get('eyebrow', '') for t in telas if t.get('so_docx')}
+    titulos_detalhe.add('Detalhe · Dados de mercado por camada')
+    fontes_tela = {t.get('eyebrow', ''): [f[2] for f in t.get('fontes', [])
+                                         if isinstance(f, list) and len(f) >= 3 and str(f[2]).startswith(('http://', 'https://'))]
+                   for t in telas if not t.get('so_docx')}
+    textos, todas_urls, sem_fonte = [], [], []
+    avisos = 0
+    for titulo, corpo in zip(partes[1::2], partes[2::2]):
+        titulo = titulo.strip()
+        if any(titulo == t or titulo.startswith(t + ' · ') for t in titulos_detalhe if t):
+            continue
+        separacao = re.split(r'^[ \t]*(?:RODAPÉ|LINKS|FONTES):', corpo, maxsplit=1, flags=re.M | re.I)
+        urls = urls_no_texto(separacao[1]) if len(separacao) == 2 else []
+        urls.extend(url for campo, links in fontes_tela.items()
+                    if campo and (titulo == campo or titulo.startswith(campo + ' · ')) for url in links)
+        todas_urls.extend(urls)
+        if re.match(r'^\d{2}\s*·', titulo) and not urls:
+            sem_fonte.append(titulo)
+        corpo = re.sub(r'https?://\S+', '', separacao[0])
+        textos.append(f'{titulo}\n{corpo}')
+        avisos += len(re.findall(r'\b(?:lacunas?|sem base|a verificar|a confirmar|não identificad[oa]s?|pendentes?|sem dado)\b',
+                                 textos[-1], re.I))
+    corpo = '\n\n'.join(textos)
+    usados = [chave for chave, linhas in respondidos.items() if any(
+        coletor.procurar_termo(corpo, {'termo': str(linha['valor'])})['achou'] or
+        (linha.get('faixa') and all(coletor.procurar_termo(corpo, {'termo': linha['faixa'][p]})['achou']
+                                    for p in ('piso', 'teto')))
+        for linha in linhas)]
+    return {'itens_no_deck': usados, 'uso_no_deck': len(usados) / len(respondidos) if respondidos else 0,
+            'telas_sem_fonte': sem_fonte, 'sites_diferentes': len(sites(todas_urls)),
+            'avisos_falta_dado': avisos, 'total_telas': len(textos)}
+
+
+def tentativas_validas(fonte, tentativas, camadas):
+    urls_por_camada = {ident: {url_chave(r['url']) for r in ler_json(fonte / 'coleta' / ident / 'indice.json', [])}
+                       for ident in camadas}
+    por_item = defaultdict(dict)
+    for t in tentativas:
+        camada, tipo = t.get('camada'), t.get('tipo')
+        consulta = str(t.get('o_que') or '').strip()
+        if not consulta or t.get('resultado') not in ('achou', 'sem dado', 'falhou'):
+            continue
+        if tipo == 'api' and t.get('autor') != 'script':
+            continue
+        if tipo == 'pagina' and url_chave(consulta) not in urls_por_camada.get(camada, set()):
+            continue
+        if tipo not in ('api', 'busca', 'pagina', 'fonte'):
+            continue
+        por_item[f"{camada}.{t.get('item')}"][(tipo, coletor.sem_acento(consulta))] = t
+    return {k: list(v.values()) for k, v in por_item.items()}
+
+
+def medir_itens(fonte, plano, dados, contas, saida):
+    camadas = camadas_previstas(plano)
+    itens = {f'{ident}.{item["id"]}': item for ident, camada in camadas.items() for item in camada['itens']}
+    por_item = defaultdict(list)
+    for linha in dados['dados']:
+        if linha.get('papel', 'resposta') == 'resposta':
+            por_item[f"{linha.get('camada')}.{linha.get('item')}"].append(linha)
+    estimativas = defaultdict(list)
+    for conta in contas:
+        for chave in conta.get('estimativa', {}).get('cobre', []):
+            if chave not in itens:
+                saida['erros'].append(f"cobre inválido em {conta.get('id') or conta.get('dado')}: {chave}")
+            else:
+                estimativas[chave].append(conta)
+    tentativas = tentativas_validas(fonte, dados.get('tentativas', []), camadas)
+    respondidos = {}
+    obrigatorios = Counter()
+    profundidade = {}
+    minimo = plano['minimos']['tentativas_para_lacuna']
+    for chave, item in itens.items():
+        linhas = [l for l in por_item[chave] if unidade_compativel(item, l)]
+        contas_item = [l for l in estimativas[chave] if unidade_compativel(item, l)]
+        esforco = tentativas.get(chave, [])
+        estado = 'dado' if linhas else 'estimativa' if contas_item else 'lacuna sem tentativa'
+        if not (linhas or contas_item) and len(esforco) >= minimo and len({t['tipo'] for t in esforco}) >= 2:
+            estado = 'lacuna com tentativa'
+        profundidade[chave] = {'estado': estado, 'obrigatorio': item['obrigatorio'],
+                               'ids': [l['id'] for l in linhas + contas_item if l.get('id')],
+                               'tentativas': esforco}
+        if item['obrigatorio']:
+            obrigatorios[estado] += 1
+            if linhas or contas_item:
+                respondidos[chave] = linhas + contas_item
+            elif estado == 'lacuna sem tentativa':
+                saida['erros'].append(f'lacuna sem tentativa em {chave}: busque a base pública, duas buscas com '
+                                      'termos diferentes e uma fonte do setor, ou monte a estimativa pela escada')
+    saida['itens'] = profundidade
+    saida['obrigatorios_por_estado'] = {estado: obrigatorios[estado] for estado in
+                                      ('dado', 'estimativa', 'lacuna com tentativa', 'lacuna sem tentativa')}
+    saida['cobertura_obrigatorios'] = len(respondidos) / sum(obrigatorios.values()) if obrigatorios else 1
+    saida['camadas'] = {}
+    for ident, camada in camadas.items():
+        tem_dado = any(k.startswith(ident + '.') and i['estado'] in ('dado', 'estimativa')
+                       for k, i in profundidade.items())
+        saida['camadas'][ident] = {'estado': 'com dado ou estimativa' if tem_dado else 'só lacuna',
+                                  'consultas': dados.get('consultas', {}).get(ident, {}),
+                                  'orcamento': orcamento_total(camada.get('orcamento', {})),
+                                  'orcamento_reserva': camada.get('orcamento_reserva', {})}
+        if not tem_dado:
+            saida['motivos'].append(f'camada {ident} só tem lacuna')
+    saida['camadas_fora'] = {c['id']: c['estado'].removeprefix('fora: ') for c in plano['camadas']
+                            if c['estado'].startswith('fora: ')}
+    return respondidos
+
+
+def ler_para_placar(caminho, padrao):
+    try:
+        return ler_json(caminho, padrao)
+    except (ValueError, OSError) as erro:
+        raise ValueError(f'{caminho.name}: {erro}') from erro
+
+
+def placar(args):
+    fonte = args.semana / '_fonte'
+    dados = ler_para_placar(fonte / 'dados-pesquisa.json', {'dados': []})
+    plano = ler_para_placar(fonte / 'plano-pesquisa.json', None)
+    contas = ler_para_placar(args.contas or fonte / 'contas.resultado.json', {}).get('resultados', [])
+    valores = [d for d in dados['dados'] if tem_valor(d)]
+    saida = {'veredito': 'sem plano', 'erros': [], 'motivos': [],
+             'linhas_com_valor': len(valores), 'linhas_em_branco': len(dados['dados']) - len(valores),
+             'linhas_api': sum(d.get('via') == 'api' for d in valores),
+             'fontes_por_tipo': dict(Counter(d['tipo_fonte'] for d in valores if d.get('tipo_fonte'))),
+             'linhas_por_via': dict(Counter(d['via'] for d in valores if d.get('via'))),
+             'sites_diferentes': len(sites(d['link'] for d in valores if d.get('link'))),
+             'estimativas_por_degrau': dict(Counter(c['estimativa']['degrau'] for c in contas if c.get('estimativa'))),
+             'premissas_propostas': [{'id': c.get('id'), 'entradas': c['premissas_propostas']}
+                                     for c in contas if c.get('premissas_propostas')],
+             'hipoteses_por_resultado': dict(Counter(h['resultado'] for h in dados.get('hipoteses', [])
+                                                     if h.get('resultado'))),
+             'nota_consultas': 'Buscas, aberturas e coletas declaradas pelo pesquisador.'}
+    respondidos = medir_itens(fonte, plano, dados, contas, saida) if plano else {}
+    if args.telas:
+        conteudo = ler_para_placar(args.conteudo, {}) if args.conteudo else {}
+        saida['deck'] = regua_deck(args.telas, conteudo, respondidos)
+    if plano:
+        if saida['cobertura_obrigatorios'] < plano['minimos']['cobertura_obrigatorios']:
+            saida['motivos'].append('cobertura dos obrigatórios abaixo do mínimo')
+        if args.telas and respondidos and saida['deck']['uso_no_deck'] < plano['minimos']['uso_no_deck']:
+            saida['motivos'].append('uso no deck abaixo do mínimo')
+        saida['veredito'] = 'erro' if saida['erros'] else 'raso' if saida['motivos'] else 'apto'
+    gravar_json(fonte / 'placar-pesquisa.json', saida)
+    print(f"Placar {saida['veredito']}: {len(valores)} linhas com valor, {len(saida['erros'])} erros.")
+
+
+def principal():
+    ap = argparse.ArgumentParser(description=__doc__)
+    comandos = ap.add_subparsers(dest='comando', required=True)
+    p = comandos.add_parser('planejar')
+    p.add_argument('entrada', type=Path)
+    p.add_argument('--camadas', type=Path, required=True)
+    p.add_argument('--semana', type=Path, required=True)
+    p.add_argument('--plugin', type=Path, required=True)
+    p.add_argument('--ficha', type=Path, required=True)
+    j = comandos.add_parser('juntar')
+    j.add_argument('--semana', type=Path, required=True)
+    m = comandos.add_parser('placar')
+    m.add_argument('--semana', type=Path)
+    m.add_argument('--contas', type=Path)
+    m.add_argument('--conteudo', type=Path)
+    m.add_argument('--telas', type=Path)
+    args = ap.parse_args()
+    if args.comando == 'placar' and args.semana is None:
+        if args.telas is None:
+            m.error('informe --semana ou --telas')
+        pasta = args.telas.parent
+        args.semana = pasta.parent if pasta.name == '_fonte' else pasta
+    try:
+        {'planejar': planejar, 'juntar': juntar, 'placar': placar}[args.comando](args)
+    except (ValueError, OSError, KeyError, TypeError) as erro:
+        if args.comando == 'placar':
+            destino = args.semana / '_fonte/placar-pesquisa.json'
+            try:
+                gravar_json(destino, {'veredito': 'erro', 'erros': [str(erro)], 'motivos': []})
+            except OSError as falha:
+                print(f'Erro ao gravar {destino}: {falha}', file=sys.stderr)
+            print(f'Placar erro: {erro}')
+            return 0
+        print(f'Erro: {erro}', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(principal())

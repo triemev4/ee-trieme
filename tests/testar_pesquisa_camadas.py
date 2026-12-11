@@ -1,0 +1,281 @@
+"""Plano, junção e profundidade pela CLI com dados fictícios."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+RAIZ = Path(__file__).resolve().parents[1]
+SCRIPT = RAIZ / 'scripts/pesquisa_camadas.py'
+CAMADAS = RAIZ / 'skills/pesquisa-mercado/camadas.json'
+sys.path.insert(0, str(RAIZ / 'scripts'))
+from coletar_fontes import conferir_na_coleta
+
+
+class PesquisaCamadas(unittest.TestCase):
+    def setUp(self):
+        area = TemporaryDirectory()
+        self.addCleanup(area.cleanup)
+        self.pasta = Path(area.name)
+        self.semana = self.pasta / 'semana'
+        self.fonte = self.semana / '_fonte'
+        self.entrada = {'esquema_entrada': 1, 'tipo_comprador': 'B2B', 'produto': 'produtos de limpeza',
+                        'locais': ['UF:PR'], 'local_de_comparacao': 'BR', 'consumo_final_importa': False,
+                        'setor_regulado': False, 'cnaes_compradores': ['47.11-3'],
+                        'cnaes_concorrentes': ['20.62-2'], 'concorrentes_citados': [], 'hipoteses': [],
+                        'camadas_fora': []}
+
+    def json(self, caminho, valor):
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text(json.dumps(valor, ensure_ascii=False), encoding='utf-8')
+        return caminho
+
+    def cli(self, comando, *args, codigo=0):
+        r = subprocess.run([sys.executable, '-B', str(SCRIPT), comando, *map(str, args)],
+                           capture_output=True, encoding='utf-8', timeout=40)
+        self.assertEqual(r.returncode, codigo, r.stdout + r.stderr)
+        return r
+
+    def planejar(self, camadas=CAMADAS, codigo=0):
+        entrada = self.json(self.pasta / 'entrada.json', self.entrada)
+        r = self.cli('planejar', entrada, '--camadas', camadas, '--semana', self.semana,
+                     '--plugin', RAIZ, '--ficha', self.pasta / 'Ficha.md', codigo=codigo)
+        if codigo:
+            return r.stdout + r.stderr
+        return json.loads((self.fonte / 'plano-pesquisa.json').read_text(encoding='utf-8'))
+
+    def ler(self, nome):
+        return json.loads((self.fonte / nome).read_text(encoding='utf-8'))
+
+    def autor(self, camada, autor='agente', **campos):
+        self.json(self.fonte / 'camadas' / f'{camada}.{autor}.json',
+                  {'camada': camada, 'autor': autor, **campos})
+
+    def dado(self, item, valor='140', unidade='R$', **campos):
+        return {'item': item, 'dado': 'Medida de teste', 'valor': valor, 'unidade': unidade,
+                'periodo': '2025', 'fonte': 'Entidade fictícia', 'tipo_fonte': 'setorial',
+                'via': 'coletor', 'prova': 'normal', 'pendente': valor is None,
+                'link': 'https://dados.example.org/medida', **campos}
+
+    def fonte_coletada(self, camada, url, valor, nome='fonte.txt'):
+        coleta = self.fonte / 'coleta' / camada
+        self.json(coleta / 'indice.json', [{'url': url, 'status': 'ok', 'arquivo': nome,
+                                           'procurar': [{'termo': valor, 'achou': True}]}])
+        (coleta / nome).write_text(f'Valor auditado: {valor}.', encoding='utf-8')
+
+    def juntar(self, codigo=0):
+        r = self.cli('juntar', '--semana', self.semana, codigo=codigo)
+        return r.stderr if codigo else self.ler('dados-pesquisa.json')
+
+    def placar(self, *args):
+        r = self.cli('placar', '--semana', self.semana, *args)
+        self.assertLessEqual(len(r.stdout.splitlines()), 15)
+        return self.ler('placar-pesquisa.json')
+
+    def plano_curto(self, camadas, **minimos):
+        self.json(self.fonte / 'plano-pesquisa.json', {
+            'camadas': [{'id': camada, 'estado': 'prevista', 'nome': camada,
+                         'itens': [{'id': item, 'tipo': tipo, 'obrigatorio': True} for item, tipo in itens]}
+                        for camada, itens in camadas.items()],
+            'minimos': {'cobertura_obrigatorios': 0.7, 'tentativas_para_lacuna': 3,
+                        'uso_no_deck': 0.5, **minimos}})
+
+    def test_plano_seleciona_perfil_e_fica_deterministico(self):
+        plano = self.planejar()
+        ids = {c['id'] for c in plano['camadas'] if c['estado'] == 'prevista'}
+        self.assertIn('empresas', ids)
+        self.assertNotIn('populacao', ids)
+        self.assertNotIn('regulacao', ids)
+        self.assertEqual(plano, self.planejar())
+        self.entrada.update(tipo_comprador='B2C', setor_regulado=True)
+        ids = {c['id'] for c in self.planejar()['camadas'] if c['estado'] == 'prevista'}
+        self.assertIn('populacao', ids)
+        self.assertIn('regulacao', ids)
+        self.assertNotIn('empresas', ids)
+        self.entrada.update(tipo_comprador='B2G', setor_regulado=False)
+        ids = {c['id'] for c in self.planejar()['camadas'] if c['estado'] == 'prevista'}
+        self.assertNotIn('empresas', ids)
+        self.assertNotIn('populacao', ids)
+        self.entrada.update(tipo_comprador='B2B', consumo_final_importa=True)
+        self.assertIn('populacao', {c['id'] for c in self.planejar()['camadas']})
+
+    def test_comparacao_requer_lista_e_expande_todas_as_receitas(self):
+        def verificar(referencias):
+            self.entrada.update(consumo_final_importa=True, locais_de_referencia=referencias)
+            plano = self.planejar()
+            return {c['id']: c for c in plano['camadas']}
+
+        itens = {'populacao': 'praca_comparada', 'empresas': 'onde_estao', 'dinheiro': 'por_regiao'}
+        for referencias in ([], ['UF:SC', 'UF:RS']):
+            plano = verificar(referencias)
+            for camada, ident in itens.items():
+                self.assertEqual(ident in {i['id'] for i in plano[camada]['itens']}, bool(referencias))
+        comandos = [c for c in plano['populacao']['comandos'] if '--item praca_comparada' in c]
+        self.assertEqual(len(comandos), 3)
+        self.assertTrue(all('--local UF:SC,UF:RS' in c for c in comandos))
+        self.assertIn('locais_de_referencia', plano['dinheiro']['tarefa'])
+        self.entrada['locais_de_referencia'] = ['UF:SC'] * 13
+        self.assertIn('12 locais de referência', self.planejar(codigo=1))
+
+    def test_exclusao_e_hipotese_validam_a_camada(self):
+        self.entrada['camadas_fora'] = [{'id': 'preco', 'motivo': 'Referência fora do escopo'}]
+        self.assertIn('fora: Referência fora do escopo', [c['estado'] for c in self.planejar()['camadas']])
+        for camada in ('preco', 'inexistente', 'populacao'):
+            self.entrada['hipoteses'] = [{'id': 'H01', 'camada': camada}]
+            self.assertIn('camada inválida ou fora', self.planejar(codigo=1))
+        self.entrada['hipoteses'] = []
+        for camada, mensagem in [('preco', 'sem motivo'), ('inexistente', 'camada desconhecida')]:
+            self.entrada['camadas_fora'] = [{'id': camada}]
+            self.assertIn(mensagem, self.planejar(codigo=1))
+        self.entrada['camadas_fora'] = [{'id': 'populacao'}]
+        self.assertTrue(self.planejar()['avisos'])
+
+    def test_orcamento_e_contexto_sao_por_camada(self):
+        self.entrada['cliente'] = 'Nome reservado de teste'
+        plano = self.planejar()
+        somas = {'buscas': 0, 'aberturas': 0, 'coletas': 0}
+        for camada in plano['camadas']:
+            self.assertIn((self.pasta / 'Ficha.md').as_posix(), camada['tarefa'])
+            self.assertIn('sem nome, número nem fala do cliente', camada['tarefa'])
+            self.assertNotIn(self.entrada['cliente'], camada['tarefa'])
+            if camada['id'] == 'concorrentes':
+                self.assertEqual(camada['orcamento']['buscas_de_descoberta'], 6)
+                valores = (24, 6, 24)
+            else:
+                valores = [camada['orcamento'][k] for k in somas]
+            for k, n in zip(somas, valores):
+                somas[k] += n
+        self.assertEqual(plano['orcamento_total'], somas)
+
+    def test_juncao_referencia_tres_autores_sem_trocar_ids(self):
+        self.plano_curto({'dinheiro': [('mercado', 'moeda')]})
+        principal = self.dado('mercado', ref='local')
+        self.autor('dinheiro', 'script', dados=[principal])
+        self.autor('dinheiro', dados=[principal], hipoteses=[{'id': 'H01', 'dados': ['local']}],
+                   contas_possiveis=[{'item': 'mercado', 'dados': ['local']}])
+        primeira = self.juntar()
+        self.assertEqual(len(primeira['dados']), 1)
+        ident = primeira['dados'][0]['id']
+        self.assertEqual(primeira['hipoteses'][0]['dados'], [ident])
+        self.assertEqual(primeira['contas_possiveis'][0]['dados'], [ident])
+        self.autor('dinheiro', 'agente-2', dados=[self.dado('mercado', '260', ref='local')])
+        segunda = self.juntar()
+        self.assertEqual([(d['id'], d['valor']) for d in segunda['dados']], [(ident, '140'), ('D02', '260')])
+        self.assertEqual(segunda, self.juntar())
+
+    def test_juncao_valida_linhas_antes_de_escrever(self):
+        self.plano_curto({'dinheiro': [('mercado', 'moeda')]})
+        for campos, trecho in [({'pendente': True}, 'pendente'), ({'valor': None}, 'pendente'),
+                               ({'via': 'manual'}, 'via'), ({'via': 'webfetch'}, 'prova fraca'),
+                               ({'item': None}, 'item'), ({'item': 'outro'}, 'item'),
+                               ({'papel': 'outro'}, 'papel')]:
+            with self.subTest(campos=campos):
+                self.autor('dinheiro', dados=[{**self.dado('mercado'), **campos}])
+                self.assertIn(trecho, self.juntar(codigo=1))
+                self.assertFalse((self.fonte / 'dados-pesquisa.json').exists())
+
+    def test_juncao_preserva_prova_de_urls_distintas_e_url_repetida(self):
+        urls = ['https://dados.example.org/medida', 'https://outro.example.org/medida']
+        self.plano_curto({k: [('item', 'contagem')] for k in ['a', 'b', 'c']})
+        for camada, url, valor in zip('abc', [*urls, urls[0]], ['140', '280', '360']):
+            self.fonte_coletada(camada, url, valor)
+        self.juntar()
+        indice = self.ler('coleta/indice.json')
+        self.assertEqual(len(indice), 2)
+        for url, valor in zip([*urls, urls[0]], ['140', '280', '360']):
+            self.assertTrue(conferir_na_coleta(url, valor, '', self.fonte / 'coleta')[0])
+
+    def test_placar_classifica_quatro_estados_e_exige_tentativa_real(self):
+        self.plano_curto({'mercado': [('observado', 'moeda'), ('estimado', 'moeda'),
+                                      ('com', 'moeda'), ('sem', 'moeda')]})
+        self.fonte_coletada('mercado', 'https://example.org/checado', '140')
+        tentativas = [{'tipo': 'busca', 'o_que': t, 'resultado': 'sem dado'} for t in ['termo a', 'termo b']]
+        for item, url in [('com', 'https://example.org/checado'), ('sem', 'https://example.org/faltando')]:
+            self.autor('mercado', 'script' if item == 'com' else 'agente',
+                       tentativas=[dict(t, item=item) for t in tentativas] +
+                       [{'item': item, 'tipo': 'pagina', 'o_que': url, 'resultado': 'sem dado'},
+                        {'item': item, 'tipo': 'api', 'o_que': 'consulta do agente', 'resultado': 'sem dado'}]
+                       if item == 'sem' else [dict(t, item=item) for t in tentativas] +
+                       [{'item': item, 'tipo': 'pagina', 'o_que': url, 'resultado': 'sem dado'}],
+                       dados=[self.dado('observado'), self.dado('estimado', papel='parcela'),
+                              self.dado('sem', unidade='empresas')])
+        self.juntar()
+        contas = self.json(self.fonte / 'contas.resultado.json', {'resultados': [
+            {'id': 'N03', 'valor': 'R$ 210', 'unidade': 'R$',
+             'estimativa': {'degrau': 2, 'cobre': ['mercado.estimado', 'mercado.invalido']}}]})
+        r = self.placar('--contas', contas)
+        self.assertEqual({k: v['estado'] for k, v in r['itens'].items()},
+                         {'mercado.observado': 'dado', 'mercado.estimado': 'estimativa',
+                          'mercado.com': 'lacuna com tentativa', 'mercado.sem': 'lacuna sem tentativa'})
+        self.assertEqual(r['veredito'], 'erro')
+        self.assertTrue(any('mercado.invalido' in e for e in r['erros']))
+        self.assertTrue(any('lacuna sem tentativa em mercado.sem' in e for e in r['erros']))
+
+    def test_placar_raso_por_cobertura_camada_ou_deck(self):
+        self.plano_curto({'a': [('x', 'moeda')], 'b': [('x', 'moeda')]}, cobertura_obrigatorios=0.5)
+        tentativas = [{'tipo': tipo, 'o_que': o_que, 'resultado': 'sem dado', 'item': 'x'}
+                      for tipo, o_que in [('busca', 'a'), ('busca', 'b'), ('fonte', 'relatório')]]
+        self.autor('a', dados=[self.dado('x')])
+        self.autor('b', tentativas=tentativas)
+        self.juntar()
+        r = self.placar()
+        self.assertEqual(r['veredito'], 'raso')
+        self.assertTrue(any('camada' in m for m in r['motivos']))
+        self.plano_curto({'a': [('x', 'moeda'), ('y', 'moeda')]})
+        self.autor('a', dados=[self.dado('x')], tentativas=[dict(t, item='y') for t in tentativas])
+        (self.fonte / 'camadas/b.agente.json').unlink()
+        self.juntar()
+        self.assertTrue(any('cobertura' in m for m in self.placar()['motivos']))
+        self.autor('a', dados=[self.dado('x'), self.dado('y', '280')])
+        self.juntar()
+        self.assertEqual(self.placar()['veredito'], 'apto')
+        self.assertEqual(self.placar('--telas', self.telas('## Tela 1 · 01 · Análise\nNenhum dado externo.'))['veredito'], 'raso')
+
+    def telas(self, texto):
+        self.fonte.mkdir(parents=True, exist_ok=True)
+        caminho = self.fonte / 'telas.md'
+        caminho.write_text(texto, encoding='utf-8')
+        return caminho
+
+    def test_regua_legada_e_detalhe_excluido_da_cobertura(self):
+        self.json(self.fonte / 'dados-pesquisa.json', {'dados': [self.dado('x'), self.dado('y', None)]})
+        telas = self.telas('## Tela 1 · 01 · Análise\nR$ 140 a verificar\nRODAPÉ: [Fonte](https://dados.example.org/x)\n'
+                           '## Tela 2 · 02 · Comparação\nR$ 500, sem dado\n'
+                           '## Tela 3 · Detalhe · Dados de mercado por camada\nR$ 280')
+        r = self.placar('--telas', telas)
+        self.assertEqual(r['veredito'], 'sem plano')
+        self.assertEqual((r['linhas_com_valor'], r['linhas_em_branco']), (1, 1))
+        self.assertEqual(r['deck']['sites_diferentes'], 1)
+        self.assertEqual(r['deck']['telas_sem_fonte'], ['02 · Comparação'])
+        self.assertEqual(r['deck']['avisos_falta_dado'], 2)
+        self.plano_curto({'a': [('x', 'moeda'), ('y', 'moeda')]})
+        self.autor('a', dados=[self.dado('x'), self.dado('y', '280')])
+        self.juntar()
+        conteudo = self.json(self.fonte / 'conteudo.json', {'telas': [
+            {'eyebrow': '01 · Análise'}, {'eyebrow': '02 · Comparação'},
+            {'eyebrow': 'Detalhe · Dados de mercado por camada', 'so_docx': True}]})
+        r = self.placar('--telas', telas, '--conteudo', conteudo)
+        self.assertEqual(r['deck']['itens_no_deck'], ['a.x'])
+        self.assertEqual(r['deck']['uso_no_deck'], 0.5)
+
+    def test_placar_preserva_erro_de_arquivo_e_aceita_deck_sem_semana(self):
+        caminho = self.telas('## Tela 1 · 01 · Análise\nR$ 140\n')
+        self.cli('placar', '--telas', caminho)
+        (self.fonte / 'dados-pesquisa.json').write_text('{', encoding='utf-8')
+        r = self.placar()
+        self.assertEqual(r['veredito'], 'erro')
+        self.assertIn('dados-pesquisa.json', r['erros'][0])
+
+    def test_deck_conta_urls_do_rodape_e_percentual_com_sinal(self):
+        self.plano_curto({'a': [('x', 'percentual')]})
+        self.autor('a', dados=[self.dado('x', '13,5', unidade='%')])
+        self.juntar()
+        caminho = self.telas('## Tela 1 · 01 · Análise\nTaxa de 13,5%. [Ficha](https://example.org/ficha)\n')
+        r = self.placar('--telas', caminho)
+        self.assertEqual(r['deck']['itens_no_deck'], ['a.x'])
+        self.assertEqual(r['deck']['telas_sem_fonte'], ['01 · Análise'])
+
+
+if __name__ == '__main__':
+    unittest.main()
