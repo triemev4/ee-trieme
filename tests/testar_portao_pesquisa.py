@@ -225,6 +225,49 @@ class PortaoPesquisa(unittest.TestCase):
         with patch.object(checar_fontes, 'baixar', side_effect=AssertionError('usou o leitor de HTML')), redirect_stdout(StringIO()):
             self.assertEqual(checar_fontes.conferir(self.html, 'online', coleta)['status'], 'aprovada')
 
+    def test_fontes_mantem_as_cobrancas_anteriores_e_avisam_dos_numeros_adicionais(self):
+        coleta = self.fonte / 'coleta'
+        url = 'https://example.org/lojas'
+        self.json(coleta / 'indice.json', [{'url': url, 'status': 'ok', 'arquivo': 'fonte.txt'}])
+        fonte = coleta / 'fonte.txt'
+        fonte.write_text('O setor tem 1.200 lojas no estado.', encoding='utf-8')
+
+        def resultado(corpo, **opcoes):
+            self.html.write_text(f'<section><div class="eyebrow">01 · Mercado</div><p>{corpo}</p>'
+                                 f'<div class="fonte-rodape"><a href="{url}">Fonte</a></div>'
+                                 '</section>', encoding='utf-8')
+            with redirect_stdout(StringIO()):
+                return checar_fontes.conferir(self.html, 'congeladas', coleta, **opcoes)
+
+        texto = 'São 1.200 lojas. O preço é R$ 50 e a demanda cresce 3 milhões.'
+        legado = resultado(texto)
+        atual = resultado(texto, numeros_ficha=[])
+        self.assertEqual(legado['status'], 'aprovada')
+        self.assertEqual(atual['status'], 'aprovada', atual['erros'])
+        novos_avisos = '\n'.join(a for a in atual['avisos'] if a not in legado['avisos'])
+        self.assertIn('01 · Mercado', novos_avisos)
+        self.assertIn('R$ 50', novos_avisos)
+        self.assertIn('3 milhões', novos_avisos)
+        self.assertEqual(resultado(texto, numeros_ficha=['50', '3.000.000'])['avisos'], legado['avisos'])
+
+        invalido = resultado(texto.replace('1.200', '1.201'), numeros_ficha=[])
+        self.assertEqual(invalido['status'], 'reprovada')
+        erros = '\n'.join(invalido['erros'])
+        self.assertIn('1.201', erros)
+        self.assertNotIn('3 milhões', erros)
+        self.assertNotIn('R$ 50', erros)
+
+        moeda = 'São 1.200 lojas, um mercado de R$ 14,90 bilhões e alta de 7,65%.'
+        ficha = ['R$ 14.900.000.000,00', '7,65%']
+        self.assertEqual(resultado(moeda, numeros_ficha=ficha)['avisos'], legado['avisos'])
+        self.assertEqual(resultado(moeda, numeros_ficha=ficha)['status'], 'aprovada')
+        sem_percentual = resultado(moeda, numeros_ficha=[ficha[0], '7,65'])
+        self.assertEqual(sem_percentual['status'], 'reprovada')
+        self.assertIn('7,65%', '\n'.join(sem_percentual['erros']))
+
+        fonte.write_text('O setor tem 1.200 lojas. O preço é R$ 50 e a demanda cresce 3 milhões.', encoding='utf-8')
+        self.assertEqual(resultado(texto, numeros_ficha=[])['avisos'], legado['avisos'])
+
     def test_fontes_aceitam_a_unidade_mil_reais_do_ibge(self):
         coleta = self.fonte / 'coleta'
         url = 'https://dados.example.org/receita'
@@ -233,15 +276,18 @@ class PortaoPesquisa(unittest.TestCase):
         trecho = 'IBGE | tabela 1418 | período 2023 | valor cru 4561 | valor brasileiro 4561 | unidade Mil Reais'
         (coleta / 'fonte.txt').write_text(trecho, encoding='utf-8')
         for modo in ('online', 'congeladas'):
-            for texto, status in (('R$ 4.561 mil', 'aprovada'), ('R$ 987', 'reprovada'),
-                                  ('1.418', 'reprovada')):
+            for texto, status, avisa in (('R$ 4.561 mil', 'aprovada', False),
+                                         ('R$ 987,00', 'reprovada', False),
+                                         ('R$ 987', 'aprovada', True),
+                                         ('1.418', 'reprovada', False)):
                 with self.subTest(modo=modo, texto=texto), redirect_stdout(StringIO()), \
                      patch('dados_publicos.reconsultar_texto', return_value=trecho):
                     self.html.write_text(f'<section><p>{texto}</p>'
                                          f'<div class="fonte-rodape"><a href="{url}">Fonte</a></div></section>',
                                          encoding='utf-8')
-                    self.assertEqual(checar_fontes.conferir(self.html, modo, coleta, numeros_ficha=[])['status'],
-                                     status)
+                    resultado = checar_fontes.conferir(self.html, modo, coleta, numeros_ficha=[])
+                    self.assertEqual(resultado['status'], status)
+                    self.assertEqual(any('número adicional' in aviso for aviso in resultado['avisos']), avisa)
 
     def conferir_periodo_fixo(self, argumentos, responder, valores):
         estado = 'coleta'

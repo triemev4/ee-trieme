@@ -123,16 +123,23 @@ def acha(n, t):
 
 
 def numeros_da_tela(corpo, com_ficha):
+    cobrados = {m.span(): re.sub(r"\s+", "", m.group()) for m in re.finditer(NUMERO, corpo)}
     if not com_ficha:
-        return sorted(set(re.sub(r"\s+", "", n) for n in re.findall(NUMERO, corpo)))
+        return [(n, n) for n in sorted(set(cobrados.values()))], []
     from coletar_fontes import SUFIXO, TOKEN
-    valores = set()
+    completos = {}
+    adicionais = set()
     for m in TOKEN.finditer(corpo):
         suf = SUFIXO.match(corpo, m.end())
         moeda = re.search(r"(?:R\$|US\$|€|\$)\s*$", corpo[max(0, m.start() - 12):m.start()])
-        if moeda or suf.group("esc") or suf.group("pct") or re.fullmatch(NUMERO, m.group()):
-            valores.add(corpo[m.start():suf.end()].strip())
-    return sorted(valores)
+        valor = corpo[m.start():suf.end()].strip()
+        # A forma completa preserva escala e percentual para a comparação com a ficha.
+        posicoes = [p for p in cobrados if m.start() <= p[0] < m.end() and p[1] <= suf.end()]
+        for p in posicoes:
+            completos[p] = valor
+        if not posicoes and (moeda or suf.group("esc") or suf.group("pct") or re.fullmatch(NUMERO, m.group())):
+            adicionais.add(f"{moeda.group().strip()} {valor}" if moeda else valor)
+    return sorted({(valor, completos.get(p, valor)) for p, valor in cobrados.items()}), sorted(adicionais)
 
 
 def telas_com_fontes(html, com_ficha=False):
@@ -142,12 +149,13 @@ def telas_com_fontes(html, com_ficha=False):
         eb = re.search(r'class="eyebrow[^"]*">([^<]*)<', s)
         tela = unescape(eb.group(1)).strip() if eb else "capa"
         corpo = re.sub(r"<[^>]+>", " ", re.sub(r'(?s)<div class="fonte-rodape.*', "", s))
-        nums = numeros_da_tela(unescape(corpo), com_ficha)
+        nums, adicionais = numeros_da_tela(unescape(corpo), com_ficha)
         links = []
         for bloco in re.findall(r'class="fonte-rodape.*?(?=</div>)', s, re.S):
             links += re.findall(r'href="([^"]+)"', bloco)
         if links:
-            out.append({"tela": tela, "links": list(dict.fromkeys(unescape(u) for u in links)), "nums": nums})
+            out.append({"tela": tela, "links": list(dict.fromkeys(unescape(u) for u in links)),
+                        "nums": nums, "adicionais": adicionais})
     return out
 
 
@@ -240,26 +248,36 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False, numeros_f
         for t in avisos_trecho:
             print(f"AVISO trecho da coleta mudou: {t}")
 
+    avisos_numeros = []
     if not sem_numeros:
         print()
         ficha = {CF.alvo_numerico(str(n)) for n in numeros_ficha or []}
         ficha.discard(None)
         for t in telas:
-            numeros = [n for n in t["nums"] if CF.alvo_numerico(n) not in ficha]
-            if not numeros:
+            numeros = [(legado, completo) for legado, completo in t["nums"] if CF.alvo_numerico(completo) not in ficha]
+            adicionais = [n for n in t["adicionais"] if CF.alvo_numerico(n) not in ficha]
+            if not numeros and not adicionais:
                 continue
             abertas = [u for u in t["links"] if u in paginas]
             if not abertas:
-                a_mao.append(f"tela '{t['tela'][:40]}': nenhuma fonte abriu, números sem conferência: {', '.join(numeros[:8])}")
+                if numeros:
+                    nomes = ', '.join(n for _, n in numeros[:8])
+                    a_mao.append(f"tela '{t['tela'][:40]}': nenhuma fonte abriu, números sem conferência: {nomes}")
                 continue
             texto = " | ".join(paginas[url] if url not in registros_api else
                                " | ".join(CF.valor_api_com_unidade(m) for m in CF.OBSERVACAO_API.finditer(paginas[url]))
                                for url in abertas)
-            achados = [n for n in numeros if acha(n, texto)]
-            faltam = [n for n in numeros if n not in achados]
-            print(f"tela '{t['tela'][:40]}': {len(achados)} de {len(numeros)} números achados na página da fonte")
+            faltam = [completo for legado, completo in numeros
+                      if not acha(completo, texto) and (legado == completo or not acha(legado, texto))]
+            if numeros:
+                print(f"tela '{t['tela'][:40]}': {len(numeros) - len(faltam)} de {len(numeros)} números achados na página da fonte")
             if faltam:
                 a_mao.append(f"tela '{t['tela'][:40]}': número não achado na página da fonte: {', '.join(faltam)}\n      fontes: {'; '.join(u[:80] for u in t['links'])}\n      tirar o número do deck, trocar a fonte, ou registrar de onde ele vem (ficha)")
+            for numero in adicionais:
+                if not acha(numero, texto):
+                    aviso = f"tela '{t['tela']}': número adicional não achado na ficha nem na página da fonte: {numero}"
+                    print("AVISO " + aviso)
+                    avisos_numeros.append(aviso)
 
     n_links = len(dict.fromkeys(u for t in telas for u in t["links"]))
     print(f"\n{n_links} links · {len(paginas)} abrem · {len(falhas)} não abrem")
@@ -270,7 +288,7 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False, numeros_f
     else:
         print("Tudo conferido no texto salvo." if fontes == "congeladas" else "Tudo conferido.")
     return {"status": "reprovada" if a_mao else "aprovada", "erros": a_mao,
-            "avisos": limitacoes + avisos_trecho, "modo": fontes, "links": n_links}
+            "avisos": limitacoes + avisos_trecho + avisos_numeros, "modo": fontes, "links": n_links}
 
 
 def main():
