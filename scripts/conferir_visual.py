@@ -32,10 +32,11 @@ sys.dont_write_bytecode = True
 import argparse, json, re, tempfile, unicodedata
 from pathlib import Path
 
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
+for fluxo in (sys.stdout, sys.stderr):
+    try:
+        fluxo.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 LARGURA, ALTURA = 1280, 720
 

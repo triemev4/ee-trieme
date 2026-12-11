@@ -541,6 +541,11 @@ def montar(molde, textos):
 
 
 def main():
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     class Parser(argparse.ArgumentParser):
         def error(self, message):
             sys.stderr.write(f"ERRO: {message}\n")
@@ -552,11 +557,6 @@ def main():
     modos.add_argument("--listar", action="store_true", help="imprime os caminhos que o molde espera (um só argumento: o molde)")
     modos.add_argument("--validar", action="store_true", help="valida em memória <molde.html> <textos.json>, sem gravar arquivos")
     a = ap.parse_args()
-    for s in (sys.stdout, sys.stderr):
-        try:
-            s.reconfigure(encoding="utf-8")
-        except Exception:
-            pass
 
     try:
         if a.listar:

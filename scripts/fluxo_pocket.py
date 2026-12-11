@@ -1110,7 +1110,11 @@ def atualizar_status_matriz(documento, situacoes):
 
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8")
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     parser = argparse.ArgumentParser(description=__doc__)
     comandos = parser.add_subparsers(dest="comando", required=True)
     p = comandos.add_parser("cadastrar")

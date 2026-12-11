@@ -648,6 +648,11 @@ def detalhe(args):
 
 
 def principal():
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description=__doc__)
     comandos = ap.add_subparsers(dest='comando', required=True)
     p = comandos.add_parser('planejar')

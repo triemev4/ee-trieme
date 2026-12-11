@@ -520,6 +520,11 @@ def relatorio_conversa(historico, limite=LIMITE_CONVERSA, raiz=None):
 # ---------- entrada ----------
 
 def main(argv=None):
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description="Monitor de uso da EE: tokens e tempo por etapa (só lê).")
     sub = ap.add_subparsers(dest="modo", required=True)
     for modo in ("tokens", "tempo"):
@@ -532,10 +537,6 @@ def main(argv=None):
     p.add_argument("--historico", help="caminho do .jsonl, no lugar de --sessao")
     p.add_argument("--limite", type=int, default=LIMITE_CONVERSA, help="tokens por resposta para o aviso")
     a = ap.parse_args(argv)
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
     raiz = achar_raiz(a.raiz)
     if a.modo == "conversa":
         historico = Path(a.historico) if a.historico else achar_historico(a.sessao)

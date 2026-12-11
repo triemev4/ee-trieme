@@ -15,10 +15,11 @@ sys.dont_write_bytecode = True
 import argparse, re, unicodedata
 from pathlib import Path
 
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
+for fluxo in (sys.stdout, sys.stderr):
+    try:
+        fluxo.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 
 def chave(texto):

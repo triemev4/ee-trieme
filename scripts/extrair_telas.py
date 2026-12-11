@@ -194,17 +194,17 @@ def formatar(telas, posicoes=None):
 
 
 def main():
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description="Extrai o texto de um deck HTML, tela a tela.")
     ap.add_argument("deck", help="HTML do deck")
     ap.add_argument("--saida", help="arquivo .md de saída (padrão: stdout)")
     ap.add_argument("--tela", action="append", default=[], metavar="NOME_OU_NUMERO",
                     help="só esta tela (repetível): o começo do nome da tela, ou a posição contando de 1")
     a = ap.parse_args()
-    for f in (sys.stdout, sys.stderr):
-        try:
-            f.reconfigure(encoding="utf-8")
-        except Exception:
-            pass
     caminho = Path(a.deck)
     if not caminho.is_file():
         sys.exit(f"ERRO: o arquivo não existe: {caminho}")

@@ -187,15 +187,16 @@ def gravar_csv(linhas, destino):
 
 
 def main():
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description="Relatório de uso da EE por etapa e por cliente.")
     ap.add_argument("raiz", help="pasta EE (a que tem Clientes/)")
     ap.add_argument("--md", help="grava o Markdown neste arquivo (padrão: tela)")
     ap.add_argument("--csv", help="grava o CSV (uma linha por sessão e cliente) neste arquivo")
     a = ap.parse_args()
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
     raiz = Path(a.raiz)
     if not (raiz / "Clientes").is_dir():
         print(f"ERRO {raiz} não tem a pasta Clientes/")

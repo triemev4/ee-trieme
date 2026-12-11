@@ -64,10 +64,11 @@ from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP, loc
 from pathlib import Path
 from itertools import product
 
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
+for fluxo in (sys.stdout, sys.stderr):
+    try:
+        fluxo.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 

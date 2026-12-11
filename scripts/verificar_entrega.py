@@ -31,10 +31,11 @@ from html.parser import HTMLParser
 from pathlib import Path
 from bs4 import BeautifulSoup
 
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
+for fluxo in (sys.stdout, sys.stderr):
+    try:
+        fluxo.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 TRAVESSAO = chr(0x2014)
 

@@ -352,6 +352,11 @@ class Consulta:
 
 
 def principal():
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('receita', choices=['localidade', 'cnae', 'tabelas', 'populacao', 'idade', 'renda',
                                       'pib', 'empresas', 'macro', 'sidra', 'sgs'])

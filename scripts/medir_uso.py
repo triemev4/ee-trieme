@@ -545,16 +545,17 @@ def medir(transcript, session_id, raiz, estado=None, prazo_s=PRAZO_PADRAO, grava
 
 
 def main():
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description="Mede o uso de uma sessão do Claude Code e grava no registro interno do cliente.")
     ap.add_argument("historico", help="arquivo .jsonl da sessão")
     ap.add_argument("raiz", help="pasta EE (a que tem Clientes/)")
     ap.add_argument("--sessao", help="id da sessão (padrão: nome do arquivo)")
     ap.add_argument("--gravar", action="store_true", help="grava no registro; sem isso só mostra")
     a = ap.parse_args()
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
     sid = a.sessao or Path(a.historico).stem
     try:
         planos = planejar(a.historico, sid, a.raiz, prazo_s=120)
