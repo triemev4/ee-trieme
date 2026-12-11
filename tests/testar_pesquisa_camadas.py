@@ -129,6 +129,54 @@ class PesquisaCamadas(unittest.TestCase):
         del self.entrada['perguntas_de_decisao']
         self.assertTrue(any('pergunta' in aviso.lower() for aviso in self.planejar()['avisos']))
 
+    def test_leituras_fatiam_sem_perder_dados_e_preservam_arquivos(self):
+        self.entrada.update(locais_de_referencia=['UF:SC'], tipo_comprador='B2C',
+                            perguntas_de_decisao=[{'id': 'Q1', 'pergunta': 'Cabe?', 'origem': 'Ficha',
+                                                   'camadas': ['dinheiro']}])
+        self.planejar()
+        self.json(self.fonte / 'pesquisa-entrada.json', self.entrada)
+        linhas = [
+            {'id': 'D1', 'camada': 'dinheiro', 'item': 'por_regiao', 'valor': '100'},
+            {'id': 'D2', 'camada': 'empresas', 'item': 'compradores_recorte', 'valor': 0},
+            {'id': 'D3', 'camada': 'comprador', 'item': 'perfil', 'valor': None, 'motivo': 'sem fonte'},
+            {'id': 'D4', 'camada': 'populacao', 'item': 'idade', 'valor': '42'},
+            {'id': 'D5', 'camada': 'preco', 'item': 'precos_publicados', 'valor': '10'},
+            {'id': 'D6', 'camada': 'referencias', 'item': 'margem', 'valor': None},
+            {'id': 'D7', 'camada': 'populacao', 'item': 'pib', 'valor': '500'},
+            {'id': 'antigo', 'valor': 'legado'},
+        ]
+        self.json(self.fonte / 'dados-pesquisa.json', {'dados': linhas,
+                  'hipoteses': [{'id': 'H1', 'camada': 'dinheiro', 'resultado': 'confirma', 'dados': ['D1'], 'leitura': 'Teste'}],
+                  'contas_possiveis': [{'camada': 'dinheiro', 'item': 'por_regiao', 'dados': ['D1'], 'ideia': 'Somar'}]})
+        pasta = self.fonte / 'leituras'
+        pasta.mkdir()
+        (pasta / 'leitura-tamanho.md').write_text('texto do agente', encoding='utf-8')
+        self.cli('leituras', '--semana', self.semana)
+        indice = json.loads((pasta / 'indice.json').read_text(encoding='utf-8'))
+        self.assertEqual({e['id'] for e in indice['especialidades']}, {'tamanho', 'comprador', 'preco', 'praca', 'concorrencia'})
+        self.assertIn('regras', indice['sem_dado'])
+        def conteudo(ident):
+            return (pasta / f'dados-{ident}.md').read_text(encoding='utf-8')
+        self.assertIn('D1', conteudo('tamanho'))
+        self.assertIn('D2', conteudo('tamanho'))
+        self.assertIn('D3', conteudo('comprador'))
+        self.assertIn('sem fonte', conteudo('comprador'))
+        self.assertIn('D4', conteudo('comprador'))
+        self.assertIn('D5', conteudo('concorrencia'))
+        self.assertIn('D7', conteudo('preco'))
+        self.assertIn('H1', conteudo('tamanho'))
+        self.assertIn('Somar', conteudo('praca'))
+        self.assertNotIn('antigo', conteudo('tamanho'))
+        self.assertEqual(next(e for e in indice['especialidades'] if e['id'] == 'praca')['perguntas_de_decisao'], ['Q1'])
+        antes = {p.name: p.read_bytes() for p in pasta.iterdir()}
+        self.cli('leituras', '--semana', self.semana)
+        self.assertEqual(antes, {p.name: p.read_bytes() for p in pasta.iterdir()})
+        self.assertEqual((pasta / 'leitura-tamanho.md').read_text(encoding='utf-8'), 'texto do agente')
+        self.entrada['locais_de_referencia'] = []
+        self.json(self.fonte / 'pesquisa-entrada.json', self.entrada)
+        self.cli('leituras', '--semana', self.semana)
+        self.assertFalse((pasta / 'dados-praca.md').exists())
+
     def test_comparacao_requer_lista_e_expande_todas_as_receitas(self):
         def verificar(referencias):
             self.entrada.update(consumo_final_importa=True, locais_de_referencia=referencias)

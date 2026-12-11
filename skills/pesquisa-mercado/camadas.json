@@ -1,6 +1,14 @@
 {
   "esquema_camadas": 1,
   "estado": "provisória: lista inicial, a rever com os consultores",
+  "especialidades": [
+    {"id": "tamanho", "nome": "Tamanho de mercado", "lente": "Como economista: ordem de grandeza, base de rateio, consumo e produção, e quanto da meta cabe no mercado.", "itens": {"dinheiro": "*", "empresas": ["compradores_recorte", "compradores_comparacao"], "populacao": ["habitantes"]}},
+    {"id": "comprador", "nome": "Comportamento de compra", "lente": "Como quem decide a compra: quem decide, como entra um fornecedor novo, o que trava e o que destrava.", "itens": {"comprador": "*"}, "itens_por_tipo_comprador": {"B2C": {"populacao": ["idade", "renda"]}}},
+    {"id": "preco", "nome": "Preço e economia", "lente": "Como analista de preço: só compara o comparável e lê juro e inflação pelo bolso do comprador.", "itens": {"preco": "*", "macro": "*", "populacao": ["pib"]}},
+    {"id": "praca", "nome": "Praça e expansão", "lente": "Como gerente de expansão: onde estão os compradores, onde se concentram e em que ordem atacar.", "aplica": {"quando": "locais_de_referencia"}, "itens": {"empresas": ["onde_estao"], "populacao": ["praca_comparada"], "dinheiro": ["por_regiao"]}},
+    {"id": "concorrencia", "nome": "Concorrência", "lente": "Como quem já vendeu contra eles: quem disputa o mesmo comprador, com que oferta e onde há espaço.", "itens": {"concorrentes": "*", "preco": ["precos_publicados"]}},
+    {"id": "regras", "nome": "Regras e referências do setor", "lente": "Como quem responde pelo risco: o que a regra permite e proíbe e o que as referências do setor dizem do plano.", "itens": {"regulacao": "*", "referencias": "*"}}
+  ],
   "secoes_do_detalhe": {
     "Setor": "dinheiro",
     "Público e jornada de compra": "comprador",

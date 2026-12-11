@@ -1,6 +1,6 @@
 """Resolve as camadas de pesquisa, reúne autores e mede profundidade.
 
-Uso: python pesquisa_camadas.py planejar|juntar|placar|detalhe --help
+Uso: python pesquisa_camadas.py planejar|juntar|leituras|placar|detalhe --help
 A lista de camadas e os mínimos vêm do arquivo de dados do plugin.
 """
 import sys
@@ -218,6 +218,66 @@ def planejar(args):
 
 def camadas_previstas(plano):
     return {c['id']: c for c in plano['camadas'] if c['estado'] == 'prevista'}
+
+
+def leituras(args):
+    fonte = args.semana.resolve() / '_fonte'
+    dados = ler_json(fonte / 'dados-pesquisa.json', None)
+    if not isinstance(dados, dict) or not isinstance(dados.get('dados'), list):
+        raise ValueError('dados-pesquisa.json ausente ou inválido')
+    entrada = ler_json(fonte / 'pesquisa-entrada.json', {})
+    plano = ler_json(fonte / 'plano-pesquisa.json', {})
+    perguntas = plano.get('perguntas_de_decisao', entrada.get('perguntas_de_decisao', [])) or []
+    pasta = fonte / 'leituras'
+    pasta.mkdir(parents=True, exist_ok=True)
+    indice = {'especialidades': [], 'sem_dado': []}
+
+    def curto(valor, limite):
+        texto = ' '.join(str(valor if valor is not None else '').split()).replace('|', '/')
+        return texto if len(texto) <= limite else texto[:limite - 1] + '…'
+
+    for especialidade in configuracao_camadas()['especialidades']:
+        ident = especialidade['id']
+        seletores = dict(especialidade['itens'])
+        seletores.update(especialidade.get('itens_por_tipo_comprador', {}).get(entrada.get('tipo_comprador'), {}))
+        aplicavel = aplica(especialidade.get('aplica'), entrada)
+        linhas = [d for d in dados['dados'] if isinstance(d, dict) and d.get('camada') in seletores
+                  and (seletores[d['camada']] == '*' or d.get('item') in seletores[d['camada']])] if aplicavel else []
+        destino = pasta / f'dados-{ident}.md'
+        if not any(d.get('valor') is not None and d.get('valor') != '' for d in linhas):
+            indice['sem_dado'].append(ident)
+            if destino.is_file():
+                destino.unlink()
+            continue
+        saida = [f"# Dados da seção: {especialidade['nome']}", '',
+                 '| id | camada.item | papel | dado | valor | unidade | período | fonte | tipo | observação |',
+                 '|---|---|---|---|---|---|---|---|---|---|']
+        for d in linhas:
+            valor = d.get('valor')
+            if valor is None or valor == '':
+                valor = 'sem dado'
+            campos = ((d.get('id'), 8), (f"{d.get('camada')}.{d.get('item')}", 40),
+                      (d.get('papel', 'resposta'), 10), (d.get('dado'), 150), (valor, 160),
+                      (d.get('unidade'), 30), (d.get('periodo'), 24), (d.get('fonte'), 70),
+                      (d.get('tipo_valor'), 12), (d.get('obs') or d.get('motivo'), 140))
+            saida.append('| ' + ' | '.join(curto(v, n) for v, n in campos) + ' |')
+        camadas = set(seletores)
+        hipoteses = [h for h in dados.get('hipoteses', []) if h.get('camada') in camadas]
+        if hipoteses:
+            saida += ['', '## O que os pesquisadores leram de cada hipótese', '']
+            saida += [f"- {h.get('id')} ({h.get('resultado')}; dados {', '.join(h.get('dados') or []) or 'sem id'}): "
+                      f"{curto(h.get('leitura'), 900)}" for h in hipoteses]
+        contas = [c for c in dados.get('contas_possiveis', []) if c.get('camada') in camadas]
+        if contas:
+            saida += ['', '## Contas que os pesquisadores acharam possíveis', '']
+            saida += [f"- {c.get('camada')}.{c.get('item')} (dados {', '.join(c.get('dados') or []) or 'sem id'}): "
+                      f"{curto(c.get('ideia'), 500)}" for c in contas]
+        destino.write_text('\n'.join(saida) + '\n', encoding='utf-8')
+        indice['especialidades'].append({**especialidade, 'caminho': destino.as_posix(), 'linhas': len(linhas),
+                                         'perguntas_de_decisao': [p['id'] for p in perguntas
+                                                                  if camadas.intersection(p.get('camadas', []))]})
+    gravar_json(pasta / 'indice.json', indice)
+    print(f"Leituras: {len(indice['especialidades'])} fatias em {pasta}.")
 
 
 def chave_dado(dado):
@@ -768,6 +828,8 @@ def principal():
     p.add_argument('--ficha', type=Path, required=True)
     j = comandos.add_parser('juntar')
     j.add_argument('--semana', type=Path, required=True)
+    l = comandos.add_parser('leituras')
+    l.add_argument('--semana', type=Path, required=True)
     d = comandos.add_parser('detalhe')
     d.add_argument('--semana', type=Path, required=True)
     d.add_argument('--conteudo', type=Path, required=True)
@@ -783,7 +845,7 @@ def principal():
         pasta = args.telas.parent
         args.semana = pasta.parent if pasta.name == '_fonte' else pasta
     try:
-        {'planejar': planejar, 'juntar': juntar, 'placar': placar, 'detalhe': detalhe}[args.comando](args)
+        {'planejar': planejar, 'juntar': juntar, 'leituras': leituras, 'placar': placar, 'detalhe': detalhe}[args.comando](args)
     except (ValueError, OSError, KeyError, TypeError) as erro:
         if args.comando == 'placar':
             destino = args.semana / '_fonte/placar-pesquisa.json'
