@@ -499,19 +499,29 @@ def procurar_termo(corpo, entrada, *, api=False):
         reg["id"] = str(entrada["id"])
     if contexto:
         reg["contexto"] = contexto
+    contexto_normalizado = [sem_acento(c) for c in contexto]
     alvo = alvo_numerico(termo)
     if alvo and api:
         reg["tipo"] = "numero"
-        posicoes = [m.span("valor") for m in OBSERVACAO_API.finditer(corpo)
-                    if alvo in (alvo_numerico(m["valor"]), alvo_numerico(valor_api_com_unidade(m)))]
+        posicoes = []
+        for m in OBSERVACAO_API.finditer(corpo):
+            if alvo not in (alvo_numerico(m["valor"]), alvo_numerico(valor_api_com_unidade(m))):
+                continue
+            if contexto_normalizado:
+                inicio = corpo.rfind("\n", 0, m.start()) + 1
+                fim = corpo.find("\n", m.end())
+                linha = sem_acento(corpo[inicio:] if fim == -1 else corpo[inicio:fim])
+                if not all(c in linha for c in contexto_normalizado):
+                    continue
+            posicoes.append(m.span("valor"))
     elif alvo:
         reg["tipo"] = "numero"
         posicoes = _ocorrencias_numero(corpo, alvo[0], alvo[1])
     else:
         posicoes = _ocorrencias_texto(corpo, termo)
-    if contexto:
-        cs = [sem_acento(c) for c in contexto]
-        posicoes = [(a, b) for a, b in posicoes if all(c in sem_acento(corpo[max(0, a - 250):b + 250]) for c in cs)]
+    if contexto_normalizado and not (alvo and api):
+        posicoes = [(a, b) for a, b in posicoes
+                    if all(c in sem_acento(corpo[max(0, a - 250):b + 250]) for c in contexto_normalizado)]
     if not posicoes:
         reg["motivo"] = ("número não aparece no texto limpo da página" if alvo else "termo não aparece no texto limpo da página") + \
             (" com o contexto pedido" if contexto else "") + " (pode estar em imagem, gráfico ou montado por JavaScript)"

@@ -553,6 +553,10 @@ class PesquisaCamadas(unittest.TestCase):
         regua = regua_deck(self.telas(texto), {}, dados)
         self.assertEqual(regua['itens_no_deck'], ['a.584', 'a.778'], texto)
         self.assertIn('Praça A | 584 | 778', texto)
+        texto = ('## Tela 1 · 01 · Comparação\nPraça A | 584 | 778\n'
+                 'Links: https://dados.example.org/\nBanco Central, série 432\n')
+        regua = regua_deck(self.telas(texto), {}, dados)
+        self.assertEqual(regua['itens_no_deck'], ['a.584', 'a.778'], texto)
 
 
     def test_detalhe_monta_tabelas_e_docx_sem_alterar_o_deck(self):

@@ -170,7 +170,7 @@ class TelasDeCamada(unittest.TestCase):
         GERADOR.validar_conteudo(amostra)
 
     def test_extracao_preserva_a_saida_padrao_e_inclui_enderecos_quando_pedido(self):
-        url = 'https://dados.example.org/cadastro?ano=2025&local=41'
+        url = 'https://dados.example.org/cadastro_(Brasil)?ano=2025&local=41'
         deck = self.semana / 'pesquisa.html'
         deck.write_text('<section><div class="eyebrow">01 · Análise</div><h2>Varejo</h2>'
                         '<p>Leia o <a href="https://example.org/guia">guia</a>.</p>'
@@ -192,7 +192,9 @@ class TelasDeCamada(unittest.TestCase):
         self.assertEqual(somente_segunda.stdout, esperado.split('\n\n')[1].replace('\n', os.linesep).encode('utf-8'))
         caminho = self.semana / 'telas.md'
         caminho.write_bytes(com_links.stdout)
-        dados = {'a.perfil': [{'unidade': 'texto', 'valor': 'Descrição outra', 'link': url}]}
+        dados = {'a.perfil': [{'unidade': 'texto', 'valor': 'Descrição outra', 'link': url}],
+                 'a.outro': [{'unidade': 'texto', 'valor': 'Outra medida',
+                              'link': 'https://dados.example.org/cadastro_(Brasil'}]}
         regua = regua_deck(caminho, {}, dados)
         self.assertEqual(regua['itens_no_deck_por_link'], ['a.perfil'])
         self.assertEqual(regua['telas_sem_fonte'], ['02 · Comparação'])

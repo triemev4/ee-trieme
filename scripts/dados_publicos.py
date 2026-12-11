@@ -221,7 +221,9 @@ class Consulta:
             else:
                 linha['ref'] = 'api-' + hashlib.sha256(repr(chave).encode()).hexdigest()[:16]
                 self.dados['dados'].append(linha)
-        buscas = coletor.aplicar_procurar(self.coleta, reg, [{'id': d['ref'], 'termo': d['valor']} for d in linhas])
+        entradas = [{'id': d['ref'], 'termo': d['valor'],
+                     'contexto': [d['trecho'].partition(' | valor cru ')[0]]} for d in linhas]
+        buscas = coletor.aplicar_procurar(self.coleta, reg, entradas)
         reg['procurar'] = coletor.juntar_buscas(reg.get('procurar'), buscas)
         gravar_json(caminho, indice)
 

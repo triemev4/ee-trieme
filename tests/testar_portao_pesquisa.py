@@ -289,7 +289,7 @@ class PortaoPesquisa(unittest.TestCase):
                     self.assertEqual(resultado['status'], status)
                     self.assertEqual(any('número adicional' in aviso for aviso in resultado['avisos']), avisa)
 
-    def conferir_periodo_fixo(self, argumentos, responder, valores):
+    def conferir_periodo_fixo(self, argumentos, responder, valores, troca_de_valores=False):
         estado = 'coleta'
 
         class Fonte(BaseHTTPRequestHandler):
@@ -334,6 +334,11 @@ class PortaoPesquisa(unittest.TestCase):
                     resultado = checar_fontes.conferir(self.html, 'online', coleta)
                     self.assertEqual(resultado['status'], 'reprovada')
                     self.assertTrue(any('a página mudou desde a coleta' in erro for erro in resultado['erros']))
+                    if troca_de_valores:
+                        estado = 'valores trocados'
+                        resultado = checar_fontes.conferir(self.html, 'online', coleta)
+                        self.assertEqual(resultado['status'], 'reprovada', resultado)
+                        self.assertTrue(any('a página mudou desde a coleta' in erro for erro in resultado['erros']))
                     self.assertEqual(checar_fontes.conferir(self.html, 'congeladas', coleta)['status'], 'aprovada')
             finally:
                 servidor.shutdown()
@@ -347,11 +352,15 @@ class PortaoPesquisa(unittest.TestCase):
             fixo = consulta.get('dataInicial') == ['09/12/2026'] and consulta.get('dataFinal') == ['10/12/2026']
             if estado == 'coleta' or (fixo and estado == 'publicação nova'):
                 return antiga
+            if fixo and estado == 'valores trocados':
+                return [{**antiga[0], 'valor': antiga[1]['valor']},
+                        {**antiga[1], 'valor': antiga[0]['valor']}]
             if fixo:
                 return [antiga[0], {**antiga[1], 'valor': '7.11'}]
             return [antiga[1], {'data': '11/12/2026', 'valor': '7.13'}]
 
-        self.conferir_periodo_fixo(['sgs', '--serie', '1', '--ultimos', '2'], responder, ['5,43', '5,45'])
+        self.conferir_periodo_fixo(['sgs', '--serie', '1', '--ultimos', '2'], responder, ['5,43', '5,45'],
+                                   troca_de_valores=True)
 
     def test_ibge_reabre_os_periodos_da_coleta_de_um_e_de_tres_anos(self):
         for quantidade in (1, 3):
@@ -366,6 +375,8 @@ class PortaoPesquisa(unittest.TestCase):
                     observacoes = antiga
                     if fixo and estado == 'correção do período':
                         observacoes = {**antiga, '2023': '4444.04'}
+                    elif fixo and estado == 'valores trocados':
+                        observacoes = {**antiga, '2022': antiga['2023'], '2023': antiga['2022']}
                     elif not fixo and estado != 'coleta':
                         observacoes = {**dict(list(antiga.items())[1:]), '2024': '5555.05'}
                     return [{'id': '37', 'variavel': 'Produto interno bruto', 'unidade': 'Reais',
@@ -374,7 +385,8 @@ class PortaoPesquisa(unittest.TestCase):
 
                 self.conferir_periodo_fixo(['sidra', '--tabela', '5938', '--variavel', '37', '--local', 'UF:PR',
                                             f'--periodo=-{quantidade}'],
-                                           responder, [v.replace('.', ',') for v in antiga.values()])
+                                           responder, [v.replace('.', ',') for v in antiga.values()],
+                                           troca_de_valores=quantidade == 3)
 
     def test_focus_reabre_a_data_da_pesquisa_coletada(self):
         ano = str(datetime.now().year)

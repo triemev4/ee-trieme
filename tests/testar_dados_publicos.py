@@ -124,6 +124,9 @@ class DadosPublicos(unittest.TestCase):
         indice = json.loads((self.coleta / 'indice.json').read_text(encoding='utf-8'))
         self.assertEqual({r['url'] for r in indice}, {d['link'] for d in resultado['dados']})
         self.assertTrue(all(r['api']['url'] == r['url'] for r in indice))
+        evidencias = {p['id']: p for r in indice for p in r['procurar']}
+        for d in resultado['dados']:
+            self.assertEqual(evidencias[d['ref']]['contexto'], [d['trecho'].split(' | valor cru ')[0]])
 
     def test_empresas_resolve_categoria_pelos_metadados_e_tres_periodos(self):
         resultado = self.cli('empresas', '--local', 'MUN:4106902', '--cnae', '47.11-3')

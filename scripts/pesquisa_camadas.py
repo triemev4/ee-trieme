@@ -367,6 +367,26 @@ def valor_em_tela(linha, texto):
                                for ponta in ('piso', 'teto'))
 
 
+def corpo_e_links(corpo):
+    inicio_rodape = re.search(r'^[ \t]*(?:RODAPÉ|LINKS|FONTES?)\s*(?::|·)', corpo, flags=re.M | re.I)
+    if not inicio_rodape:
+        return corpo, []
+    links = []
+
+    def recolher_linha(marca):
+        enderecos = marca[1].split()
+        if enderecos and all(url.startswith(('http://', 'https://')) for url in enderecos):
+            links.extend(enderecos)
+            return ''
+        return marca[0]
+
+    texto = corpo[:inicio_rodape.start()]
+    rodape = re.sub(r'^[ \t]*LINKS[ \t]*:[ \t]*([^\n]*)$', recolher_linha,
+                    corpo[inicio_rodape.start():], flags=re.M | re.I)
+    links.extend(urls_no_texto(rodape))
+    return texto, links
+
+
 def regua_deck(caminho, conteudo, respondidos):
     texto = caminho.read_text(encoding='utf-8-sig')
     partes = re.split(r'^## Tela \d+[ \t]*(?:·[ \t]*)?([^\n]*)\n', texto, flags=re.M)
@@ -387,14 +407,13 @@ def regua_deck(caminho, conteudo, respondidos):
             continue
         camadas_com_tela.extend(camada for t, camada in camadas_por_titulo.items()
                                 if titulo == t or titulo.startswith(t + ' · '))
-        separacao = re.split(r'^[ \t]*(?:RODAPÉ|LINKS|FONTES?)\s*(?::|·)', corpo, maxsplit=1, flags=re.M | re.I)
-        urls = urls_no_texto(separacao[1]) if len(separacao) == 2 else []
+        corpo, urls = corpo_e_links(corpo)
         urls.extend(url for campo, links in fontes_tela.items()
                     if campo and (titulo == campo or titulo.startswith(campo + ' · ')) for url in links)
         todas_urls.extend(urls)
         if re.match(r'^\d{2}\s*·', titulo) and not urls:
             sem_fonte.append(titulo)
-        corpo = re.sub(r'https?://\S+', '', separacao[0])
+        corpo = re.sub(r'https?://\S+', '', corpo)
         titulo_sem_secao = re.sub(r'^\d{2}\s*·\s*', '', titulo)
         textos.append(f'{titulo_sem_secao}\n{corpo}')
         avisos += len(re.findall(r'\b(?:lacunas?|sem base|a verificar|a confirmar|não identificad[oa]s?|pendentes?|sem dado)\b',
