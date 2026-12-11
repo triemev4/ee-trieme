@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from threading import Barrier, Lock, Thread
 import unittest
 from unittest.mock import patch
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / 'scripts'))
@@ -119,11 +119,18 @@ class DadosPublicos(unittest.TestCase):
             self.assertEqual((d['via'], d['tipo_fonte'], d['prova']), ('api', 'oficial', 'normal'))
             self.assertTrue(conferir_na_coleta(d['link'], d['valor'], d['ref'], self.coleta)[0])
             self.assertNotRegex(d['link'], r'''[\s"']''')
+        periodos = {d['periodo'] for d in resultado['dados']}
+        self.assertEqual({unquote(urlsplit(d['link']).path).split('/')[6] for d in resultado['dados']}, periodos)
+        indice = json.loads((self.coleta / 'indice.json').read_text(encoding='utf-8'))
+        self.assertEqual({r['url'] for r in indice}, {d['link'] for d in resultado['dados']})
+        self.assertTrue(all(r['api']['url'] == r['url'] for r in indice))
 
     def test_empresas_resolve_categoria_pelos_metadados_e_tres_periodos(self):
         resultado = self.cli('empresas', '--local', 'MUN:4106902', '--cnae', '47.11-3')
         self.assertEqual(len(resultado['dados']), 9)
         self.assertEqual(len({d['periodo'] for d in resultado['dados']}), 3)
+        links = {unquote(urlsplit(d['link']).path).split('/')[6] for d in resultado['dados']}
+        self.assertEqual(links, {'|'.join(sorted({d['periodo'] for d in resultado['dados']}))})
         self.assertTrue(any('classificacao=12762%5B' in p for p in self.pedidos))
         self.assertFalse(any('47113' in p or '47.11-3' in p for p in self.pedidos))
         self.saida.unlink()
@@ -220,6 +227,8 @@ class DadosPublicos(unittest.TestCase):
                 if receita == 'macro':
                     self.assertTrue(all(d['tipo_valor'] == 'estimativa' for d in r['dados']))
                     self.assertTrue(all('baseCalculo%20eq%200' in d['link'] for d in r['dados']))
+                    self.assertTrue(all(" and Data eq '" in parse_qs(urlsplit(d['link']).query)['$filter'][0]
+                                        for d in r['dados']))
 
     def test_uso_invalido_nao_escreve(self):
         self.cli('populacao', '--local', 'nome de cliente', codigo=2)

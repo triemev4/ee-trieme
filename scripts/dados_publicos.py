@@ -145,7 +145,9 @@ def reconsultar_texto(url, consulta, timeout=25):
         linhas, _ = linhas_sidra(resposta, consulta['tabela'], consulta['nome'])
     elif tipo == 'sgs':
         parametros = parse_qs(urlsplit(url).query)
-        data = parametros.get('dataInicial', [None])[0]
+        inicio = parametros.get('dataInicial', [None])[0]
+        fim = parametros.get('dataFinal', [None])[0]
+        data = inicio if inicio == fim else None
         linhas = linhas_sgs(resposta, consulta['serie'], consulta['nome'], consulta['unidade'], data)
     elif tipo == 'focus':
         linhas = linhas_focus(resposta)
@@ -206,7 +208,7 @@ class Consulta:
             indice.append(reg)
         reg.update(status='ok', http=200, arquivo=arquivos[0], partes=arquivos, caracteres=len(texto),
                    titulo='Consulta de base pública', coletado_em=quando, motivo='', webfetch=False,
-                   api=consulta)
+                   api={**consulta, 'url': url})
         for linha in linhas:
             linha.update(item=self.args.item or self.args.receita, papel=self.args.papel,
                          link=url, tipo_fonte='oficial', tipo_valor=consulta.get('tipo_valor', 'observado'),
@@ -224,18 +226,24 @@ class Consulta:
         gravar_json(caminho, indice)
 
     def sidra(self, tabela, variavel, periodo='-1', classificacao='', tipo_valor='observado'):
-        url = f'{self.ibge}/api/v3/agregados/{tabela}/periodos/{periodo}/variaveis/{variavel}'
+        base = f'{self.ibge}/api/v3/agregados/{tabela}/periodos/'
         parametros = {'localidades': local_sidra(self.args.local)}
         if classificacao:
             parametros['classificacao'] = classificacao
-        url += '?' + urlencode(parametros, quote_via=quote)
+        sufixo = f'/variaveis/{variavel}?' + urlencode(parametros, quote_via=quote)
+        url = base + quote(periodo) + sufixo
         self.dados['consultas']['api'] += 1
         try:
             meta = self.obter(f'{self.ibge}/api/v3/agregados/{tabela}/metadados', cache=True)
             resposta = self.obter(url)
             linhas, ausentes = linhas_sidra(resposta, tabela, meta.get('pesquisa', meta['nome']))
-            self.registrar(url, linhas, {'tipo': 'sidra', 'tabela': tabela,
-                                        'nome': meta.get('pesquisa', meta['nome']), 'tipo_valor': tipo_valor})
+            link = url
+            if periodo.startswith('-') and linhas:
+                codigos = sorted({p for v in resposta for r in v.get('resultados', [])
+                                  for serie in r.get('series', []) for p in serie.get('serie', {})})
+                link = base + quote('|'.join(codigos)) + sufixo
+            self.registrar(link, linhas, {'tipo': 'sidra', 'tabela': tabela,
+                                         'nome': meta.get('pesquisa', meta['nome']), 'tipo_valor': tipo_valor})
             for motivo in ausentes:
                 self.tentativa(url, motivo)
             if not linhas and not ausentes:
@@ -292,37 +300,46 @@ class Consulta:
 
     def sgs(self, serie, do_dia=False):
         base = os.environ.get('EE_BCB_SGS_BASE', 'https://api.bcb.gov.br').rstrip('/')
-        url = f'{base}/dados/serie/bcdata.sgs.{serie}/dados'
+        caminho = f'{base}/dados/serie/bcdata.sgs.{serie}/dados'
+
+        def por_data(inicio, fim):
+            return caminho + '?' + urlencode({'formato': 'json', 'dataInicial': inicio, 'dataFinal': fim},
+                                             quote_via=quote)
+
         hoje = datetime.now().strftime('%d/%m/%Y')
-        if do_dia:
-            url += '?' + urlencode({'formato': 'json', 'dataInicial': hoje, 'dataFinal': hoje}, quote_via=quote)
-        else:
-            url += f'/ultimos/{self.args.ultimos}?formato=json'
+        url = por_data(hoje, hoje) if do_dia else f'{caminho}/ultimos/{self.args.ultimos}?formato=json'
         self.dados['consultas']['api'] += 1
         try:
             resposta = self.obter(url)
             nome, unidade = SERIES.get(serie, (f'Série SGS {serie}', 'unidade da série'))
             linhas = linhas_sgs(resposta, serie, nome, unidade, hoje if do_dia else None)
-            self.registrar(url, linhas, {'tipo': 'sgs', 'serie': serie, 'nome': nome, 'unidade': unidade})
-            if not linhas:
+            if linhas:
+                link = por_data(linhas[0]['periodo'], linhas[-1]['periodo'])
+                self.registrar(link, linhas, {'tipo': 'sgs', 'serie': serie, 'nome': nome, 'unidade': unidade})
+            else:
                 self.tentativa(url, 'A base não devolveu valores para a data pedida.')
         except Exception as erro:
             self.tentativa(url, str(erro), 'falhou')
 
     def focus(self):
         base = os.environ.get('EE_BCB_OLINDA_BASE', 'https://olinda.bcb.gov.br').rstrip('/')
+        caminho = base + '/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?'
         for indicador in ('IPCA', 'PIB Total', 'Selic', 'Câmbio'):
             for ano in (datetime.now().year, datetime.now().year + 1):
-                query = {'$filter': f"Indicador eq '{indicador}' and DataReferencia eq '{ano}' and baseCalculo eq 0",
+                filtro = f"Indicador eq '{indicador}' and DataReferencia eq '{ano}' and baseCalculo eq 0"
+                query = {'$filter': filtro,
                          '$top': '1', '$orderby': 'Data desc', '$format': 'json'}
-                url = base + '/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?'
-                url += urlencode(query, quote_via=quote)
+                url = caminho + urlencode(query, quote_via=quote)
                 self.dados['consultas']['api'] += 1
                 try:
                     resposta = self.obter(url)
                     linhas = linhas_focus(resposta)
-                    self.registrar(url, linhas, {'tipo': 'focus', 'tipo_valor': 'estimativa'})
-                    if not linhas:
+                    if linhas:
+                        data = next(d['Data'] for d in resposta['value'] if d.get('baseCalculo') == 0)
+                        filtro_fixo = filtro + f" and Data eq '{data}'"
+                        link = caminho + urlencode({'$filter': filtro_fixo, '$format': 'json'}, quote_via=quote)
+                        self.registrar(link, linhas, {'tipo': 'focus', 'tipo_valor': 'estimativa'})
+                    else:
                         self.tentativa(url, 'A base não devolveu expectativas na base 0.')
                 except Exception as erro:
                     self.tentativa(url, str(erro), 'falhou')

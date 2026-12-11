@@ -1,8 +1,10 @@
 """Provas de integração da conferência e da preparação da Pesquisa de Mercado."""
 from contextlib import redirect_stdout
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -11,6 +13,7 @@ from threading import Thread
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from urllib.parse import parse_qs, unquote, urlsplit
 
 RAIZ = Path(__file__).resolve().parents[1]
 SCRIPTS = RAIZ / 'scripts'
@@ -206,6 +209,111 @@ class PortaoPesquisa(unittest.TestCase):
                                          encoding='utf-8')
                     self.assertEqual(checar_fontes.conferir(self.html, modo, coleta, numeros_ficha=[])['status'],
                                      status)
+
+    def conferir_periodo_fixo(self, argumentos, responder, valores):
+        estado = 'coleta'
+
+        class Fonte(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                corpo = json.dumps(responder(urlsplit(self.path), estado)).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(corpo)
+
+        coleta = self.fonte / 'coleta'
+        saida = self.fonte / 'camada.script.json'
+        indice = coleta / 'indice.json'
+        with ThreadingHTTPServer(('127.0.0.1', 0), Fonte) as servidor:
+            thread = Thread(target=servidor.serve_forever, daemon=True)
+            thread.start()
+            try:
+                base = f'http://127.0.0.1:{servidor.server_port}'
+                env = dict(os.environ, EE_IBGE_BASE=base, EE_BCB_SGS_BASE=base, EE_BCB_OLINDA_BASE=base)
+                comando = [sys.executable, '-B', str(SCRIPTS / 'dados_publicos.py'), *argumentos,
+                           '--coleta', str(coleta), '--saida', str(saida)]
+                for _ in range(2):
+                    r = subprocess.run(comando, env=env, capture_output=True, encoding='utf-8', timeout=25)
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                dados = json.loads(saida.read_text(encoding='utf-8'))['dados']
+                self.assertEqual([d['valor'] for d in dados], valores)
+                registros = json.loads(indice.read_text(encoding='utf-8'))
+                self.assertEqual(len(registros), 1)
+                self.assertEqual({d['link'] for d in dados}, {registros[0]['url']})
+                numeros = ' e '.join(valores)
+                self.html.write_text(f'<section><div class="eyebrow">01 · Mercado</div><p>{numeros}</p>'
+                                     f'<div class="fonte-rodape"><a href="{dados[0]["link"]}">Fonte</a></div>'
+                                     '</section>', encoding='utf-8')
+                with redirect_stdout(StringIO()):
+                    estado = 'publicação nova'
+                    resultado = checar_fontes.conferir(self.html, 'online', coleta)
+                    self.assertEqual(resultado['status'], 'aprovada', resultado['erros'])
+                    estado = 'correção do período'
+                    resultado = checar_fontes.conferir(self.html, 'online', coleta)
+                    self.assertEqual(resultado['status'], 'reprovada')
+                    self.assertTrue(any('a página mudou desde a coleta' in erro for erro in resultado['erros']))
+                    self.assertEqual(checar_fontes.conferir(self.html, 'congeladas', coleta)['status'], 'aprovada')
+            finally:
+                servidor.shutdown()
+                thread.join()
+
+    def test_sgs_reabre_as_duas_observacoes_do_intervalo_coletado(self):
+        antiga = [{'data': '09/12/2026', 'valor': '5.43'}, {'data': '10/12/2026', 'valor': '5.45'}]
+
+        def responder(url, estado):
+            consulta = parse_qs(url.query)
+            fixo = consulta.get('dataInicial') == ['09/12/2026'] and consulta.get('dataFinal') == ['10/12/2026']
+            if estado == 'coleta' or (fixo and estado == 'publicação nova'):
+                return antiga
+            if fixo:
+                return [antiga[0], {**antiga[1], 'valor': '7.11'}]
+            return [antiga[1], {'data': '11/12/2026', 'valor': '7.13'}]
+
+        self.conferir_periodo_fixo(['sgs', '--serie', '1', '--ultimos', '2'], responder, ['5,43', '5,45'])
+
+    def test_ibge_reabre_os_periodos_da_coleta_de_um_e_de_tres_anos(self):
+        for quantidade in (1, 3):
+            with self.subTest(quantidade=quantidade):
+                self.fonte = self.pasta / f'ibge-{quantidade}'
+                antiga = dict(list({'2021': '1111.01', '2022': '2222.02', '2023': '3333.03'}.items())[-quantidade:])
+
+                def responder(url, estado):
+                    if url.path.endswith('/metadados'):
+                        return {'nome': 'Receita', 'pesquisa': 'Pesquisa de exemplo'}
+                    fixo = unquote(url.path).split('/')[6] == '|'.join(antiga)
+                    observacoes = antiga
+                    if fixo and estado == 'correção do período':
+                        observacoes = {**antiga, '2023': '4444.04'}
+                    elif not fixo and estado != 'coleta':
+                        observacoes = {**dict(list(antiga.items())[1:]), '2024': '5555.05'}
+                    return [{'id': '37', 'variavel': 'Produto interno bruto', 'unidade': 'Reais',
+                             'resultados': [{'series': [{'localidade': {'id': '41', 'nome': 'Paraná'},
+                                                        'serie': observacoes}]}]}]
+
+                self.conferir_periodo_fixo(['sidra', '--tabela', '5938', '--variavel', '37', '--local', 'UF:PR',
+                                            f'--periodo=-{quantidade}'],
+                                           responder, [v.replace('.', ',') for v in antiga.values()])
+
+    def test_focus_reabre_a_data_da_pesquisa_coletada(self):
+        ano = str(datetime.now().year)
+        antiga = {'Indicador': 'IPCA', 'DataReferencia': ano, 'Data': '2026-12-04',
+                  'baseCalculo': 0, 'Mediana': '4.32'}
+
+        def responder(url, estado):
+            filtro = parse_qs(url.query)['$filter'][0]
+            if not filtro.startswith(f"Indicador eq 'IPCA' and DataReferencia eq '{ano}' and baseCalculo eq 0"):
+                return {'value': []}
+            fixa = "and Data eq '2026-12-04'" in filtro
+            if estado == 'coleta' or (fixa and estado == 'publicação nova'):
+                return {'value': [antiga]}
+            if fixa:
+                return {'value': [{**antiga, 'Mediana': '4.35'}]}
+            return {'value': [{**antiga, 'Data': '2026-12-11', 'Mediana': '4.37'}]}
+
+        self.conferir_periodo_fixo(['macro', '--grupo', 'expectativas'], responder, ['4,32'])
 
     def test_reconfirma_o_valor_de_api_sem_confundir_com_periodo(self):
         coleta = self.fonte / 'coleta'
