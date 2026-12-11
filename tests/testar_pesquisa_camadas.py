@@ -206,12 +206,20 @@ class PesquisaCamadas(unittest.TestCase):
         caminho = self.pasta / 'leitura-teste.md'
         titulos = ('Achados', 'Número principal', 'Confronto com o cliente', 'A conta que vale fazer',
                    'Dado que não pode ficar de fora', 'E daí', 'O que falta')
+        # São 24 palavras nos títulos e 14 nas seções, incluindo os IDs.
         curto = '\n\n'.join(f'## {t}\nObservação (D01).' for t in titulos)
+
         def conferir(texto, codigo=0):
             caminho.write_text(texto, encoding='utf-8')
             return self.cli('leituras', '--semana', self.semana, '--conferir', caminho, codigo=codigo)
-        conferir(curto)
-        self.assertIn('350', conferir(curto + ' D01' * 350, 1).stderr)
+
+        for palavras in (500, 600):
+            with self.subTest(palavras=palavras):
+                resultado = conferir(curto + ' dado' * (palavras - 38))
+                self.assertIn(f'{palavras} palavras', resultado.stdout)
+        with self.subTest(palavras=601):
+            rejeitada = conferir(curto + ' dado' * (601 - 38), codigo=1)
+            self.assertIn('601 palavras incluindo títulos e IDs; limite de 600', rejeitada.stderr)
         self.assertIn('títulos', conferir(curto.replace('## E daí', '## Conclusão'), 1).stderr)
 
     def test_comparacao_requer_lista_e_expande_todas_as_receitas(self):

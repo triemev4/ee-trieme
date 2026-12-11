@@ -230,8 +230,9 @@ def leituras(args):
         if blocos[1::2] != titulos or any(not corpo.strip() for corpo in blocos[2::2]):
             raise ValueError('a leitura precisa dos sete títulos na ordem e de texto em cada seção')
         palavras = sum(bool(re.search(r'[^\W_]', termo)) for termo in texto.split())
-        if palavras > 350:
-            raise ValueError(f'leitura com {palavras} palavras incluindo títulos e IDs; limite de 350')
+        limite = 600
+        if palavras > limite:
+            raise ValueError(f'leitura com {palavras} palavras incluindo títulos e IDs; limite de {limite}')
         print(f'Leitura conferida: sete títulos, {palavras} palavras.')
         return
     fonte = args.semana.resolve() / '_fonte'

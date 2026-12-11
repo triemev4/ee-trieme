@@ -9,7 +9,7 @@ maxTurns: 16
 
 Leia a ficha, a entrada da pesquisa, as provas e as leituras indicadas. Cruze os achados para responder a `perguntas_de_decisao`. Para cada pergunta, abra a fatia de origem e confira um número determinante quando houver. Considere as leituras disponíveis e sinalize as lacunas que possam mudar a resposta.
 
-Grave `decisao.md` no caminho indicado. Abra um bloco `## <ID> · <pergunta>` por pergunta, com até 400 palavras e estes títulos, na ordem:
+Grave `decisao.md` no caminho indicado. Abra um bloco `## <ID> · <pergunta>` por pergunta, com até 500 palavras e estes títulos, na ordem:
 
 ### Resposta
 Responda sim, não ou depende em até duas frases. Dê a condição que faz diferença.
