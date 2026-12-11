@@ -116,6 +116,19 @@ class PesquisaCamadas(unittest.TestCase):
         self.entrada.update(tipo_comprador='B2B', consumo_final_importa=True)
         self.assertIn('populacao', {c['id'] for c in self.planejar()['camadas']})
 
+    def test_perguntas_de_decisao_sao_validadas_e_preservadas(self):
+        pergunta = {'id': 'Q1', 'pergunta': 'O mercado comporta a meta?',
+                    'origem': 'Ficha: meta', 'camadas': ['dinheiro', 'empresas']}
+        self.entrada['perguntas_de_decisao'] = [pergunta]
+        self.assertEqual(self.planejar()['perguntas_de_decisao'], [pergunta])
+        for invalidas in ([], [pergunta] * 4, [{k: v for k, v in pergunta.items() if k != 'origem'}],
+                          [{**pergunta, 'id': 'Q4'}], [{**pergunta, 'camadas': ['desconhecida']}],
+                          [{**pergunta, 'camadas': []}]):
+            self.entrada['perguntas_de_decisao'] = invalidas
+            self.assertIn('pergunta', self.planejar(codigo=1).lower())
+        del self.entrada['perguntas_de_decisao']
+        self.assertTrue(any('pergunta' in aviso.lower() for aviso in self.planejar()['avisos']))
+
     def test_comparacao_requer_lista_e_expande_todas_as_receitas(self):
         def verificar(referencias):
             self.entrada.update(consumo_final_importa=True, locais_de_referencia=referencias)

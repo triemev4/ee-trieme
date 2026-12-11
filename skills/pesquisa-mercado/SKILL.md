@@ -50,6 +50,8 @@ Leia a ficha e os blocos pertinentes do Kickoff. Grave `<semana>/_fonte/pesquisa
 
 Resolva os códigos públicos com `dados_publicos.py localidade --buscar "<praça>"` e `cnae --buscar "<atividade>"`. Use `BR`, `REGIAO:S`, `UF:SC` ou `MUN:<código>`. Cite cada concorrente como ouvido, em `nome` e `origem` com horário. Transforme afirmações sobre mercado, comprador, preço e concorrentes em hipóteses com `id`, `afirmacao`, `origem` e `camada`. Use o assunto de mercado sem o nome do cliente. Concorrente desconhecido, praça de preço ou mercado secundário entram nas perguntas de pesquisa. Use `camadas_fora` para camada que não se aplica ao caso e informe `id` e `motivo`.
 
+Inclua `perguntas_de_decisao`: uma a três perguntas com `id` (`Q1`, `Q2`, `Q3`), `pergunta`, `origem` (fala com horário ou campo da ficha) e `camadas` que ajudam a responder. Ligue a meta ao que o cliente acredita que a resolve ou à dúvida que ele trouxe. Por exemplo: "O que foi definido como sucesso fecha a meta? Sob quais condições?" ou "O recorte comporta a meta, ou é preciso abrir outro?". Mantenha o assunto de mercado sem nome do cliente.
+
 **Pronto quando:** o planejador lê a entrada, com códigos, recortes e hipóteses rastreáveis.
 
 ## 4. Coletar por camada

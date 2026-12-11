@@ -117,6 +117,27 @@ def planejar(args):
     conhecidas = {c['id']: c for c in config['camadas']}
     fora = {}
     avisos = []
+    perguntas = entrada.get('perguntas_de_decisao')
+    if 'perguntas_de_decisao' not in entrada:
+        perguntas = []
+        avisos.append('Entrada sem perguntas de decisão; o fluxo continua sem elas.')
+    else:
+        if not isinstance(perguntas, list) or not 1 <= len(perguntas) <= 3:
+            raise ValueError('perguntas de decisão: informe de uma a três perguntas')
+        ids_perguntas = set()
+        for pergunta in perguntas:
+            if not isinstance(pergunta, dict) or pergunta.get('id') not in ('Q1', 'Q2', 'Q3'):
+                raise ValueError('pergunta de decisão: id deve ser Q1, Q2 ou Q3')
+            if pergunta['id'] in ids_perguntas:
+                raise ValueError('pergunta de decisão: id repetido')
+            ids_perguntas.add(pergunta['id'])
+            if any(not isinstance(pergunta.get(k), str) or not pergunta[k].strip() for k in ('pergunta', 'origem')):
+                raise ValueError('pergunta de decisão precisa de pergunta e origem')
+            camadas_da_pergunta = pergunta.get('camadas')
+            if (not isinstance(camadas_da_pergunta, list) or not camadas_da_pergunta
+                    or any(not isinstance(c, str) or c not in conhecidas for c in camadas_da_pergunta)
+                    or len(set(camadas_da_pergunta)) != len(camadas_da_pergunta)):
+                raise ValueError('pergunta de decisão precisa de camadas conhecidas, sem repetição')
     for excluida in entrada.get('camadas_fora', []):
         ident = excluida['id']
         if ident not in conhecidas:
@@ -189,7 +210,7 @@ def planejar(args):
         camadas.append(camada)
     teto = {k: sum(orcamento_total(c['orcamento'])[k] for c in camadas if c['estado'] == 'prevista')
             for k in ('buscas', 'aberturas', 'coletas')}
-    plano = {'esquema_plano': 1, 'estado': config['estado'], 'minimos': config['minimos'],
+    plano = {'esquema_plano': 1, 'perguntas_de_decisao': perguntas, 'estado': config['estado'], 'minimos': config['minimos'],
              'camadas': camadas, 'orcamento_total': teto, 'avisos': avisos}
     gravar_json(fonte / 'plano-pesquisa.json', plano)
     print(f"Plano: {len(selecionadas)} camadas. Teto: {teto['buscas']} buscas, {teto['aberturas']} aberturas, {teto['coletas']} coletas.")
