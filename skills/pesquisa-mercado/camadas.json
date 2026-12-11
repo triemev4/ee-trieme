@@ -7,6 +7,21 @@
     "Tendências": "referencias",
     "Preço e margem": "preco"
   },
+  "telas_de_camada": {
+    "maximo": 6,
+    "por_secao": 2,
+    "lugares": {
+      "macro": {"secao": "01", "nome": "A economia que mexe na venda"},
+      "populacao": {"secao": "01", "nome": "A praça"},
+      "dinheiro": {"secao": "01", "nome": "O mercado em dinheiro"},
+      "referencias": {"secao": "01", "nome": "O que está mudando"},
+      "regulacao": {"secao": "01", "nome": "A regra do setor"},
+      "empresas": {"secao": "02", "nome": "Onde estão os compradores"},
+      "concorrentes": {"secao": "04", "nome": "Substitutos"},
+      "preco": {"secao": "04", "nome": "Preços publicados"},
+      "comprador": {"secao": "06", "nome": "Como o comprador procura"}
+    }
+  },
   "campos_do_deck": {
     "tam_compradores": ["empresas.compradores_comparacao", "populacao.habitantes"],
     "sam_compradores": ["empresas.compradores_recorte", "populacao.habitantes"],

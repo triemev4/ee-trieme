@@ -30,6 +30,7 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 
 ## B4 · O esqueleto é o teto
 - A sequência do esqueleto dá a ordem e o máximo de telas, cada uma com o nome fixo. Tela "(opcional)" entra quando o caso pede. Tela nova entra só no lugar de outra, dizendo qual sai. (o verificador confere)
+- Na Semana 2, uma tela de camada de pesquisa entra dentro da seção sem retirar outra, até o teto do esqueleto e com dado de fora que muda uma decisão.
 - Todo pilar permanece coberto. Cada lacuna aparece uma vez na apresentação; tópico sem achado próprio fica no DOCX, com fonte, limite e verificação. Na S2 use `so_docx: true`; nos moldes S3–S5, `opcionais.tela-NN: false` e conteúdo no detalhe. Preserve ponte, capa e fechamento/plano.
 - Condense na escrita ou na revisão única, registrando destino no JSON/índice do detalhe. O ensaio pode sugerir condensação; aprovação e envio continuam com o consultor.
 

@@ -349,12 +349,17 @@ def regua_deck(caminho, conteudo, respondidos):
     fontes_tela = {t.get('eyebrow', ''): [f[2] for f in t.get('fontes', [])
                                          if isinstance(f, list) and len(f) >= 3 and str(f[2]).startswith(('http://', 'https://'))]
                    for t in telas if not t.get('so_docx')}
+    camadas_por_titulo = {t['eyebrow']: t['tela_de_camada'] for t in telas
+                         if t.get('eyebrow') and t.get('tela_de_camada') and not t.get('so_docx')}
     textos, todas_urls, sem_fonte = [], [], []
+    camadas_com_tela = []
     avisos = 0
     for titulo, corpo in zip(partes[1::2], partes[2::2]):
         titulo = titulo.strip()
         if any(titulo == t or titulo.startswith(t + ' · ') for t in titulos_detalhe if t):
             continue
+        camadas_com_tela.extend(camada for t, camada in camadas_por_titulo.items()
+                                if titulo == t or titulo.startswith(t + ' · '))
         separacao = re.split(r'^[ \t]*(?:RODAPÉ|LINKS|FONTES):', corpo, maxsplit=1, flags=re.M | re.I)
         urls = urls_no_texto(separacao[1]) if len(separacao) == 2 else []
         urls.extend(url for campo, links in fontes_tela.items()
@@ -370,7 +375,9 @@ def regua_deck(caminho, conteudo, respondidos):
               if any(valor_em_tela(linha, texto) for linha in linhas for texto in textos)]
     return {'itens_no_deck': usados, 'uso_no_deck': len(usados) / len(respondidos) if respondidos else 0,
             'telas_sem_fonte': sem_fonte, 'sites_diferentes': len(sites(todas_urls)),
-            'avisos_falta_dado': avisos, 'total_telas': len(textos)}
+            'avisos_falta_dado': avisos, 'total_telas': len(textos),
+            'telas_de_camada': len(camadas_com_tela),
+            'camadas_com_tela': list(dict.fromkeys(camadas_com_tela))}
 
 
 def tentativas_validas(fonte, tentativas, camadas):

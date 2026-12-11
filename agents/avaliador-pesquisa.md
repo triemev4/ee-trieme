@@ -39,6 +39,7 @@ Marque cada um com sim ou não e, no sim, a tela e o trecho. Um defeito marcado 
 | D16 | Fala do cliente repetida como fato quando a pesquisa traz dado que confirma ou contradiz a afirmação | 6 |
 | D17 | Dado coletado que muda a decisão ficou fora da tela e do detalhe sem motivo | 6 |
 | D18 | Preço, oferta, nota ou presença digital do concorrente adiados para visita, reunião ou pergunta sem tentativa registrada | 6 |
+| D19 | Tela de camada de pesquisa que não muda a decisão. O "E daí?" repete o dado ou deixa de ligá-lo a uma decisão, risco ou prioridade do cliente | 6 |
 
 ## Os 6 critérios
 
@@ -68,7 +69,7 @@ Marque cada um com sim ou não e, no sim, a tela e o trecho. Um defeito marcado 
 - 5: o plano repete os títulos das telas.
 
 **6. Profundidade.** As camadas trazem informação suficiente para a decisão?
-- 9: toda camada prevista tem dado externo ou estimativa rotulada. Os principais números têm duas fontes e o mercado em R$ tem duas contas, ou o limite está explícito. O dado confronta as afirmações do cliente. Concorrentes têm porte, presença digital, reputação e preço publicado, ou tentativas registradas. Cada lacuna diz o que foi tentado e o que destrava.
+- 9: toda camada prevista tem dado externo ou estimativa rotulada. Dado de camada que muda a decisão chega a uma tela, respeitando o teto. Os principais números têm duas fontes e o mercado em R$ tem duas contas, ou o limite está explícito. O dado confronta as afirmações do cliente. Concorrentes têm porte, presença digital, reputação e preço publicado, ou tentativas registradas. Cada lacuna diz o que foi tentado e o que destrava.
 - 7: uma camada depende só do Kickoff, havia parcelas para estimar ou um dado público ficou para a visita.
 - 5: o deck reconta o Kickoff com poucos dados de fora.
 

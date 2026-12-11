@@ -69,6 +69,7 @@
  "telas": [
   {
    "eyebrow": "01 · Análise de mercado",
+   "_outros_lugares": "PREENCHER: macro (A economia que mexe na venda), referencias (O que está mudando) e regulacao (A regra do setor) podem substituir um dos exemplos da seção 01. Use no máximo duas telas de camada nesta seção.",
    "_dados_da_pesquisa": "Preencha as três células e barras com população, dinheiro e preço. Cenário usa macro e referências em até três fatos pertinentes. Regulação vem da camada regulação.",
    "h2": "PREENCHER: leitura clara do cenário e do preço comparável, sem exceder a evidência",
    "amarra": {
@@ -134,6 +135,68 @@
     }
    ],
    "_regulacao": "Quando pertinente, acrescentar regulacao:[{regra,fonte,efeito}]. Dizer o que a regra permite/proíbe na venda e comunicação; ausência de dado não comprova ausência de regulação."
+  },
+  {
+   "eyebrow": "01 · A praça",
+   "tela_de_camada": "populacao",
+   "_dados_da_pesquisa": "PREENCHER: use populacao (praças e dimensão da demanda). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
+  },
+  {
+   "eyebrow": "01 · O mercado em dinheiro",
+   "tela_de_camada": "dinheiro",
+   "_dados_da_pesquisa": "PREENCHER: use dinheiro (mercado em reais e limites do recorte). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
   },
   {
    "eyebrow": "02 · Tamanho do mercado (TAM, SAM e SOM)",
@@ -217,6 +280,37 @@
    },
    "mercado_limita": "PREENCHER: limita, não limita ou depende de qual evidência, com fundamento",
   "_leitura_meta": "A leitura da meta tem uma única casa: leitura_meta. Com meta_declarada:true, informar participação da meta no SAM em dinheiro e/ou compradores, número e dono de cada um. Sem meta, a geração pergunta resultado e prazo, sem inventar meta."
+  },
+  {
+   "eyebrow": "02 · Onde estão os compradores",
+   "tela_de_camada": "empresas",
+   "_dados_da_pesquisa": "PREENCHER: use empresas (distribuição dos compradores por praça). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
   },
   {
    "eyebrow": "03 · Camadas e papéis",
@@ -322,6 +416,68 @@
    }
   },
   {
+   "eyebrow": "04 · Substitutos",
+   "tela_de_camada": "concorrentes",
+   "_dados_da_pesquisa": "PREENCHER: use concorrentes (alternativa que o comprador tem e seu custo comparável). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
+  },
+  {
+   "eyebrow": "04 · Preços publicados",
+   "tela_de_camada": "preco",
+   "_dados_da_pesquisa": "PREENCHER: use preco (preços por unidade, período, praça e condição). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
+  },
+  {
    "eyebrow": "05 · Forças, Fraquezas, Oportunidades e Ameaças (SWOT)",
    "_dados_da_pesquisa": "Oportunidades e ameaças vêm de referencias.movimentos, macro e concorrentes.descoberta.",
    "h2": "PREENCHER: título em frase completa com o achado do SWOT. Título: não diz mais que os rótulos da tela; mantém o mesmo recorte e o mesmo tipo (hipótese continua hipótese). Ruim: “A fila faz o cliente sair”, com o rótulo “cancelamentos registrados em 2025”. Bom: “Os cancelamentos registrados em 2025 somam 120; a causa ainda é hipótese”.",
@@ -423,6 +579,37 @@
     "usa": "PREENCHER: usuário e origem"
    },
    "_comite": "Obrigatório para B2B/B2G. Sem nome conhecido, explicitar papel pendente, quem verifica e quando; nunca inventar pessoa. B2C pode remover este campo."
+  },
+  {
+   "eyebrow": "06 · Como o comprador procura",
+   "tela_de_camada": "comprador",
+   "_dados_da_pesquisa": "PREENCHER: use comprador (termos, canais e critérios de procura com fonte). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
   },
   {
    "eyebrow": "08 · Onde concentrar",

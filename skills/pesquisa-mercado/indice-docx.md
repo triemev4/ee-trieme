@@ -1,6 +1,6 @@
 # Índice do DOCX · Detalhe para consulta
 
-O HTML mostra as telas do esqueleto (10, ou 11 com a opcional). O fundamento que não cabe nelas vai para telas `"so_docx": true` do `conteudo.json`. A abertura também usa `"abertura_docx": true`: o gerador a coloca após a capa, antes da ponte, sem repeti-la no detalhe. As demais seções exclusivas vêm depois da apresentação, sob "Detalhe para consulta"; não contam nas telas HTML.
+O HTML mostra as telas principais do esqueleto (10, ou 11 com a opcional) e até seis telas de camada de pesquisa. O fundamento que não cabe nelas vai para telas `"so_docx": true` do `conteudo.json`. A abertura também usa `"abertura_docx": true`: o gerador a coloca após a capa, antes da ponte, sem repeti-la no detalhe. As demais seções exclusivas vêm depois da apresentação, sob "Detalhe para consulta"; não contam nas telas HTML.
 
 ## Regras do detalhe
 

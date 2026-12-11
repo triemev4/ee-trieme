@@ -45,6 +45,20 @@ O TOWS (quatro cruzamentos) e o detalhe dos concorrentes vão para o DOCX. Abert
 | 08 · Onde concentrar | `onde_concentrar` | Comparações de praça em `praca_comparada`, `onde_estao` e `por_regiao`. |
 
 Escolha números que pesam na decisão e mostre a comparação inteira no detalhe.
+Quando a comparação mudar a decisão, use 02 · Onde estão os compradores ou, em B2C, 01 · A praça para a leitura principal.
+
+## Telas de camada
+
+Uma tela de camada de pesquisa mostra dado externo que muda uma decisão deste cliente. Use até seis no deck, duas por seção e uma por camada. Coloque-a depois da tela principal da sua seção e antes da principal seguinte. Repita o número da seção no eyebrow e escreva a conclusão no título. Use uma tabela curta ou até três células, com o limite de palavras de B5. Termine com `e_dai` em até duas frases, ligando o dado a uma decisão, risco ou prioridade. Fonte com link no rodapé e rótulo quando for estimativa. A faixa `amarra` fica nas telas principais.
+
+| Seção | Camada e eyebrow |
+|---|---|
+| 01 | `macro`, A economia que mexe na venda; `populacao`, A praça; `dinheiro`, O mercado em dinheiro; `referencias`, O que está mudando; `regulacao`, A regra do setor |
+| 02 | `empresas`, Onde estão os compradores |
+| 04 | `concorrentes`, Substitutos; `preco`, Preços publicados |
+| 06 | `comprador`, Como o comprador procura |
+
+Registre a camada em `tela_de_camada`. Dados que não mudam a decisão ficam no detalhe. A tabela completa de macroeconomia vai para o DOCX, e a principal 01 mantém até três fatos no cenário.
 
 ## Regras desta semana
 

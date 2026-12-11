@@ -140,7 +140,7 @@ def ler_esqueleto(semana):
     if not achados:
         return None
     telas, dentro, col = [], False, 1
-    for ln in io.open(achados[0], encoding="utf-8").read().splitlines():
+    for ln in achados[0].read_text(encoding="utf-8").splitlines():
         ln = ln.strip()
         if ln.startswith("## "):
             dentro = sem_acento(ln).startswith("## sequencia de telas")
@@ -167,8 +167,12 @@ def palavra_em_comum(a, b):
     return any(x == y or (len(x) >= 5 and len(y) >= 5 and x[:5] == y[:5]) for x in a for y in b)
 
 
-def e_continuacao(sec):
-    return "continuacao" in sem_acento(nome_da_tela(sec))
+def e_tela_de_camada(sec):
+    return pos_classe(sec.partition(">")[0], "tela-camada") is not None
+
+
+def e_continuacao(sec, semana=None):
+    return (semana == 2 and e_tela_de_camada(sec)) or "continuacao" in sem_acento(nome_da_tela(sec))
 
 
 def fora_de_ordem(secs, marcadores):
@@ -271,9 +275,10 @@ def conferir_sequencia(s, secs):
         if not capas or capas[0]+1 >= len(secs) or not sem_acento(nome_sem_numero(secs[capas[0]+1])).startswith(sem_acento(base)):
             erros.append(f"B4 · '{base}' precisa vir logo após a capa, com leitura qualitativa quando não há meta numérica")
     # eyebrows numerados: ordem crescente, sem repetir número (a tela que continua não conta)
+    logicas = [sec for sec in secs if not e_continuacao(sec, s)]
     nums = []
-    for sec in secs:
-        m = None if e_continuacao(sec) else re.match(r"(\d{2}) · ", nome_da_tela(sec))
+    for sec in logicas:
+        m = re.match(r"(\d{2}) · ", nome_da_tela(sec))
         if m:
             nums.append(int(m.group(1)))
     repetidos = sorted({n for n in nums if nums.count(n) > 1})
@@ -297,17 +302,16 @@ def conferir_sequencia(s, secs):
     if telas is None:
         avisos.append(f"B4 · esqueleto da Semana {s} não encontrado em {RAIZ_PACOTE / 'skills' / 'estruturacao-estrategica' / 'esqueleto'}: sequência não conferida")
         return erros, avisos
-    logicas = [x for x in secs if not e_continuacao(x)]
     n_opc = sum(1 for _, o in telas if o)
     if len(logicas) > len(telas):
         erros.append(f"B4 · {len(logicas)} telas lógicas (sem contar continuação) e o esqueleto da Semana {s} permite até {len(telas)}"
                      + (f", contando {n_opc} opcional(is)" if n_opc else "") + ": há tela a mais ou fundida fora do esqueleto")
     das_telas = [palavras_significativas(t) for t, _ in telas]
     fora_da_lista = []
-    for sec in secs:
+    for sec in logicas:
         nome = nome_da_tela(sec)
         m = re.match(r"\d{2} · (.*)", nome)
-        if m and not e_continuacao(sec):
+        if m:
             pal = palavras_significativas(m.group(1))
             if pal and not any(palavra_em_comum(pal, p) for p in das_telas):
                 fora_da_lista.append(nome)
@@ -806,9 +810,10 @@ def _main():
             ruins = nomes_na_ordem(ponte_txt)
             if ruins:
                 erros.append("B10 · .bridge-track sem os 5 nomes oficiais na ordem (faltam ou fora de ordem: " + "; ".join(ruins) + ")")
-    # B3 · faixa de amarração em toda tela numerada de conteúdo (Semanas 2 a 5)
+    # B3 · faixa de amarração nas telas numeradas principais (Semanas 2 a 5)
     if s >= 2:
-        numeradas = [x for x in secs if re.search(r'class="eyebrow[^"]*">\d{2} · ', x)]
+        numeradas = [x for x in secs if re.search(r'class="eyebrow[^"]*">\d{2} · ', x)
+                     and not (s == 2 and e_tela_de_camada(x))]
         sem_amarra = [nome_da_tela(x) for x in numeradas if 'class="amarra' not in x]
         if sem_amarra:
             erros.append("B3 · telas sem a faixa de amarração (pilar · dor · para o cliente): " + "; ".join(sem_amarra))
