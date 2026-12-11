@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "calcular.py"
@@ -55,6 +56,133 @@ class ContasTest(unittest.TestCase):
 
     def numeros(self, resultado):
         return {linha["dado"]: linha["valor"] for linha in resultado["resultados"]}
+
+    def estimativa(self, degrau=3):
+        return {'dado': 'Mercado fictício', 'formula': 'a', 'unidade': 'R$', 'decisivo': 'sim',
+                'usado_em': 'S2', 'estimativa': {'degrau': degrau, 'teste': 'Conferir uma amostra de compras',
+                                               'substitui_quando': 'Chegar gasto observado',
+                                               'cobre': ['dinheiro.mercado_recorte']},
+                'entradas': {'a': {'valor': '20', 'unidade': 'R$',
+                                  'origem': 'premissa: consultoria (proposta), 30/11/2026',
+                                  'fundamento': 'Referência pública de uma praça vizinha', 'piso': '10', 'teto': '30'}}}
+
+    def test_premissa_proposta_fica_a_vista_e_so_conferido_confirma(self):
+        conta = self.estimativa()
+        for estado in ('proposta', 'proposto'):
+            with self.subTest(estado=estado):
+                conta['entradas']['a']['origem'] = f'premissa: consultoria ({estado}), 30/11/2026'
+                r = self.cli(self.json('contas.json', {'contas': [conta]}))['resultados'][0]
+                self.assertEqual(r['premissas_propostas'], ['a'])
+                self.assertEqual(r['estimativa']['rotulo'], 'estimativa V4')
+                self.assertIn('estimativa V4 (degrau 3)', self.ficha_texto())
+                self.assertIn('[premissa proposta: a]', self.ficha_texto())
+        conta['entradas']['a']['conferido'] = 'Consultor fictício, 30/11/2026'
+        r = self.cli(self.json('contas.json', {'contas': [conta]}))['resultados'][0]
+        self.assertFalse(r.get('premissas_propostas'))
+        self.assertNotIn('[premissa proposta:', r['fonte'])
+        self.assertNotIn('[premissa proposta:', self.ficha_texto())
+
+    def test_conta_com_premissa_proposta_sem_bloco_continua_calculando(self):
+        conta = self.estimativa()
+        del conta['estimativa']
+        conta['entradas']['a'].pop('fundamento')
+        conta['entradas']['a'].pop('piso')
+        conta['entradas']['a'].pop('teto')
+        r = self.cli(self.json('contas.json', {'contas': [conta]}))['resultados'][0]
+        self.assertEqual(r['valor_num'], '20')
+        self.assertEqual(r['premissas_propostas'], ['a'])
+        self.assertNotIn('estimativa', r)
+
+    def test_estimativa_valida_metodo_estado_fundamento_e_faixa(self):
+        casos = []
+        c = self.estimativa(2)
+        casos.append((c, 'degrau 2 não aceita premissa: use o degrau 3'))
+        for campo in ('teste', 'substitui_quando'):
+            c = self.estimativa()
+            c['estimativa'].pop(campo)
+            casos.append((c, 'estimativa de degrau 3 precisa de'))
+            c = self.estimativa()
+            c['estimativa'][campo] = None
+            casos.append((c, 'estimativa de degrau 3 precisa de'))
+        c = self.estimativa()
+        c['entradas']['a']['origem'] = 'premissa: consultoria, 30/11/2026'
+        casos.append((c, 'diga o estado da premissa: (proposta)'))
+        c = self.estimativa()
+        c['entradas']['a'].pop('fundamento')
+        casos.append((c, 'premissa proposta sem `fundamento`'))
+        c = self.estimativa()
+        c['entradas']['a']['fundamento'] = None
+        casos.append((c, 'premissa proposta sem `fundamento`'))
+        for campo in ('piso', 'teto'):
+            c = self.estimativa()
+            c['entradas']['a'].pop(campo)
+            casos.append((c, 'premissa proposta sem faixa'))
+        c = self.estimativa()
+        c['formula'] = 'a+b+c'
+        c['entradas'].update(b=deepcopy(c['entradas']['a']), c=deepcopy(c['entradas']['a']))
+        casos.append((c, 'mais de 2 premissas propostas'))
+        for conta, mensagem in casos:
+            with self.subTest(mensagem=mensagem):
+                self.assertIn(mensagem, self.cli(self.json('contas.json', {'contas': [conta]}), codigo=1))
+
+    def test_faixa_de_divisao_inclui_cantos_mistos(self):
+        conta = self.estimativa()
+        conta['formula'] = 'a/b'
+        conta['unidade'] = 'razão'
+        conta['entradas']['b'] = {'valor': '4', 'unidade': 'R$', 'origem': 'premissa: consultor, 30/11/2026',
+                                  'piso': '2', 'teto': '5'}
+        del conta['estimativa']
+        r = self.cli(self.json('contas.json', {'contas': [conta]}))['resultados'][0]
+        self.assertEqual(r['valor_num'], '5')
+        self.assertEqual((r['faixa']['piso_num'], r['faixa']['teto_num']), ('2', '15'))
+        self.assertIn('de 2 a 15', r['valor_faixa'])
+        self.assertIn('faixa: de 2 a 15', r['fonte'])
+
+    def test_faixa_invalida_e_quinta_entrada_sao_recusadas(self):
+        for piso, teto in [('21', '30'), ('10', '19')]:
+            c = self.estimativa()
+            del c['estimativa']
+            c['entradas']['a'].update(piso=piso, teto=teto)
+            texto = self.cli(self.json('contas.json', {'contas': [c]}), codigo=1)
+            self.assertIn("entrada 'a'", texto)
+            self.assertIn('piso', texto)
+        c = self.estimativa()
+        del c['estimativa']
+        c['entradas'] = {nome: deepcopy(c['entradas']['a']) for nome in 'abcde'}
+        c['formula'] = 'a+b+c+d+e'
+        self.assertIn('4 entradas com faixa', self.cli(self.json('contas.json', {'contas': [c]}), codigo=1))
+
+    def test_conta_antiga_preserva_resultado_e_campos(self):
+        c = self.estimativa()
+        del c['estimativa']
+        c['entradas']['a'] = {'valor': '20', 'unidade': 'R$', 'origem': 'premissa: consultor, 30/11/2026'}
+        r = self.cli(self.json('contas.json', {'contas': [c]}))['resultados'][0]
+        self.assertEqual(r['valor_num'], '20')
+        self.assertEqual(r['fonte'], 'Cálculo: a; a = R$ 20,00 (premissa: consultor, 30/11/2026) · 30/11/2026')
+        self.assertFalse({'faixa', 'estimativa', 'premissas_propostas'} & r.keys())
+        c['entradas']['a']['conferido'] = 'Consultor fictício, 30/11/2026'
+        r = self.cli(self.json('contas.json', {'contas': [c]}))['resultados'][0]
+        self.assertEqual(set(r['entradas']['a']), {'valor', 'unidade', 'origem'})
+
+    def test_dado_api_exige_valor_no_texto_reaberto(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import coletar_fontes as coletor
+        coleta = self.pasta / 'coleta'
+        coleta.mkdir()
+        url = 'https://example.invalid/base-publica'
+        arquivos = coletor.gravar(coleta, 'fonte', url, 'Fonte de teste', '', '2026-11-30', '',
+                                  'Valor observado | 25,50 | reais', 25000)
+        registro = {'url': url, 'status': 'ok', 'arquivo': arquivos[0], 'partes': arquivos}
+        registro['procurar'] = coletor.aplicar_procurar(coleta, registro, [{'id': 'D01', 'termo': '25,50'}])
+        self.json('coleta/indice.json', [registro])
+        dados = self.json('dados-pesquisa.json', {'dados': [{'id': 'D01', 'valor': '25,50', 'via': 'api',
+                                                          'link': url, 'prova': 'normal'}]})
+        conta = {'dado': 'Observação de teste', 'formula': 'a', 'unidade': 'R$',
+                 'entradas': {'a': {'valor': '25,50', 'unidade': 'R$', 'origem': 'dados-pesquisa.json#D01'}}}
+        entrada = self.json('contas.json', {'contas': [conta]})
+        self.assertEqual(self.cli(entrada, '--dados', dados, '--coleta', coleta)['resultados'][0]['valor_num'], '25.50')
+        (coleta / arquivos[0]).write_text('Texto alterado, valor removido.', encoding='utf-8')
+        self.assertIn('não tem mais o valor', self.cli(entrada, '--dados', dados, '--coleta', coleta, codigo=1))
 
     def ficha_texto(self):
         return self.ficha.read_text(encoding="utf-8")
