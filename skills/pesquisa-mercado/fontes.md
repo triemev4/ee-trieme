@@ -4,6 +4,14 @@ Toda estatística leva fonte e ano. Sem fonte, o número vira "estimativa V4" co
 
 ## Nível 1 · Fontes oficiais brasileiras (transversais)
 
+### Consultar por Python
+
+Use `python "${CLAUDE_PLUGIN_ROOT}/scripts/dados_publicos.py" <receita> --help`. `localidade --buscar`, `cnae --buscar` e `tabelas --buscar` resolvem códigos sem gastar busca na internet. `populacao`, `idade`, `renda`, `pib` e `empresas` consultam o IBGE. `macro` traz preços, atividade e expectativas do Banco Central. `sidra` e `sgs` aceitam outros códigos públicos.
+
+Receitas de dado recebem `--local` (BR, REGIAO:S, UF:SC ou MUN com código IBGE), `--coleta`, `--saida`, `--camada` e `--item`. `empresas` recebe também `--cnae`. Grave a saída própria do script em `_fonte/camadas/<id>.script.json` e a coleta em `_fonte/coleta/<id>/`. O comando acrescenta dados e tentativas sem duplicar linhas. O texto e o índice servem de prova ao calcular.
+
+As receitas mantêm os dígitos e as unidades da base. PIB municipal vem em mil reais. A renda média e mediana usa o Censo 2022, tabela 10295, que atende municípios e estados. O Focus usa a base 0, com respostas válidas nos últimos 30 dias, marcada como expectativa. Falha de base vira tentativa registrada. Use a reserva da camada para buscar o que faltou. Cache fica fora do plugin, em `--cache`, em `EE_CACHE_DADOS` ou na coleta. Nas buscas de códigos sem coleta, o padrão é a pasta temporária do sistema.
+
 - **IBGE:** PNAD Contínua, POF, Censo, PIA (indústria), PMS (serviços), PMC e PAC (comércio), Pesquisa Agrícola Municipal, LSPA
 - **Banco Central:** Focus, Boletim Regional, SGS (séries temporais)
 - **IPEA:** IPEAdata (indicadores macro e sociais)

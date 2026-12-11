@@ -1,0 +1,37 @@
+[
+  {
+    "id": "706",
+    "variavel": "Número de unidades locais",
+    "unidade": "Unidades",
+    "resultados": [
+      {
+        "classificacoes": [
+          {
+            "id": "12762",
+            "nome": "Classificação Nacional de Atividades Econômicas (CNAE 2.0)",
+            "categoria": {
+              "117440": "47.11-3 Comércio varejista de mercadorias em geral, com predominância de produtos alimentícios - hipermercados e supermercados"
+            }
+          }
+        ],
+        "series": [
+          {
+            "localidade": {
+              "id": "4106902",
+              "nivel": {
+                "id": "N6",
+                "nome": "Município"
+              },
+              "nome": "Curitiba (PR)"
+            },
+            "serie": {
+              "2022": "407",
+              "2023": "402",
+              "2024": "402"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

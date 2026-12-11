@@ -1,0 +1,31 @@
+{
+  "@odata.context": "https://was-p.bcnet.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata$metadata#ExpectativasMercadoAnuais",
+  "value": [
+    {
+      "Indicador": "IPCA",
+      "IndicadorDetalhe": null,
+      "Data": "2026-12-04",
+      "DataReferencia": "2027",
+      "Media": 5.2936,
+      "Mediana": 5.316,
+      "DesvioPadrao": 0.5687,
+      "Minimo": 3.5046,
+      "Maximo": 6.5002,
+      "numeroRespondentes": 142,
+      "baseCalculo": 0
+    },
+    {
+      "Indicador": "IPCA",
+      "IndicadorDetalhe": null,
+      "Data": "2026-12-04",
+      "DataReferencia": "2027",
+      "Media": 5.3127,
+      "Mediana": 5.3859,
+      "DesvioPadrao": 0.6001,
+      "Minimo": 3.5046,
+      "Maximo": 6.4795,
+      "numeroRespondentes": 100,
+      "baseCalculo": 1
+    }
+  ]
+}

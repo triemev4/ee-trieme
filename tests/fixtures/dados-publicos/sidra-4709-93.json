@@ -1,0 +1,27 @@
+[
+  {
+    "id": "93",
+    "variavel": "População residente",
+    "unidade": "Pessoas",
+    "resultados": [
+      {
+        "classificacoes": [],
+        "series": [
+          {
+            "localidade": {
+              "id": "4106902",
+              "nivel": {
+                "id": "N6",
+                "nome": "Município"
+              },
+              "nome": "Curitiba (PR)"
+            },
+            "serie": {
+              "2022": "1773718"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

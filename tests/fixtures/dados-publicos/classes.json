@@ -1,0 +1,21 @@
+[
+  {
+    "id": "47113",
+    "descricao": "COMÉRCIO VAREJISTA DE MERCADORIAS EM GERAL, COM PREDOMINÂNCIA DE PRODUTOS ALIMENTÍCIOS - HIPERMERCADOS E SUPERMERCADOS",
+    "grupo": {
+      "id": "471",
+      "descricao": "COMÉRCIO VAREJISTA NÃO-ESPECIALIZADO",
+      "divisao": {
+        "id": "47",
+        "descricao": "COMÉRCIO VAREJISTA",
+        "secao": {
+          "id": "G",
+          "descricao": "COMÉRCIO; REPARAÇÃO DE VEÍCULOS AUTOMOTORES E MOTOCICLETAS"
+        }
+      }
+    },
+    "observacoes": [
+      "Esta classe compreende - as atividades dos estabelecimentos comerciais com venda predominante de produtos alimentícios variados e que também oferecem uma gama variada de outras mercadorias, tais como utensílios domésticos, produtos de limpeza e higiene pessoal, roupas, ferragens, etc., com área de venda superior a 5000 metros quadrados para hipermercados e entre 300 e 5000 metros quadrados para supermercados"
+    ]
+  }
+]

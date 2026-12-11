@@ -1,0 +1,400 @@
+"""Consulta IBGE e Banco Central e registra cada valor na cadeia de prova da pesquisa.
+
+Uso: python dados_publicos.py <receita> --help
+Receitas de dados exigem --coleta e --saida, sempre fora do pacote.
+As bases podem ser substituídas por EE_IBGE_BASE, EE_BCB_SGS_BASE e EE_BCB_OLINDA_BASE.
+"""
+import sys
+sys.dont_write_bytecode = True
+import argparse
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+from urllib.parse import quote, urlencode
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import coletar_fontes as coletor
+
+REGIOES = {'N': '1', 'NE': '2', 'SE': '3', 'S': '4', 'CO': '5'}
+UFS = dict(zip('RO AC AM RR PA AP TO MA PI CE RN PB PE AL SE BA MG ES RJ SP PR SC RS MS MT GO DF'.split(),
+               '11 12 13 14 15 16 17 21 22 23 24 25 26 27 28 29 31 32 33 35 41 42 43 50 51 52 53'.split()))
+SIMBOLOS = {'X': 'valor sigiloso', '...': 'não disponível', '..': 'não se aplica'}
+SERIES = {'432': ('Meta Selic definida pelo Copom', '% a.a.'),
+          '13522': ('IPCA acumulado em 12 meses', '%'),
+          '1': ('Taxa de câmbio livre, dólar americano, venda', 'R$/US$'),
+          '7326': ('PIB, taxa de variação real no ano', '%'),
+          '24369': ('Taxa de desocupação, PNAD Contínua', '%')}
+
+
+def ler_json(caminho, padrao):
+    return json.loads(caminho.read_text(encoding='utf-8')) if caminho.exists() else padrao
+
+
+def gravar_json(caminho, dados):
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    temporario = caminho.with_suffix(caminho.suffix + '.tmp')
+    temporario.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding='utf-8')
+    temporario.replace(caminho)
+
+
+def local_sidra(texto):
+    por_nivel = {}
+    for local in texto.split(','):
+        local = local.strip().upper()
+        if local == 'BR':
+            nivel, codigo = 'N1', 'all'
+        elif local.startswith('UF:') and local[3:] in UFS:
+            nivel, codigo = 'N3', UFS[local[3:]]
+        elif local.startswith('REGIAO:') and local[7:] in REGIOES:
+            nivel, codigo = 'N2', REGIOES[local[7:]]
+        elif re.fullmatch(r'MUN:\d{7}', local):
+            nivel, codigo = 'N6', local[4:]
+        else:
+            raise ValueError(f'localidade inválida: {local}. Use BR, REGIAO:S, UF:SC ou MUN:4202404')
+        codigos = por_nivel.setdefault(nivel, [])
+        if codigo not in codigos:
+            codigos.append(codigo)
+    return '|'.join(f"{nivel}[{','.join(codigos)}]" for nivel, codigos in por_nivel.items())
+
+
+def valor_brasileiro(cru):
+    texto = str(cru).strip()
+    if texto in SIMBOLOS:
+        raise ValueError(SIMBOLOS[texto])
+    if texto == '-':
+        return '0'
+    valor = Decimal(texto.replace(',', '.'))
+    if not valor.is_finite():
+        raise ValueError('valor não finito')
+    return texto.replace('.', ',')
+
+
+def linhas_sidra(resposta, tabela, nome):
+    """Normaliza as séries, preservando uma linha e os dígitos de cada observação."""
+    linhas, ausentes = [], []
+    for variavel in resposta:
+        for resultado in variavel.get('resultados', []):
+            categorias = ', '.join(f"{c['id']}={k} ({v})" for c in resultado.get('classificacoes', [])
+                                   for k, v in c.get('categoria', {}).items())
+            for serie in resultado.get('series', []):
+                local = serie['localidade']
+                for periodo, cru in serie.get('serie', {}).items():
+                    contexto = (f"IBGE | tabela {tabela} | variável {variavel['id']} | categoria {categorias or 'total'}"
+                                f" | localidade {local['id']} ({local['nome']}) | período {periodo}")
+                    try:
+                        valor = valor_brasileiro(cru)
+                    except (ValueError, InvalidOperation) as erro:
+                        ausentes.append(f'{contexto}: {cru}, {erro}')
+                        continue
+                    trecho = f'{contexto} | valor cru {cru} | valor brasileiro {valor} | unidade {variavel["unidade"]}'
+                    linhas.append({'dado': f"{variavel['variavel']} · {local['nome']}" + (f' · {categorias}' if categorias else ''),
+                                   'valor': valor, 'unidade': variavel['unidade'], 'periodo': periodo,
+                                   'fonte': f'IBGE, {nome}, tabela {tabela}', 'trecho': trecho,
+                                   'obs': 'O traço do IBGE representa zero.' if str(cru) == '-' else ''})
+    return linhas, ausentes
+
+
+class Consulta:
+    def __init__(self, args):
+        self.args = args
+        self.ibge = os.environ.get('EE_IBGE_BASE', 'https://servicodados.ibge.gov.br').rstrip('/')
+        pasta_cache = Path(args.coleta) if args.coleta else Path(tempfile.gettempdir())
+        self.cache = Path(args.cache or os.environ.get('EE_CACHE_DADOS') or pasta_cache / 'cache-dados-publicos')
+        self.saida = Path(args.saida) if args.saida else None
+        self.coleta = Path(args.coleta) if args.coleta else None
+        pacote = Path(__file__).resolve().parents[1]
+        for destino in (self.cache, self.saida, self.coleta):
+            if destino and (destino.resolve() == pacote or pacote in destino.resolve().parents):
+                raise ValueError('coleta, saída e cache precisam ficar fora do plugin')
+        self.dados = ler_json(self.saida, {'camada': args.camada or args.receita, 'autor': 'script',
+                                         'dados': [], 'tentativas': [], 'consultas': {'api': 0}}) if self.saida else {}
+        if self.saida and (self.dados.get('autor') != 'script' or
+                           self.dados.get('camada') != (args.camada or args.receita)):
+            raise ValueError('a saída precisa pertencer ao script e à camada informada')
+
+    def obter(self, url, cache=False):
+        arquivo = self.cache / (hashlib.sha256(url.encode()).hexdigest() + '.json')
+        if cache and arquivo.exists():
+            return ler_json(arquivo, None)
+        bruto, *_ = coletor.baixar_com_tentativas(url, self.args.timeout)
+        resposta = json.loads(bruto, parse_float=str)
+        if cache:
+            gravar_json(arquivo, resposta)
+        return resposta
+
+    def tentativa(self, url, motivo, resultado='sem dado'):
+        reg = {'item': self.args.item or self.args.receita, 'tipo': 'api', 'o_que': url,
+               'resultado': resultado, 'detalhe': motivo}
+        if reg not in self.dados['tentativas']:
+            self.dados['tentativas'].append(reg)
+
+    def registrar(self, url, linhas, consulta):
+        if not linhas:
+            return
+        quando = datetime.now().isoformat(timespec='seconds')
+        texto = '\n'.join(d['trecho'] for d in linhas)
+        self.coleta.mkdir(parents=True, exist_ok=True)
+        arquivos = coletor.gravar(self.coleta, coletor.nome_de(url), url, 'Consulta de base pública',
+                                  '', quando, '', texto, 25000)
+        caminho = self.coleta / 'indice.json'
+        indice = ler_json(caminho, [])
+        reg = next((r for r in indice if r['url'] == url), None)
+        if reg is None:
+            reg = {'url': url}
+            indice.append(reg)
+        reg.update(status='ok', http=200, arquivo=arquivos[0], partes=arquivos, caracteres=len(texto),
+                   titulo='Consulta de base pública', coletado_em=quando, motivo='', webfetch=False,
+                   api=consulta)
+        for linha in linhas:
+            linha.update(item=self.args.item or self.args.receita, papel=self.args.papel,
+                         link=url, tipo_fonte='oficial', tipo_valor=consulta.get('tipo_valor', 'observado'),
+                         via='api', prova='normal', data_coleta=quando[:10], pendente=False, conferido='', motivo='')
+            chave = tuple(linha.get(k) for k in ('item', 'link', 'periodo', 'dado', 'valor'))
+            existente = next((d for d in self.dados['dados'] if tuple(d.get(k) for k in
+                            ('item', 'link', 'periodo', 'dado', 'valor')) == chave), None)
+            if existente:
+                linha['ref'] = existente['ref']
+            else:
+                linha['ref'] = 'api-' + hashlib.sha256(repr(chave).encode()).hexdigest()[:16]
+                self.dados['dados'].append(linha)
+        buscas = coletor.aplicar_procurar(self.coleta, reg, [{'id': d['ref'], 'termo': d['valor']} for d in linhas])
+        reg['procurar'] = coletor.juntar_buscas(reg.get('procurar'), buscas)
+        gravar_json(caminho, indice)
+
+    def sidra(self, tabela, variavel, periodo='-1', classificacao='', tipo_valor='observado'):
+        url = f'{self.ibge}/api/v3/agregados/{tabela}/periodos/{periodo}/variaveis/{variavel}'
+        parametros = {'localidades': local_sidra(self.args.local)}
+        if classificacao:
+            parametros['classificacao'] = classificacao
+        url += '?' + urlencode(parametros, quote_via=quote)
+        self.dados['consultas']['api'] += 1
+        try:
+            meta = self.obter(f'{self.ibge}/api/v3/agregados/{tabela}/metadados', cache=True)
+            resposta = self.obter(url)
+            linhas, ausentes = linhas_sidra(resposta, tabela, meta.get('pesquisa', meta['nome']))
+            self.registrar(url, linhas, {'tipo': 'sidra', 'tabela': tabela,
+                                        'nome': meta.get('pesquisa', meta['nome']), 'tipo_valor': tipo_valor})
+            for motivo in ausentes:
+                self.tentativa(url, motivo)
+            if not linhas and not ausentes:
+                self.tentativa(url, 'A base não devolveu valores para o recorte.')
+        except Exception as erro:
+            self.tentativa(url, str(erro), 'falhou')
+
+    def metadados(self, tabela):
+        return self.obter(f'{self.ibge}/api/v3/agregados/{tabela}/metadados', cache=True)
+
+    def demografia(self):
+        receita = self.args.receita
+        if receita == 'populacao':
+            self.sidra('4709', '93', '2022')
+            self.sidra('6579', '9324', tipo_valor='estimativa')
+        elif receita == 'pib':
+            self.sidra('5938', '37')
+        else:
+            tabela = '9514' if receita == 'idade' else '10295'
+            try:
+                meta = self.metadados(tabela)
+                categorias = []
+                for classe in meta['classificacoes']:
+                    if receita == 'idade' and classe['id'] == 287:
+                        ids = [str(c['id']) for c in classe['categorias'] if c['nivel'] == 1]
+                    else:
+                        ids = [str(c['id']) for c in classe['categorias'] if coletor.sem_acento(c['nome']) == 'total']
+                    if not ids:
+                        raise ValueError(f"classificação {classe['id']} sem categoria total ou faixas")
+                    categorias.append(f"{classe['id']}[{','.join(ids)}]")
+                variaveis = ['93'] if receita == 'idade' else [str(v['id']) for v in meta['variaveis']
+                                                                if 'Reais' in v['unidade']]
+                for variavel in variaveis:
+                    self.sidra(tabela, variavel, '2022', '|'.join(categorias))
+            except Exception as erro:
+                self.tentativa(f'{self.ibge}/api/v3/agregados/{tabela}/metadados', str(erro), 'falhou')
+
+    def empresas(self):
+        for tabela, variaveis in (('9418', ['2585']), ('9528', ['706', '707'])):
+            url = f'{self.ibge}/api/v3/agregados/{tabela}/metadados'
+            try:
+                meta = self.metadados(tabela)
+                classe = next(c for c in meta['classificacoes'] if c['id'] == 12762)
+                for cnae in self.args.cnae.split(','):
+                    categoria = next((str(c['id']) for c in classe['categorias']
+                                      if c['nome'].split()[0] == cnae.strip()), None)
+                    if categoria is None:
+                        self.tentativa(url, f'CNAE {cnae} não encontrada na classificação da tabela {tabela}.')
+                        continue
+                    for variavel in variaveis:
+                        self.sidra(tabela, variavel, '-3', f'12762[{categoria}]')
+            except Exception as erro:
+                self.tentativa(url, str(erro), 'falhou')
+
+    def sgs(self, serie, do_dia=False):
+        base = os.environ.get('EE_BCB_SGS_BASE', 'https://api.bcb.gov.br').rstrip('/')
+        url = f'{base}/dados/serie/bcdata.sgs.{serie}/dados'
+        hoje = datetime.now().strftime('%d/%m/%Y')
+        if do_dia:
+            url += '?' + urlencode({'formato': 'json', 'dataInicial': hoje, 'dataFinal': hoje}, quote_via=quote)
+        else:
+            url += f'/ultimos/{self.args.ultimos}?formato=json'
+        self.dados['consultas']['api'] += 1
+        try:
+            resposta = self.obter(url)
+            nome, unidade = SERIES.get(serie, (f'Série SGS {serie}', 'unidade da série'))
+            linhas = []
+            for d in resposta:
+                if do_dia and d['data'] != hoje:
+                    continue
+                valor = valor_brasileiro(d['valor'])
+                trecho = (f"Banco Central | série {serie} | {nome} | período {d['data']}"
+                          f" | valor cru {d['valor']} | valor brasileiro {valor} | unidade {unidade}")
+                linhas.append({'dado': nome, 'valor': valor, 'unidade': unidade, 'periodo': d['data'],
+                               'fonte': f'Banco Central, SGS, série {serie}', 'trecho': trecho})
+            self.registrar(url, linhas, {'tipo': 'sgs', 'serie': serie, 'nome': nome, 'unidade': unidade})
+            if not linhas:
+                self.tentativa(url, 'A base não devolveu valores para a data pedida.')
+        except Exception as erro:
+            self.tentativa(url, str(erro), 'falhou')
+
+    def focus(self):
+        base = os.environ.get('EE_BCB_OLINDA_BASE', 'https://olinda.bcb.gov.br').rstrip('/')
+        for indicador in ('IPCA', 'PIB Total', 'Selic', 'Câmbio'):
+            for ano in (datetime.now().year, datetime.now().year + 1):
+                query = {'$filter': f"Indicador eq '{indicador}' and DataReferencia eq '{ano}' and baseCalculo eq 0",
+                         '$top': '1', '$orderby': 'Data desc', '$format': 'json'}
+                url = base + '/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?'
+                url += urlencode(query, quote_via=quote)
+                self.dados['consultas']['api'] += 1
+                try:
+                    resposta = self.obter(url)
+                    linhas = []
+                    for d in resposta.get('value', []):
+                        if d.get('baseCalculo') != 0:
+                            continue
+                        valor = valor_brasileiro(d['Mediana'])
+                        unidade = 'R$/US$' if indicador == 'Câmbio' else '%'
+                        linhas.append({'dado': f"Focus, mediana de {d['Indicador']} para {d['DataReferencia']}",
+                                       'valor': valor, 'unidade': unidade, 'periodo': str(d['DataReferencia']),
+                                       'fonte': 'Banco Central, Focus, expectativas anuais',
+                                       'trecho': f"Banco Central | Focus | {d['Indicador']} | ano {d['DataReferencia']}"
+                                                 f" | pesquisa {d['Data']} | baseCalculo 0 | valor cru {d['Mediana']}"
+                                                 f" | valor brasileiro {valor} | unidade {unidade}",
+                                       'obs': 'Base 0, respostas válidas nos últimos 30 dias corridos. Expectativa do mercado.'})
+                    self.registrar(url, linhas, {'tipo': 'focus', 'tipo_valor': 'estimativa'})
+                    if not linhas:
+                        self.tentativa(url, 'A base não devolveu expectativas na base 0.')
+                except Exception as erro:
+                    self.tentativa(url, str(erro), 'falhou')
+
+    def buscar(self):
+        receita = self.args.receita
+        if receita == 'localidade':
+            resposta = self.obter(self.ibge + '/api/v1/localidades/municipios?view=nivelado', cache=True)
+            linhas = [f"MUN:{d['municipio-id']} · {d['municipio-nome']} · UF:{d['UF-sigla']} · REGIAO:{d['regiao-sigla']}"
+                      for d in resposta]
+        elif receita == 'cnae':
+            linhas = []
+            for tipo in ('classes', 'subclasses'):
+                resposta = self.obter(self.ibge + '/api/v2/cnae/' + tipo, cache=True)
+                for d in resposta:
+                    codigo = d['id']
+                    codigo = f'{codigo[:2]}.{codigo[2:4]}-{codigo[4:]}' if tipo == 'classes' else codigo
+                    linhas.append(f"{codigo} · {d['descricao']}")
+        else:
+            resposta = self.obter(self.ibge + '/api/v3/agregados', cache=True)
+            linhas = [f"{d['id']} · {d['nome']}" for grupo in resposta for d in grupo['agregados']]
+        limite = 20 if receita == 'localidade' else 30
+        achadas = [l for l in linhas if coletor.sem_acento(self.args.buscar) in coletor.sem_acento(l)][:limite]
+        # Até duas localidades ou tabelas por linha mantém o terminal dentro de 15 linhas.
+        for pos in range(0, len(achadas), 2):
+            print(' | '.join(achadas[pos:pos + 2]))
+
+
+def principal():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('receita', choices=['localidade', 'cnae', 'tabelas', 'populacao', 'idade', 'renda',
+                                      'pib', 'empresas', 'macro', 'sidra', 'sgs'])
+    ap.add_argument('--local')
+    ap.add_argument('--buscar')
+    ap.add_argument('--cnae')
+    ap.add_argument('--tabela')
+    ap.add_argument('--variavel')
+    ap.add_argument('--classificacao', action='append', default=[])
+    ap.add_argument('--periodo', default='-1')
+    ap.add_argument('--serie')
+    ap.add_argument('--ultimos', type=int, default=1)
+    ap.add_argument('--grupo', choices=['precos', 'atividade', 'expectativas'])
+    ap.add_argument('--coleta')
+    ap.add_argument('--saida')
+    ap.add_argument('--camada')
+    ap.add_argument('--item')
+    ap.add_argument('--papel', choices=['resposta', 'parcela'], default='resposta')
+    ap.add_argument('--cache')
+    ap.add_argument('--timeout', type=float, default=25)
+    args = ap.parse_args()
+    try:
+        busca = args.receita in ('localidade', 'cnae', 'tabelas')
+        if busca and not args.buscar:
+            raise ValueError('a busca precisa de --buscar')
+        if not busca and not (args.coleta and args.saida):
+            raise ValueError('a receita precisa de --coleta e --saida')
+        if args.receita not in ('localidade', 'cnae', 'tabelas', 'macro', 'sgs'):
+            if not args.local:
+                raise ValueError('a receita precisa de --local')
+            local_sidra(args.local)
+        if args.receita == 'empresas' and not args.cnae:
+            raise ValueError('empresas precisa de --cnae')
+        for campo in ('tabela', 'variavel', 'serie'):
+            valor = getattr(args, campo)
+            if valor is not None and not re.fullmatch(r'\d+', valor):
+                raise ValueError(f'--{campo} precisa ser um código público numérico')
+        if args.receita == 'sidra' and not (args.tabela and args.variavel):
+            raise ValueError('sidra precisa de --tabela e --variavel')
+        if args.receita == 'sgs' and not args.serie:
+            raise ValueError('sgs precisa de --serie')
+        if args.ultimos < 1 or args.timeout <= 0:
+            raise ValueError('ultimos e timeout precisam ser positivos')
+        if not re.fullmatch(r'-?\d+(?:\|\d+)*', args.periodo):
+            raise ValueError('período precisa ser um código público')
+        classificacoes = []
+        for c in args.classificacao:
+            if not re.fullmatch(r'\d+=\d+(?:,\d+)*', c):
+                raise ValueError('classificação precisa estar no formato C=cat,cat')
+            classe, categorias = c.split('=')
+            classificacoes.append(f'{classe}[{categorias}]')
+        consulta = Consulta(args)
+        if busca:
+            consulta.buscar()
+            return 0
+        if args.receita in ('populacao', 'idade', 'renda', 'pib'):
+            consulta.demografia()
+        elif args.receita == 'empresas':
+            consulta.empresas()
+        elif args.receita == 'sidra':
+            consulta.sidra(args.tabela, args.variavel, args.periodo, '|'.join(classificacoes))
+        elif args.receita == 'sgs':
+            consulta.sgs(args.serie)
+        else:
+            if args.grupo in (None, 'precos'):
+                consulta.sgs('432', do_dia=True)
+                consulta.sgs('13522')
+                consulta.sgs('1')
+            if args.grupo in (None, 'atividade'):
+                consulta.sgs('7326')
+                consulta.sgs('24369')
+            if args.grupo in (None, 'expectativas'):
+                consulta.focus()
+        gravar_json(consulta.saida, consulta.dados)
+    except (ValueError, OSError) as erro:
+        ap.error(str(erro))
+    print(f"{args.receita}: {len(consulta.dados['dados'])} dados, {len(consulta.dados['tentativas'])} tentativas.")
+    print(f'Saída: {consulta.saida}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(principal())

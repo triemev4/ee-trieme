@@ -1,0 +1,22 @@
+[
+  {
+    "id": "CD",
+    "nome": "Censo Demográfico",
+    "agregados": [
+      {
+        "id": "4709",
+        "nome": "População residente, Variação absoluta de população residente e Taxa de crescimento geométrico"
+      }
+    ]
+  },
+  {
+    "id": "XF",
+    "nome": "Estimativas de População",
+    "agregados": [
+      {
+        "id": "6579",
+        "nome": "População residente estimada"
+      }
+    ]
+  }
+]

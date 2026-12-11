@@ -1,0 +1,214 @@
+"""Receitas públicas pela CLI, com bases oficiais simuladas em HTTP local."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from threading import Thread
+import unittest
+from urllib.parse import urlsplit
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ / 'scripts'))
+from coletar_fontes import conferir_na_coleta
+
+FIXTURES = Path(__file__).parent / 'fixtures/dados-publicos'
+
+
+class DadosPublicos(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory(prefix='empresa-ficticia-')
+        self.addCleanup(tmp.cleanup)
+        self.pasta = Path(tmp.name)
+        self.saida = self.pasta / 'populacao.script.json'
+        self.coleta = self.pasta / 'coleta'
+        self.pedidos = []
+        self.respostas = {}
+        teste = self
+
+        class Servidor(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                teste.pedidos.append(self.path)
+                partes = urlsplit(self.path).path.split('/')
+                if 'agregados' in partes and partes[-1] != 'agregados':
+                    tabela = partes[partes.index('agregados') + 1]
+                    nome = f'meta-{tabela}' if partes[-1] == 'metadados' else f'sidra-{tabela}-{partes[-1]}'
+                elif 'bcdata.sgs.' in self.path:
+                    serie = self.path.split('bcdata.sgs.')[1].split('/')[0]
+                    nome = f'sgs-{serie}'
+                else:
+                    nome = {'municipios': 'municipios', 'classes': 'classes', 'subclasses': 'subclasses',
+                            'agregados': 'tabelas', 'ExpectativasMercadoAnuais': 'focus'}.get(partes[-1])
+                resposta = teste.respostas.get(nome)
+                if resposta == 'demora':
+                    import time
+                    time.sleep(3)
+                if resposta == 'erro':
+                    self.send_error(500)
+                    return
+                caminho = FIXTURES / f'{nome}.json'
+                if resposta is None and not caminho.exists():
+                    self.send_error(404)
+                    return
+                corpo = json.dumps(resposta).encode() if resposta is not None else caminho.read_bytes()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                try:
+                    self.wfile.write(corpo)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    pass
+
+        self.servidor = ThreadingHTTPServer(('127.0.0.1', 0), Servidor)
+        self.addCleanup(self.servidor.server_close)
+        self.addCleanup(self.servidor.shutdown)
+        Thread(target=self.servidor.serve_forever, daemon=True).start()
+        base = f'http://127.0.0.1:{self.servidor.server_port}'
+        self.env = dict(os.environ, EE_IBGE_BASE=base, EE_BCB_SGS_BASE=base,
+                        EE_BCB_OLINDA_BASE=base, PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
+
+    def cli(self, receita, *args, codigo=0, gravar=True):
+        comando = [sys.executable, '-B', str(RAIZ / 'scripts/dados_publicos.py'), receita, *args]
+        if gravar:
+            comando.extend(['--coleta', str(self.coleta), '--saida', str(self.saida),
+                            '--camada', 'populacao', '--item', 'habitantes'])
+        r = subprocess.run(comando, env=self.env, capture_output=True, encoding='utf-8', timeout=40)
+        self.assertEqual(r.returncode, codigo, r.stdout + r.stderr)
+        self.assertLessEqual(len(r.stdout.splitlines()), 15)
+        return json.loads(self.saida.read_text(encoding='utf-8')) if gravar and codigo == 0 else r
+
+    def test_populacao_tem_duas_medidas_e_prova_reaberta_na_coleta(self):
+        resultado = self.cli('populacao', '--local', 'MUN:4106902')
+        self.assertEqual(len(resultado['dados']), 2)
+        self.assertEqual(resultado['camada'], 'populacao')
+        self.assertEqual(resultado['autor'], 'script')
+        censo = resultado['dados'][0]
+        self.assertEqual(censo['valor'], '1773718')
+        self.assertEqual(censo['periodo'], '2022')
+        for d in resultado['dados']:
+            for campo in ('item', 'papel', 'valor', 'unidade', 'periodo', 'fonte', 'tipo_fonte',
+                          'tipo_valor', 'via', 'prova', 'data_coleta', 'link', 'trecho'):
+                self.assertTrue(d.get(campo), campo)
+            self.assertEqual((d['via'], d['tipo_fonte'], d['prova']), ('api', 'oficial', 'normal'))
+            self.assertTrue(conferir_na_coleta(d['link'], d['valor'], d['ref'], self.coleta)[0])
+            self.assertNotRegex(d['link'], r'''[\s"']''')
+
+    def test_empresas_resolve_categoria_pelos_metadados_e_tres_periodos(self):
+        resultado = self.cli('empresas', '--local', 'MUN:4106902', '--cnae', '47.11-3')
+        self.assertEqual(len(resultado['dados']), 9)
+        self.assertEqual(len({d['periodo'] for d in resultado['dados']}), 3)
+        self.assertTrue(any('classificacao=12762%5B' in p for p in self.pedidos))
+        self.assertFalse(any('47113' in p or '47.11-3' in p for p in self.pedidos))
+        self.saida.unlink()
+        resultado = self.cli('empresas', '--local', 'BR', '--cnae', '00.00-0')
+        self.assertEqual(resultado['dados'], [])
+        self.assertEqual(resultado['tentativas'][0]['resultado'], 'sem dado')
+        self.assertIn('CNAE', resultado['tentativas'][0]['detalhe'])
+
+    def test_simbolos_nao_numericos_viram_tentativa_e_traco_vira_zero(self):
+        original = json.loads((FIXTURES / 'sidra-4709-93.json').read_text(encoding='utf-8'))
+        for simbolo in ('X', '...', '..', '-'):
+            with self.subTest(simbolo=simbolo):
+                resposta = json.loads(json.dumps(original))
+                resposta[0]['resultados'][0]['series'][0]['serie'] = {'2022': simbolo}
+                self.respostas['sidra-4709-93'] = resposta
+                self.saida.unlink(missing_ok=True)
+                resultado = self.cli('sidra', '--local', 'BR', '--tabela', '4709', '--variavel', '93')
+                if simbolo == '-':
+                    self.assertEqual(resultado['dados'][0]['valor'], '0')
+                    self.assertIn('zero', resultado['dados'][0]['obs'])
+                else:
+                    self.assertEqual(resultado['dados'], [])
+                    self.assertEqual(resultado['tentativas'][0]['resultado'], 'sem dado')
+
+    def test_macro_consulta_selic_do_dia_e_preserva_decimais(self):
+        from datetime import datetime
+        hoje = datetime.now().strftime('%d/%m/%Y')
+        self.respostas['sgs-432'] = [{'data': hoje, 'valor': '13.750'}]
+        resultado = self.cli('macro', '--grupo', 'precos')
+        self.assertEqual(len(resultado['dados']), 3)
+        selic = next(d for d in resultado['dados'] if '432' in d['link'])
+        self.assertEqual(selic['valor'], '13,750')
+        self.assertEqual(selic['periodo'], hoje)
+        self.assertIn('dataInicial=' + hoje.replace('/', '%2F'), selic['link'])
+        self.assertNotIn('/ultimos/', selic['link'])
+        self.assertFalse(any(d['periodo'] > hoje for d in resultado['dados'] if '432' in d['link']))
+
+    def test_indisponibilidade_e_timeout_registram_falha_sem_dado(self):
+        for erro in ('erro', 'demora'):
+            with self.subTest(erro=erro):
+                self.respostas['sgs-1'] = erro
+                self.saida.unlink(missing_ok=True)
+                resultado = self.cli('sgs', '--serie', '1', '--timeout', '2')
+                self.assertEqual(resultado['dados'], [])
+                self.assertEqual(resultado['tentativas'][0]['resultado'], 'falhou')
+
+    def test_decimal_da_api_e_lido_corretamente_na_calculadora(self):
+        self.respostas['sgs-1'] = [{'data': '10/12/2026', 'valor': '5.2500'}]
+        resultado = self.cli('sgs', '--serie', '1')
+        dado = resultado['dados'][0]
+        self.assertEqual(dado['valor'], '5,2500')
+        self.saida.write_text(json.dumps({'dados': [{**dado, 'id': 'D01'}]}), encoding='utf-8')
+        conta = {'contas': [{'dado': 'Câmbio', 'formula': 'a', 'unidade': dado['unidade'],
+                            'entradas': {'a': {'valor': dado['valor'], 'unidade': dado['unidade'],
+                                              'origem': 'dados.json#D01'}}}]}
+        entrada = self.pasta / 'contas.json'
+        entrada.write_text(json.dumps(conta), encoding='utf-8')
+        saida = self.pasta / 'resultado.json'
+        r = subprocess.run([sys.executable, '-B', str(RAIZ / 'scripts/calcular.py'), str(entrada),
+                            '--dados', str(self.saida), '--coleta', str(self.coleta), '--saida', str(saida)],
+                           capture_output=True, encoding='utf-8')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(json.loads(saida.read_text(encoding='utf-8'))['resultados'][0]['valor_num'], '5.2500')
+
+    def test_cache_e_repeticao_preservam_linhas_indice_e_privacidade(self):
+        cache = self.pasta / 'cache-explicito'
+        arquivos_antes = {p for p in RAIZ.rglob('*') if p.is_file()}
+        r1 = self.cli('populacao', '--local', 'MUN:4106902', '--cache', str(cache))
+        r2 = self.cli('populacao', '--local', 'MUN:4106902', '--cache', str(cache))
+        self.assertEqual(len(r1['dados']), len(r2['dados']))
+        self.assertEqual(len(json.loads((self.coleta / 'indice.json').read_text())), 2)
+        self.assertTrue(list(cache.glob('*.json')))
+        self.assertEqual(arquivos_antes, {p for p in RAIZ.rglob('*') if p.is_file()})
+        for pedido in self.pedidos:
+            self.assertNotIn(self.pasta.name, pedido)
+            self.assertNotIn('empresa-ficticia', pedido)
+
+    def test_buscas_locais_sem_acento_e_sem_enviar_texto_na_url(self):
+        for receita, termo, esperado in (('localidade', 'curítiba', '4106902'),
+                                         ('cnae', 'COMERCIO', '47.11-3'),
+                                         ('tabelas', 'POPULACAO', '6579')):
+            with self.subTest(receita=receita):
+                r = self.cli(receita, '--buscar', termo, '--cache', str(self.pasta / 'cache'), gravar=False)
+                self.assertIn(esperado, r.stdout)
+                self.assertFalse(any(termo in p for p in self.pedidos))
+
+    def test_idade_renda_pib_e_expectativas_tem_unidade_e_periodo(self):
+        for receita, extra in (('idade', []), ('renda', []), ('pib', []), ('macro', ['--grupo', 'expectativas'])):
+            with self.subTest(receita=receita):
+                self.saida.unlink(missing_ok=True)
+                r = self.cli(receita, '--local', 'MUN:4106902', *extra)
+                self.assertTrue(r['dados'], r['tentativas'])
+                self.assertTrue(all(d['periodo'] and d['unidade'] for d in r['dados']))
+                if receita == 'macro':
+                    self.assertTrue(all(d['tipo_valor'] == 'estimativa' for d in r['dados']))
+                    self.assertTrue(all('baseCalculo%20eq%200' in d['link'] for d in r['dados']))
+
+    def test_uso_invalido_nao_escreve(self):
+        self.cli('populacao', '--local', 'nome de cliente', codigo=2)
+        self.assertFalse(self.saida.exists())
+
+    def test_locais_do_mesmo_nivel_se_agrupam_e_cache_da_busca_tem_padrao_externo(self):
+        self.cli('populacao', '--local', 'UF:SC,UF:PR,UF:RS,BR')
+        self.assertTrue(any('N3%5B42%2C41%2C43%5D%7CN1%5Ball%5D' in p for p in self.pedidos))
+        r = self.cli('localidade', '--buscar', 'Curitiba', gravar=False)
+        self.assertIn('4106902', r.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()
