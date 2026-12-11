@@ -384,6 +384,13 @@ TOKEN = re.compile(r"(?<![\d.,])(\d{1,3}(?:[.,\u0020\u00a0\u2009\u202f]\d{3})+(?
 # TOKEN_ESPACO foi fundido no TOKEN: um grupo de milhar solto ("261" de "361 261") nunca vira número sozinho
 SUFIXO = re.compile(r"[  ]{0,2}(?:(?P<esc>" + _ESC + r")(?![" + LETRA + r"]))?[  ]{0,2}(?P<pct>(?:" + _PCT + r")(?![" + LETRA + r"]))?", re.I)
 TERMO_NUMERO = re.compile(r"^\s*(?:R\$|US\$|€|\$)?\s*[-+]?(?P<n>\d[\d.,\u0020\u00a0\u2009\u202f]*)\s*(?:(?P<esc>" + _ESC + r")(?![" + LETRA + r"]))?\s*(?P<pct>(?:" + _PCT + r"))?\s*$", re.I)
+OBSERVACAO_API = re.compile(r"valor brasileiro (?P<valor>[+-]?[\d.,]+) \| unidade (?P<unidade>[^|\r\n]+)")
+
+
+def valor_api_com_unidade(observacao):
+    unidade = observacao["unidade"].strip()
+    sufixo = "%" if unidade.startswith("%") else " mil" if unidade.casefold() == "mil reais" else ""
+    return observacao["valor"] + sufixo
 
 
 def sem_acento(s):
@@ -480,7 +487,7 @@ def _trecho(texto, ini, fim, raio=150):
     return texto[lo:hi].strip()
 
 
-def procurar_termo(corpo, entrada):
+def procurar_termo(corpo, entrada, *, api=False):
     """Procura um número ou termo no texto coletado. `entrada`: {termo, id?, contexto?}. Devolve o registro
     que vai para o índice: achou, status, trecho literal, posição (caractere do texto; arquivo e linha vêm depois)."""
     termo = str(entrada.get("termo", "")).strip()
@@ -492,7 +499,11 @@ def procurar_termo(corpo, entrada):
     if contexto:
         reg["contexto"] = contexto
     alvo = alvo_numerico(termo)
-    if alvo:
+    if alvo and api:
+        reg["tipo"] = "numero"
+        posicoes = [m.span("valor") for m in OBSERVACAO_API.finditer(corpo)
+                    if alvo in (alvo_numerico(m["valor"]), alvo_numerico(valor_api_com_unidade(m)))]
+    elif alvo:
         reg["tipo"] = "numero"
         posicoes = _ocorrencias_numero(corpo, alvo[0], alvo[1])
     else:
@@ -550,7 +561,7 @@ def aplicar_procurar(pasta, reg, entradas):
     corpo, mapa = ler_corpo(pasta, reg)
     saida = []
     for e in entradas:
-        r = procurar_termo(corpo, e)
+        r = procurar_termo(corpo, e, api=bool(reg.get("api")))
         if r["achou"]:
             r["arquivo"], r["linha"] = onde(corpo, mapa, r["posicao"])
         saida.append(r)
@@ -628,7 +639,7 @@ def conferir_na_coleta(link, valor, ident, pasta):
     except OSError as e:
         return False, f"texto coletado ilegível: {e}"
     for b in sorted(candidatas, key=lambda b: b.get("id") != ident):
-        r = procurar_termo(corpo, b)
+        r = procurar_termo(corpo, b, api=bool(reg.get("api")))
         if r["achou"]:
             arq, linha = onde(corpo, mapa, r["posicao"])
             return True, f"{arq} linha {linha}"

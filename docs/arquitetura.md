@@ -21,6 +21,8 @@ O consultor instala o plugin no escopo de usuário e abre uma pasta de trabalho 
 
 O cadastro persiste `modalidade_ee` na ficha. O maestro e os comandos produtivos consultam essa escolha antes de selecionar etapa e validador. As etapas Normal seguem os esquemas de semana. A Pocket guarda revisões em `Pocket/_fonte/` e publica localmente o resumo em `Pocket/Entregaveis/` após a preparação. O aceite corresponde à revisão conferida, e o consultor confirma o envio. Os identificadores de etapa Pocket também orientam o painel e a medição.
 
+Na pesquisa, `scripts/dados_publicos.py` registra consultas oficiais com as provas, e `scripts/pesquisa_camadas.py` reúne as saídas e gera o placar de cobertura da Semana 2.
+
 O plugin é tratado como material de referência. Arquivos específicos de clientes, credenciais e configurações locais ficam fora do plugin. Cada recomendação deve distinguir fatos fornecidos, fontes externas, estimativas, hipóteses e lacunas; um exemplo de documentação nunca é evidência para um projeto.
 
 ## Autoridade e precedência

@@ -19,6 +19,7 @@ sys.path.insert(0, str(SCRIPTS))
 import checar_fontes
 import conferir_pesquisa
 import preparar_entrega
+from coletar_fontes import conferir_na_coleta
 from testar_distribuicao import sintetizar
 
 
@@ -177,9 +178,51 @@ class PortaoPesquisa(unittest.TestCase):
                 escrever('Taxa de 7,65%, venda de R$ 2.321 e estimativa de R$ 4.321 a R$ 6.322.')
                 self.assertEqual(checar_fontes.conferir(self.html, modo, coleta, numeros_ficha=numeros)['status'],
                                  'reprovada')
+                escrever('Taxa de 7,65%, venda de R$ 2.321 e estimativa de R$ 4,32 milhões a R$ 6,32 milhões.')
+                escalados = ['R$ 2.321', 'R$ 4,32 milhões', 'R$ 6,32 milhões']
+                self.assertEqual(checar_fontes.conferir(self.html, modo, coleta, numeros_ficha=escalados)['status'],
+                                 'aprovada')
+                escrever('Taxa de 7,65%, venda de R$ 2.321 e estimativa de R$ 4,32 milhões a R$ 6,32 bilhões.')
+                self.assertEqual(checar_fontes.conferir(self.html, modo, coleta, numeros_ficha=escalados)['status'],
+                                 'reprovada')
         escrever('Taxa de 7,65%.')
         with patch.object(checar_fontes, 'baixar', side_effect=AssertionError('usou o leitor de HTML')), redirect_stdout(StringIO()):
             self.assertEqual(checar_fontes.conferir(self.html, 'online', coleta)['status'], 'aprovada')
+
+    def test_fontes_aceitam_a_unidade_mil_reais_do_ibge(self):
+        coleta = self.fonte / 'coleta'
+        url = 'https://dados.example.org/receita'
+        self.json(coleta / 'indice.json', [{'url': url, 'status': 'ok', 'arquivo': 'fonte.txt',
+                                           'api': {'tipo': 'sidra'}}])
+        trecho = 'IBGE | tabela 1418 | período 2023 | valor cru 4561 | valor brasileiro 4561 | unidade Mil Reais'
+        (coleta / 'fonte.txt').write_text(trecho, encoding='utf-8')
+        for modo in ('online', 'congeladas'):
+            for texto, status in (('R$ 4.561 mil', 'aprovada'), ('R$ 987', 'reprovada'),
+                                  ('1.418', 'reprovada')):
+                with self.subTest(modo=modo, texto=texto), redirect_stdout(StringIO()), \
+                     patch('dados_publicos.reconsultar_texto', return_value=trecho):
+                    self.html.write_text(f'<section><p>{texto}</p>'
+                                         f'<div class="fonte-rodape"><a href="{url}">Fonte</a></div></section>',
+                                         encoding='utf-8')
+                    self.assertEqual(checar_fontes.conferir(self.html, modo, coleta, numeros_ficha=[])['status'],
+                                     status)
+
+    def test_reconfirma_o_valor_de_api_sem_confundir_com_periodo(self):
+        coleta = self.fonte / 'coleta'
+        url = 'https://dados.example.org/quantidade'
+        indice = [{'url': url, 'status': 'ok', 'arquivo': 'fonte.txt', 'api': {'tipo': 'sidra'},
+                   'procurar': [{'termo': '2023', 'id': 'D01', 'achou': True}]}]
+        self.json(coleta / 'indice.json', indice)
+        trecho = 'IBGE | tabela 1 | período 2023 | valor cru 95 | valor brasileiro 95 | unidade Unidades'
+        (coleta / 'fonte.txt').write_text(trecho, encoding='utf-8')
+        self.html.write_text('<section><p>Contagem anual</p>'
+                             f'<div class="fonte-rodape"><a href="{url}">Fonte</a></div></section>',
+                             encoding='utf-8')
+        for modo in ('online', 'congeladas'):
+            with self.subTest(modo=modo), redirect_stdout(StringIO()), \
+                 patch('dados_publicos.reconsultar_texto', return_value=trecho):
+                self.assertEqual(checar_fontes.conferir(self.html, modo, coleta)['status'], 'reprovada')
+        self.assertFalse(conferir_na_coleta(url, '2023', 'D01', coleta)[0])
 
 
 if __name__ == '__main__':

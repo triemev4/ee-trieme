@@ -81,14 +81,14 @@ def coleta_da_entrega(arquivo, pasta=None):
     return {}
 
 
-def reconfirmar(url, buscas, cru, limpo):
+def reconfirmar(url, buscas, cru, limpo, *, api=False):
     """Refaz a busca de cada achado da coleta na página reaberta. Devolve (mudou, avisos)."""
     import coletar_fontes as CF
     mudou, avisos = [], []
     texto = limpo if limpo is not None else cru
     norm = re.sub(r"\s+", " ", texto)
     for b in buscas:
-        r = CF.procurar_termo(texto, b)
+        r = CF.procurar_termo(texto, b, api=api)
         if not r["achou"]:
             mudou.append(b["termo"])
         elif b.get("trecho") and re.sub(r"\s+", " ", b["trecho"]) not in norm:
@@ -121,14 +121,27 @@ def acha(n, t):
         return False
 
 
-def telas_com_fontes(html):
+def numeros_da_tela(corpo, com_ficha):
+    if not com_ficha:
+        return sorted(set(re.sub(r"\s+", "", n) for n in re.findall(NUMERO, corpo)))
+    from coletar_fontes import SUFIXO, TOKEN
+    valores = set()
+    for m in TOKEN.finditer(corpo):
+        suf = SUFIXO.match(corpo, m.end())
+        moeda = re.search(r"(?:R\$|US\$|€|\$)\s*$", corpo[max(0, m.start() - 12):m.start()])
+        if moeda or suf.group("esc") or suf.group("pct") or re.fullmatch(NUMERO, m.group()):
+            valores.add(corpo[m.start():suf.end()].strip())
+    return sorted(valores)
+
+
+def telas_com_fontes(html, com_ficha=False):
     """Para cada tela com .fonte-rodape: nome, links e números do corpo da tela."""
     out = []
     for s in re.findall(r"(?s)<section.*?</section>", html):
         eb = re.search(r'class="eyebrow[^"]*">([^<]*)<', s)
         tela = unescape(eb.group(1)).strip() if eb else "capa"
         corpo = re.sub(r"<[^>]+>", " ", re.sub(r'(?s)<div class="fonte-rodape.*', "", s))
-        nums = sorted(set(re.sub(r"\s+", "", n) for n in re.findall(NUMERO, unescape(corpo))))
+        nums = numeros_da_tela(unescape(corpo), com_ficha)
         links = []
         for bloco in re.findall(r'class="fonte-rodape.*?(?=</div>)', s, re.S):
             links += re.findall(r'href="([^"]+)"', bloco)
@@ -143,7 +156,7 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False, numeros_f
         raise ValueError("fontes: use online ou congeladas")
     import coletar_fontes as CF
     html = Path(arquivo).read_text(encoding="utf-8")
-    telas = telas_com_fontes(html)
+    telas = telas_com_fontes(html, com_ficha=numeros_ficha is not None)
     limitacoes = (["Acervo congelado: confere somente o texto salvo; não confirma a página atual, imagens, OCR não conferido ou disponibilidade histórica."]
                   if fontes == "congeladas" else [])
     for aviso in limitacoes:
@@ -212,7 +225,7 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False, numeros_f
                 continue
             limpo = paginas[u] if fontes == "congeladas" or u in registros_api else texto_limpo(brutos[u])
             sem_bs4 = sem_bs4 or limpo is None
-            mudou, avisos = reconfirmar(u, buscas, paginas[u], limpo)
+            mudou, avisos = reconfirmar(u, buscas, paginas[u], limpo, api=u in registros_api)
             if mudou:
                 situacao = "o texto salvo não confirma os termos do índice" if fontes == "congeladas" else "a página mudou desde a coleta, não tem mais"
                 a_mao.append(f"{situacao}: {', '.join(mudou)}\n      fonte: {u[:100]}\n"
@@ -238,9 +251,9 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False, numeros_f
             if not abertas:
                 a_mao.append(f"tela '{t['tela'][:40]}': nenhuma fonte abriu, números sem conferência: {', '.join(numeros[:8])}")
                 continue
-            textos = [re.sub(r"(valor brasileiro [+-]?[\d,]+) \| unidade %", r"\1% | unidade %", paginas[u])
-                      if u in registros_api else paginas[u] for u in abertas]
-            texto = " ".join(textos)
+            texto = " | ".join(paginas[url] if url not in registros_api else
+                               " | ".join(CF.valor_api_com_unidade(m) for m in CF.OBSERVACAO_API.finditer(paginas[url]))
+                               for url in abertas)
             achados = [n for n in numeros if acha(n, texto)]
             faltam = [n for n in numeros if n not in achados]
             print(f"tela '{t['tela'][:40]}': {len(achados)} de {len(numeros)} números achados na página da fonte")

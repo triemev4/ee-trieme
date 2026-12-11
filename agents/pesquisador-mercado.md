@@ -38,6 +38,8 @@ A tarefa traz o bloco da camada do plano: produto, recorte e praças de referên
 
 Use `contas_possiveis` com `item`, `ideia` e lista `dados`. Use `hipoteses` com `id`, `resultado`, `dados` e `leitura`. Cada `ref` pertence ao próprio arquivo. Tipos de tentativa: `api` pelo script oficial, `busca` pelos termos, `pagina` com URL no índice e `fonte` para consulta direta a fonte setorial. Resultados: `achou`, `sem dado` ou `falhou`.
 
+Em `dados` de contas possíveis e hipóteses, cite apenas as referências do JSON que você está gravando. Para uma parcela do arquivo de script, descreva a receita, o indicador e o recorte em `ideia` ou `leitura`. O guia recupera o identificador definitivo no resultado da junção.
+
 `tipo_valor` distingue `observado`, `pago`, `registrado`, `teto`, `estimativa` e `promessa`. Teto de edital é teto. `conferido` fica vazio até o consultor conferir. Em dado pendente deixe unidade, período, fonte, link e trecho vazios. Uma linha sem valor pode usar `via: "websearch"` quando a busca foi a última tentativa.
 
 Grave só em `_fonte/`. Leia o texto limpo em vez da ficha inteira, de PDF bruto ou de imagem. Responda ao guia em até 6 linhas com total de dados, itens em branco e seus nomes, total de tentativas, buscas, aberturas e coletas, e caminho da saída. Os valores ficam nos arquivos.

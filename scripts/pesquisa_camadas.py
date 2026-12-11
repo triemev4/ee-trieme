@@ -253,8 +253,9 @@ def juntar(args):
     caminho = fonte / 'dados-pesquisa.json'
     anterior = ler_json(caminho, {})
     antigos = {chave_dado(d): d for d in anterior.get('dados', [])}
-    proximo = max((int(d['id'][1:]) for d in antigos.values()
-                   if re.fullmatch(r'D\d+', d.get('id', ''))), default=0) + 1
+    maior_id_ainda_em_uso = max((int(d['id'][1:]) for d in antigos.values()
+                                 if re.fullmatch(r'D\d+', d.get('id', ''))), default=0)
+    proximo = max(maior_id_ainda_em_uso, anterior.get('ultimo_id_dado', 0)) + 1
     dados = {}
     resultado = {'dados': [], 'tentativas': [], 'contas_possiveis': [], 'hipoteses': [], 'consultas': {}}
     for ident, camada in camadas.items():
@@ -301,6 +302,7 @@ def juntar(args):
                               if k in ('buscas', 'aberturas', 'coletas', 'api') and isinstance(v, int)})
         resultado['consultas'][ident] = dict(consultas)
     resultado['dados'] = sorted(dados.values(), key=lambda d: int(d['id'][1:]))
+    resultado['ultimo_id_dado'] = proximo - 1
     combinar_coletas(fonte, camadas)
     gravar_json(caminho, resultado)
     print(f"Junção: {len(dados)} dados e {len(resultado['tentativas'])} tentativas.")
@@ -360,7 +362,7 @@ def regua_deck(caminho, conteudo, respondidos):
             continue
         camadas_com_tela.extend(camada for t, camada in camadas_por_titulo.items()
                                 if titulo == t or titulo.startswith(t + ' · '))
-        separacao = re.split(r'^[ \t]*(?:RODAPÉ|LINKS|FONTES):', corpo, maxsplit=1, flags=re.M | re.I)
+        separacao = re.split(r'^[ \t]*(?:RODAPÉ|LINKS|FONTES?)\s*(?::|·)', corpo, maxsplit=1, flags=re.M | re.I)
         urls = urls_no_texto(separacao[1]) if len(separacao) == 2 else []
         urls.extend(url for campo, links in fontes_tela.items()
                     if campo and (titulo == campo or titulo.startswith(campo + ' · ')) for url in links)
@@ -368,7 +370,8 @@ def regua_deck(caminho, conteudo, respondidos):
         if re.match(r'^\d{2}\s*·', titulo) and not urls:
             sem_fonte.append(titulo)
         corpo = re.sub(r'https?://\S+', '', separacao[0])
-        textos.append(f'{titulo}\n{corpo}')
+        titulo_sem_secao = re.sub(r'^\d{2}\s*·\s*', '', titulo)
+        textos.append(f'{titulo_sem_secao}\n{corpo}')
         avisos += len(re.findall(r'\b(?:lacunas?|sem base|a verificar|a confirmar|não identificad[oa]s?|pendentes?|sem dado)\b',
                                  textos[-1], re.I))
     usados = [chave for chave, linhas in respondidos.items()

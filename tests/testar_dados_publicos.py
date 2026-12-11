@@ -1,4 +1,5 @@
 """Receitas públicas pela CLI, com bases oficiais simuladas em HTTP local."""
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -6,18 +7,39 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Barrier, Lock, Thread
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / 'scripts'))
 from coletar_fontes import conferir_na_coleta
+from dados_publicos import gravar_json
 
 FIXTURES = Path(__file__).parent / 'fixtures/dados-publicos'
 
 
 class DadosPublicos(unittest.TestCase):
+    def test_cache_compartilhado_publica_com_temporarios_exclusivos(self):
+        cache = self.pasta / 'cache' / 'metadados.json'
+        barreira = Barrier(2)
+        um_por_vez = Lock()
+        substituir = os.replace
+
+        def simultaneo(temporario, destino):
+            barreira.wait(timeout=3)
+            with um_por_vez:
+                return substituir(temporario, destino)
+
+        with patch.object(os, 'replace', side_effect=simultaneo) as troca, ThreadPoolExecutor(max_workers=2) as pool:
+            gravacoes = [pool.submit(gravar_json, cache, {'origem': autor}) for autor in ('a', 'b')]
+            for gravacao in gravacoes:
+                gravacao.result(timeout=5)
+        self.assertEqual(troca.call_count, 2)
+        self.assertIn(json.loads(cache.read_text(encoding='utf-8')), [{'origem': 'a'}, {'origem': 'b'}])
+        self.assertEqual(list(cache.parent.iterdir()), [cache])
+
     def setUp(self):
         tmp = TemporaryDirectory(prefix='empresa-ficticia-')
         self.addCleanup(tmp.cleanup)

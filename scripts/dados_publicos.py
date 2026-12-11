@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from tempfile import mkstemp
 import re
 import tempfile
 from urllib.parse import quote, urlencode
@@ -38,9 +39,14 @@ def ler_json(caminho, padrao):
 
 def gravar_json(caminho, dados):
     caminho.parent.mkdir(parents=True, exist_ok=True)
-    temporario = caminho.with_suffix(caminho.suffix + '.tmp')
-    temporario.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding='utf-8')
-    temporario.replace(caminho)
+    descritor, nome = mkstemp(prefix=caminho.name + '.', suffix='.tmp', dir=caminho.parent)
+    temporario = Path(nome)
+    try:
+        with os.fdopen(descritor, 'w', encoding='utf-8') as arquivo:
+            json.dump(dados, arquivo, ensure_ascii=False, indent=2)
+        temporario.replace(caminho)
+    finally:
+        temporario.unlink(missing_ok=True)
 
 
 def local_sidra(texto):

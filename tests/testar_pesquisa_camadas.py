@@ -300,6 +300,31 @@ class PesquisaCamadas(unittest.TestCase):
         r = self.placar('--telas', caminho, '--contas', contas)
         self.assertEqual(r['deck']['itens_no_deck'], ['a.x'])
 
+    def test_juncao_nao_reutiliza_id_de_dado_removido(self):
+        self.plano_curto({'a': [('x', 'numero')]})
+        fixo = self.dado('x', '140')
+        self.autor('a', dados=[fixo, self.dado('x', '240')])
+        original = self.juntar()['dados']
+        self.autor('a', dados=[fixo])
+        self.assertEqual(self.juntar()['dados'], original[:1])
+        self.autor('a', dados=[fixo, self.dado('x', '340')])
+        atual = self.juntar()['dados']
+        self.assertEqual(atual[0], original[0])
+        self.assertEqual(atual[1]['id'], 'D03')
+
+    def test_regua_usa_celulas_extraidas_e_ignora_numeros_da_secao_e_da_fonte(self):
+        from extrair_telas import extrair, formatar
+        from pesquisa_camadas import regua_deck
+        html = ('<section><div class="eyebrow">01 · Comparação</div><h2>Praças</h2>'
+                '<table><tr><td>Praça A</td><td>584</td><td>778</td></tr></table>'
+                '<div class="fonte-rodape"><b>Fonte</b> · Banco Central, série 432'
+                '<a href="https://dados.example.org/">Consulta</a></div></section>')
+        texto = formatar(extrair(html))
+        dados = {f'a.{v}': [{'valor': v}] for v in ('584', '778', '432', '01')}
+        regua = regua_deck(self.telas(texto), {}, dados)
+        self.assertEqual(regua['itens_no_deck'], ['a.584', 'a.778'], texto)
+        self.assertIn('Praça A | 584 | 778', texto)
+
 
     def test_detalhe_monta_tabelas_e_docx_sem_alterar_o_deck(self):
         from docx import Document

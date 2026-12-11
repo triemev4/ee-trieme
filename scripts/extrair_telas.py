@@ -75,6 +75,8 @@ class Extrator(HTMLParser):
             return
         if tag in QUEBRA:
             self._fecha_linha()
+        if tag in ("td", "th") and any(t.strip() for t in self.linha):
+            self.linha.append(" | ")
         if tag == "br":
             self.linha.append(" ")
             if self.papel_ativo:
