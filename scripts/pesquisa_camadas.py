@@ -210,7 +210,8 @@ def planejar(args):
         camadas.append(camada)
     teto = {k: sum(orcamento_total(c['orcamento'])[k] for c in camadas if c['estado'] == 'prevista')
             for k in ('buscas', 'aberturas', 'coletas')}
-    plano = {'esquema_plano': 1, 'perguntas_de_decisao': perguntas, 'estado': config['estado'], 'minimos': config['minimos'],
+    plano = {'esquema_plano': 1, 'perguntas_de_decisao': perguntas, 'tipo_comprador': entrada['tipo_comprador'],
+             'locais_de_referencia': referencias, 'estado': config['estado'], 'minimos': config['minimos'],
              'camadas': camadas, 'orcamento_total': teto, 'avisos': avisos}
     gravar_json(fonte / 'plano-pesquisa.json', plano)
     print(f"Plano: {len(selecionadas)} camadas. Teto: {teto['buscas']} buscas, {teto['aberturas']} aberturas, {teto['coletas']} coletas.")
@@ -221,12 +222,24 @@ def camadas_previstas(plano):
 
 
 def leituras(args):
+    if args.conferir:
+        texto = args.conferir.read_text(encoding='utf-8-sig')
+        titulos = ['Achados', 'Número principal', 'Confronto com o cliente', 'A conta que vale fazer',
+                   'Dado que não pode ficar de fora', 'E daí', 'O que falta']
+        blocos = re.split(r'^##[ \t]+([^\n]+?)\s*$', texto, flags=re.MULTILINE)
+        if blocos[1::2] != titulos or any(not corpo.strip() for corpo in blocos[2::2]):
+            raise ValueError('a leitura precisa dos sete títulos na ordem e de texto em cada seção')
+        palavras = sum(bool(re.search(r'[^\W_]', termo)) for termo in texto.split())
+        if palavras > 350:
+            raise ValueError(f'leitura com {palavras} palavras incluindo títulos e IDs; limite de 350')
+        print(f'Leitura conferida: sete títulos, {palavras} palavras.')
+        return
     fonte = args.semana.resolve() / '_fonte'
     dados = ler_json(fonte / 'dados-pesquisa.json', None)
     if not isinstance(dados, dict) or not isinstance(dados.get('dados'), list):
         raise ValueError('dados-pesquisa.json ausente ou inválido')
-    entrada = ler_json(fonte / 'pesquisa-entrada.json', {})
     plano = ler_json(fonte / 'plano-pesquisa.json', {})
+    entrada = ler_json(fonte / 'pesquisa-entrada.json', plano)
     perguntas = plano.get('perguntas_de_decisao', entrada.get('perguntas_de_decisao', [])) or []
     pasta = fonte / 'leituras'
     pasta.mkdir(parents=True, exist_ok=True)
@@ -244,7 +257,7 @@ def leituras(args):
         linhas = [d for d in dados['dados'] if isinstance(d, dict) and d.get('camada') in seletores
                   and (seletores[d['camada']] == '*' or d.get('item') in seletores[d['camada']])] if aplicavel else []
         destino = pasta / f'dados-{ident}.md'
-        if not any(d.get('valor') is not None and d.get('valor') != '' for d in linhas):
+        if not any(tem_valor(d) for d in linhas):
             indice['sem_dado'].append(ident)
             if destino.is_file():
                 destino.unlink()
@@ -252,15 +265,24 @@ def leituras(args):
         saida = [f"# Dados da seção: {especialidade['nome']}", '',
                  '| id | camada.item | papel | dado | valor | unidade | período | fonte | tipo | observação |',
                  '|---|---|---|---|---|---|---|---|---|---|']
+        notas = defaultdict(list)
         for d in linhas:
             valor = d.get('valor')
-            if valor is None or valor == '':
+            observacao = d.get('obs') or d.get('motivo') or ''
+            if len(observacao) > 140:
+                notas[observacao].append(d['id'])
+            if not tem_valor(d):
                 valor = 'sem dado'
+                if d.get('obs') and d.get('motivo') and d['motivo'] != d['obs']:
+                    notas[d['motivo']].append(d['id'])
             campos = ((d.get('id'), 8), (f"{d.get('camada')}.{d.get('item')}", 40),
                       (d.get('papel', 'resposta'), 10), (d.get('dado'), 150), (valor, 160),
                       (d.get('unidade'), 30), (d.get('periodo'), 24), (d.get('fonte'), 70),
-                      (d.get('tipo_valor'), 12), (d.get('obs') or d.get('motivo'), 140))
+                      (d.get('tipo_valor'), 12), (observacao, 140))
             saida.append('| ' + ' | '.join(curto(v, n) for v, n in campos) + ' |')
+        if notas:
+            saida += ['', '## Observações completas e motivos das lacunas', '']
+            saida += [f"- {', '.join(ids)}: {nota}" for nota, ids in notas.items()]
         camadas = set(seletores)
         hipoteses = [h for h in dados.get('hipoteses', []) if h.get('camada') in camadas]
         if hipoteses:
@@ -830,6 +852,7 @@ def principal():
     j.add_argument('--semana', type=Path, required=True)
     l = comandos.add_parser('leituras')
     l.add_argument('--semana', type=Path, required=True)
+    l.add_argument('--conferir', type=Path, metavar='LEITURA', help='conferir os títulos e o tamanho da leitura de um especialista')
     d = comandos.add_parser('detalhe')
     d.add_argument('--semana', type=Path, required=True)
     d.add_argument('--conteudo', type=Path, required=True)

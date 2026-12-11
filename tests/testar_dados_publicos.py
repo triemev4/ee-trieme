@@ -189,6 +189,20 @@ class DadosPublicos(unittest.TestCase):
             self.assertEqual(parse_qs(urlsplit(d['link']).query)['localidades'], ['N1[all]'])
         self.assertIn('UF:GO', ' '.join(t['detalhe'] for t in resultado['tentativas']))
 
+    def test_industria_preserva_brasil_quando_a_lista_de_ufs_falha(self):
+        self.respostas['locais-10454-N3'] = 'erro'
+        resultado = self.cli('industria', '--local', 'UF:MG,BR', '--cnae', '31.01-2')
+        self.assertTrue(resultado['dados'])
+        self.assertEqual({parse_qs(urlsplit(d['link']).query)['localidades'][0] for d in resultado['dados']},
+                         {'N1[all]'})
+        self.assertTrue(any(t['resultado'] == 'falhou' and '/localidades/N3' in t['o_que']
+                            and 'UF:MG' in t['detalhe'] for t in resultado['tentativas']))
+
+    def test_industria_aceita_classe_e_subclasse_sem_ponto(self):
+        for cnae in ('3101-2', '3101-2/00'):
+            with self.subTest(cnae=cnae):
+                self.assertTrue(self.cli('industria', '--local', 'BR', '--cnae', cnae)['dados'])
+
     def test_produto_busca_classe_e_usa_serie_corrente_e_anterior(self):
         busca = self.cli('produto', '--buscar', 'bicicletas e outros ciclos', gravar=False)
         self.assertIn('56305', busca.stdout)

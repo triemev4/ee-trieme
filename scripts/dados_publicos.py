@@ -83,7 +83,7 @@ def valor_brasileiro(cru):
 
 def codigo_cnae(texto):
     texto = texto.strip()
-    if not re.fullmatch(r'\d{2}(?:\.\d{1,2}(?:-\d(?:/\d{2})?)?)?|\d{3,5}|\d{7}', texto):
+    if not re.fullmatch(r'\d{2}(?:\.\d{1,2}(?:-\d(?:/\d{2})?)?)?|\d{4}-\d(?:/\d{2})?|\d{3,5}|\d{7}', texto):
         raise ValueError(f'CNAE inválida: {texto}. Informe um código público de atividade.')
     return re.sub(r'\D', '', texto)
 
@@ -300,11 +300,19 @@ class Consulta:
         base = f'{self.ibge}/api/v3/agregados/{tabela}'
         niveis = {n for grupo in meta['nivelTerritorial'].values() for n in grupo}
         publicados = {'N1': {'all'}} if 'N1' in niveis else {}
+        erros_por_nivel = {}
         selecionados = []
         for local in dict.fromkeys(self.args.local.upper().replace(' ', '').split(',')):
             nivel, codigo = local_sidra(local).rstrip(']').split('[')
-            if nivel in niveis and nivel not in publicados:
-                publicados[nivel] = {str(l['id']) for l in self.obter(f'{base}/localidades/{nivel}', cache=True)}
+            url_nivel = f'{base}/localidades/{nivel}'
+            if nivel in niveis and nivel not in publicados and nivel not in erros_por_nivel:
+                try:
+                    publicados[nivel] = {str(l['id']) for l in self.obter(url_nivel, cache=True)}
+                except (OSError, ValueError, KeyError, TypeError) as erro:
+                    erros_por_nivel[nivel] = str(erro)
+            if nivel in erros_por_nivel:
+                self.tentativa(url_nivel, f'Falha ao conferir {local}: {erros_por_nivel[nivel]}', 'falhou')
+                continue
             if codigo in publicados.get(nivel, set()):
                 selecionados.append(local)
             else:

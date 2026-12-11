@@ -138,7 +138,8 @@ class PesquisaCamadas(unittest.TestCase):
         linhas = [
             {'id': 'D1', 'camada': 'dinheiro', 'item': 'por_regiao', 'valor': '100'},
             {'id': 'D2', 'camada': 'empresas', 'item': 'compradores_recorte', 'valor': 0},
-            {'id': 'D3', 'camada': 'comprador', 'item': 'perfil', 'valor': None, 'motivo': 'sem fonte'},
+            {'id': 'D3', 'camada': 'comprador', 'item': 'perfil', 'valor': None,
+             'obs': 'Abertura parcial.', 'motivo': 'sem fonte'},
             {'id': 'D4', 'camada': 'populacao', 'item': 'idade', 'valor': '42'},
             {'id': 'D5', 'camada': 'preco', 'item': 'precos_publicados', 'valor': '10'},
             {'id': 'D6', 'camada': 'referencias', 'item': 'margem', 'valor': None},
@@ -176,6 +177,42 @@ class PesquisaCamadas(unittest.TestCase):
         self.json(self.fonte / 'pesquisa-entrada.json', self.entrada)
         self.cli('leituras', '--semana', self.semana)
         self.assertFalse((pasta / 'dados-praca.md').exists())
+
+    def test_leituras_respeitam_o_perfil_de_uma_entrada_externa(self):
+        self.entrada.update(tipo_comprador='B2C', locais_de_referencia=['UF:GO'])
+        self.planejar()
+        self.json(self.fonte / 'dados-pesquisa.json', {'dados': [
+            {'id': 'D01', 'camada': 'populacao', 'item': 'idade', 'valor': '42'},
+            {'id': 'D02', 'camada': 'populacao', 'item': 'praca_comparada', 'valor': '125'},
+        ]})
+        self.cli('leituras', '--semana', self.semana)
+        indice = self.ler('leituras/indice.json')
+        self.assertEqual({e['id'] for e in indice['especialidades']}, {'comprador', 'praca'})
+
+    def test_leituras_reconhecem_valor_em_branco_e_preservam_o_recorte(self):
+        nota = 'A tabela reúne ' + ', '.join(f'atividade {i}' for i in range(20)) + ' e atividades auxiliares.'
+        self.json(self.fonte / 'dados-pesquisa.json', {'dados': [
+            {'id': 'D01', 'camada': 'preco', 'item': 'precos_publicados', 'valor': '  ', 'motivo': 'indisponível'},
+            {'id': 'D02', 'camada': 'dinheiro', 'item': 'mercado_recorte', 'valor': '10', 'obs': nota},
+            {'id': 'D03', 'camada': 'dinheiro', 'item': 'mercado_comparacao', 'valor': '  ', 'motivo': 'sem abertura'},
+        ]})
+        self.cli('leituras', '--semana', self.semana)
+        self.assertEqual([e['id'] for e in self.ler('leituras/indice.json')['especialidades']], ['tamanho'])
+        fatia = (self.fonte / 'leituras/dados-tamanho.md').read_text(encoding='utf-8')
+        self.assertIn('sem dado', fatia)
+        self.assertIn(nota, fatia)
+
+    def test_revisao_da_leitura_confere_titulos_e_limite_incluindo_ids(self):
+        caminho = self.pasta / 'leitura-teste.md'
+        titulos = ('Achados', 'Número principal', 'Confronto com o cliente', 'A conta que vale fazer',
+                   'Dado que não pode ficar de fora', 'E daí', 'O que falta')
+        curto = '\n\n'.join(f'## {t}\nObservação (D01).' for t in titulos)
+        def conferir(texto, codigo=0):
+            caminho.write_text(texto, encoding='utf-8')
+            return self.cli('leituras', '--semana', self.semana, '--conferir', caminho, codigo=codigo)
+        conferir(curto)
+        self.assertIn('350', conferir(curto + ' D01' * 350, 1).stderr)
+        self.assertIn('títulos', conferir(curto.replace('## E daí', '## Conclusão'), 1).stderr)
 
     def test_comparacao_requer_lista_e_expande_todas_as_receitas(self):
         def verificar(referencias):
