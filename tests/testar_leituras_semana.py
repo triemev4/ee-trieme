@@ -210,5 +210,83 @@ class Indice(ComArvore):
         self.assertIn(anuncio.as_posix(), concorrencia['insumos'])
 
 
+TITULOS = config_bruta(3)['titulos']
+
+
+def texto_leitura(itens=None, extra=0, titulos=TITULOS, vazia=None):
+    """Sete títulos, cada seção com 'Observação (N01).': 24 palavras nos títulos e 14 nas seções."""
+    partes = []
+    for titulo in titulos:
+        corpo = 'Observação (N01).'
+        if titulo == 'O que não pode ficar de fora' and itens:
+            corpo += '\n' + itens
+        if titulo == vazia:
+            corpo = ''
+        partes.append(f'## {titulo}\n{corpo}\n')
+    if extra:
+        partes[0] = partes[0].rstrip('\n') + ' ' + ' '.join(['palavra'] * extra) + '\n'
+    return '\n'.join(partes)
+
+
+class Conferir(ComArvore):
+    def gravar(self, texto, nome='leitura-meta.md', numero=3):
+        caminho = self.leituras(numero) / nome
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text(texto, encoding='utf-8')
+        return caminho
+
+    def conferir(self, caminho, *extra, codigo=0, numero=3):
+        return self.cli('conferir', '--numero', numero, caminho, *extra, codigo=codigo)
+
+    def test_conferir_cobra_titulos_ordem_e_limite(self):
+        self.assertEqual(ls.contar_palavras(texto_leitura()), 38)
+        saida, _ = self.conferir(self.gravar(texto_leitura(extra=562)))
+        self.assertIn('600 palavras', saida)
+        self.assertEqual(saida.strip(), 'Leitura conferida: sete títulos, 600 palavras.')
+        _, erro = self.conferir(self.gravar(texto_leitura(extra=563)), codigo=1)
+        self.assertIn('601 palavras incluindo títulos e origens; limite de 600', erro)
+        trocados = [('Conclusão' if t == 'E daí' else t) for t in TITULOS]
+        _, erro = self.conferir(self.gravar(texto_leitura(titulos=trocados)), codigo=1)
+        self.assertIn('títulos', erro)
+        _, erro = self.conferir(self.gravar(texto_leitura(vazia='Confronto com o cliente')), codigo=1)
+        self.assertIn('texto em cada seção', erro)
+
+    def test_conferir_usa_o_limite_da_configuracao(self):
+        config = config_bruta(3)
+        config['limite_palavras'] = 50
+        copia = self.cliente / 'lentes-50.json'
+        copia.write_text(json.dumps(config, ensure_ascii=False), encoding='utf-8')
+        caminho = self.gravar(texto_leitura(extra=13))
+        _, erro = self.conferir(caminho, '--config', copia, codigo=1)
+        self.assertIn('51 palavras', erro)
+        self.assertIn('limite de 50', erro)
+        self.conferir(caminho)
+
+    def test_conferir_cobra_marcador_da_propria_lente(self):
+        casos = [
+            ('- [meta-1] item · N01 · muda X', None),
+            ('- [midia-1] item · N01 · muda X', 'marcador de outra lente: [midia-1]'),
+            ('- [meta-1] item · N01 · muda X\n- [meta-1] outro · N02 · muda Y', 'marcador repetido: [meta-1]'),
+            ('\n'.join(f'- [meta-{n}] item {n} · N0{n} · muda X' for n in range(1, 5)), 'mais de três itens marcados'),
+            ('nada além dos achados', None),
+        ]
+        for itens, mensagem in casos:
+            with self.subTest(itens=itens):
+                caminho = self.gravar(texto_leitura(itens=itens))
+                if mensagem is None:
+                    self.conferir(caminho)
+                else:
+                    _, erro = self.conferir(caminho, codigo=1)
+                    self.assertIn(mensagem, erro)
+        texto = texto_leitura(itens='- [meta-1] a · N01 · muda X\n* [meta-2] b · N02 · muda Y')
+        self.assertEqual(ls.itens_marcados(texto, config_bruta(3)), ['meta-1', 'meta-2'])
+
+    def test_conferir_recusa_arquivo_que_nao_e_de_uma_lente(self):
+        for nome in ('leitura-xyz.md', 'notas.md'):
+            with self.subTest(nome=nome):
+                _, erro = self.conferir(self.gravar(texto_leitura(), nome=nome), codigo=1)
+                self.assertIn('leitura-<id>.md de uma lente da semana', erro)
+
+
 if __name__ == '__main__':
     unittest.main()

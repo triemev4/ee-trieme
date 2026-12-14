@@ -136,6 +136,70 @@ def cmd_indice(args):
           f'sem insumo {len(indice["sem_dado"])}.')
 
 
+TITULO_2 = re.compile(r'^##[ \t]+(.+?)[ \t]*$')
+ITEM_MARCADO = re.compile(r'^\s*[-*]\s*\[([a-z][a-z0-9_-]*)-(\d+)\]')
+
+
+def contar_palavras(texto):
+    """Conta como a Semana 2: termo com ao menos uma letra ou um algarismo."""
+    return sum(bool(re.search(r'[^\W_]', termo)) for termo in texto.split())
+
+
+def secoes(texto):
+    """Lista de (título, corpo) dos títulos de nível 2, na ordem em que aparecem."""
+    achadas = []
+    for linha in texto.splitlines():
+        titulo = TITULO_2.match(linha)
+        if titulo:
+            achadas.append([titulo.group(1), []])
+        elif achadas:
+            achadas[-1][1].append(linha)
+    return [(titulo, '\n'.join(linhas)) for titulo, linhas in achadas]
+
+
+def itens_marcados(texto, config):
+    corpo = next((c for t, c in secoes(texto) if t == config['secao_itens']), '')
+    return [f'{m.group(1)}-{m.group(2)}' for m in map(ITEM_MARCADO.match, corpo.splitlines()) if m]
+
+
+def id_da_leitura(caminho, config):
+    nome = Path(caminho).name
+    ids = [lente['id'] for lente in config['lentes']]
+    achado = re.fullmatch(r'leitura-([a-z][a-z0-9_-]*)\.md', nome)
+    if not achado or achado.group(1) not in ids:
+        raise ValueError('o nome do arquivo precisa ser leitura-<id>.md de uma lente da semana')
+    return achado.group(1)
+
+
+def conferir_leitura(caminho, config):
+    lente = id_da_leitura(caminho, config)
+    texto = Path(caminho).read_text(encoding='utf-8-sig')
+    achadas = secoes(texto)
+    if [t for t, _ in achadas] != list(config['titulos']) or not all(c.strip() for _, c in achadas):
+        raise ValueError('a leitura precisa dos sete títulos na ordem e de texto em cada seção')
+    palavras = contar_palavras(texto)
+    if palavras > config['limite_palavras']:
+        raise ValueError(f'leitura com {palavras} palavras incluindo títulos e origens; '
+                         f'limite de {config["limite_palavras"]}')
+    vistos = []
+    for item in itens_marcados(texto, config):
+        prefixo = item.rsplit('-', 1)[0]
+        if prefixo != lente:
+            raise ValueError(f'marcador de outra lente: [{item}]')
+        if item in vistos:
+            raise ValueError(f'marcador repetido: [{item}]')
+        vistos.append(item)
+    if len(vistos) > 3:
+        raise ValueError('mais de três itens marcados')
+    return palavras
+
+
+def cmd_conferir(args):
+    config = carregar(args)
+    palavras = conferir_leitura(args.leitura, config)
+    print(f'Leitura conferida: sete títulos, {palavras} palavras.')
+
+
 def carregar(args):
     config = ler_config(args.numero, args.config)
     validar_config(config, args.numero)
@@ -170,7 +234,7 @@ def principal():
     e.add_argument('--avaliacao', type=Path)
     e.add_argument('--config', type=Path)
     args = ap.parse_args()
-    acoes = {'indice': cmd_indice, 'conferir': nao_implementado, 'estado': nao_implementado}
+    acoes = {'indice': cmd_indice, 'conferir': cmd_conferir, 'estado': nao_implementado}
     try:
         return acoes[args.comando](args) or 0
     except (ValueError, OSError, KeyError, TypeError) as erro:
