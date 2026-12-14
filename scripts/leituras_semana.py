@@ -200,14 +200,135 @@ def cmd_conferir(args):
     print(f'Leitura conferida: sete títulos, {palavras} palavras.')
 
 
+BLOCO_DECISAO = re.compile(r'^##[ \t]+([^\n]+)$', re.M)
+TITULO_3 = re.compile(r'^###[ \t]+(.+?)[ \t]*$', re.M)
+COBRADOS_NA_DECISAO = ('Resposta', 'Para o deck')
+
+
+def _ler(caminho):
+    return Path(caminho).read_text(encoding='utf-8-sig')
+
+
+def motivos_da_decisao(texto, perguntas):
+    partes = BLOCO_DECISAO.split(texto)
+    blocos = list(zip(partes[1::2], partes[2::2]))
+    motivos = []
+    for pid in perguntas:
+        cabeca = re.compile(rf'^{re.escape(pid)}[ \t]*·[ \t]*\S')
+        corpo = next((c for t, c in blocos if cabeca.match(t.strip()) and c.strip()), None)
+        if corpo is None:
+            motivos.append(f'decisao.md sem bloco para {pid}')
+            continue
+        sub = TITULO_3.split(corpo)
+        secoes3 = {t: c for t, c in zip(sub[1::2], sub[2::2])}
+        for titulo in COBRADOS_NA_DECISAO:
+            if not secoes3.get(titulo, '').strip():
+                motivos.append(f'decisao.md incompleta para {pid}: falta {titulo}')
+    return motivos
+
+
+def linhas_de_uso(texto):
+    """Item sem colchetes e crases -> (destino, motivo), da tabela Item | Lente | Destino | Motivo."""
+    linhas = {}
+    for linha in texto.splitlines():
+        linha = linha.strip()
+        if '|' not in linha:
+            continue
+        if linha.startswith('|'):
+            linha = linha[1:]
+        if linha.endswith('|'):
+            linha = linha[:-1]
+        celulas = [c.strip() for c in linha.split('|')] + ['', '', '', '']
+        item = celulas[0].strip('`[] ')
+        if not item or item.lower() == 'item' or re.fullmatch(r':?-+:?', item):
+            continue
+        linhas[item] = (celulas[2], celulas[3])
+    return linhas
+
+
+def estado(config, semana, *, deck, avaliacao):
+    pasta = Path(semana) / '_fonte/leituras'
+    resultado = {'semana': config['semana'], 'veredito': 'ausente', 'motivos': [],
+                 'lentes': [], 'sem_dado': [], 'leituras_validas': []}
+    motivos = resultado['motivos']
+    caminho_indice = pasta / 'indice.json'
+    if not caminho_indice.is_file():
+        motivos.append('indice.json ausente')
+        return resultado
+    try:
+        indice = json.loads(_ler(caminho_indice))
+        lentes = [l['id'] for l in indice['lentes']]
+        sem_dado = [l['id'] for l in indice['sem_dado']]
+        perguntas = [p['id'] for p in indice['perguntas']]
+    except (OSError, ValueError, KeyError, TypeError) as erro:
+        motivos.append(f'indice.json ilegível: {erro}')
+        resultado['veredito'] = 'pela metade'
+        return resultado
+    resultado['lentes'], resultado['sem_dado'] = lentes, sem_dado
+    itens = []
+    for lente in lentes:
+        leitura = pasta / f'leitura-{lente}.md'
+        if not leitura.is_file():
+            motivos.append(f'leitura ausente para {lente}')
+            continue
+        try:
+            conferir_leitura(leitura, config)
+            itens += itens_marcados(_ler(leitura), config)
+        except (OSError, ValueError) as erro:
+            motivos.append(f'leitura {lente} reprovada: {erro}')
+            continue
+        resultado['leituras_validas'].append(lente)
+    decisao = pasta / 'decisao.md'
+    if not decisao.is_file():
+        motivos += [f'decisao.md ausente para {pid}' for pid in perguntas]
+    else:
+        try:
+            motivos += motivos_da_decisao(_ler(decisao), perguntas)
+        except (OSError, ValueError) as erro:
+            motivos.append(f'decisao.md ilegível: {erro}')
+    if deck and resultado['leituras_validas']:
+        uso = pasta / 'uso.md'
+        if not uso.is_file():
+            motivos.append('uso.md ausente com leitura válida')
+        else:
+            try:
+                linhas = linhas_de_uso(_ler(uso))
+            except (OSError, ValueError) as erro:
+                motivos.append(f'uso.md ilegível: {erro}')
+            else:
+                for item in itens:
+                    destino, motivo = linhas.get(item, ('', ''))
+                    if not destino:
+                        motivos.append(f'uso.md sem destino para {item}')
+                    elif destino.lower().startswith('fora') and not motivo:
+                        motivos.append(f'uso.md sem motivo para {item}')
+    if avaliacao is not None:
+        try:
+            vazia = not _ler(avaliacao).strip()
+        except (OSError, ValueError):
+            vazia = True
+        if vazia:
+            motivos.append('avaliação ausente')
+    resultado['veredito'] = 'pela metade' if motivos else 'completa'
+    return resultado
+
+
+def cmd_estado(args):
+    config = carregar(args)
+    resultado = estado(config, args.semana, deck=args.deck, avaliacao=args.avaliacao)
+    try:
+        gravar_json(Path(args.semana) / '_fonte/leituras/estado.json', resultado)
+    except OSError as erro:
+        print(f'Erro ao gravar estado.json: {erro}', file=sys.stderr)
+    print(f'Leituras da Semana {args.numero}: {resultado["veredito"]}, {len(resultado["motivos"])} motivos.')
+    for motivo in resultado['motivos']:
+        print(f'Motivo: {motivo}')
+
+
 def carregar(args):
     config = ler_config(args.numero, args.config)
     validar_config(config, args.numero)
     return config
-
-
-def nao_implementado(args):
-    raise ValueError('ainda não implementado')
 
 
 def principal():
@@ -234,7 +355,7 @@ def principal():
     e.add_argument('--avaliacao', type=Path)
     e.add_argument('--config', type=Path)
     args = ap.parse_args()
-    acoes = {'indice': cmd_indice, 'conferir': cmd_conferir, 'estado': nao_implementado}
+    acoes = {'indice': cmd_indice, 'conferir': cmd_conferir, 'estado': cmd_estado}
     try:
         return acoes[args.comando](args) or 0
     except (ValueError, OSError, KeyError, TypeError) as erro:

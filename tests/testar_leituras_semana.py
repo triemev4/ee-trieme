@@ -129,6 +129,15 @@ class ComArvore(unittest.TestCase):
         self.assertEqual(r.returncode, codigo, saida + erro)
         return saida, erro
 
+    def gravar(self, texto, nome='leitura-meta.md', numero=3):
+        caminho = self.leituras(numero) / nome
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text(texto, encoding='utf-8')
+        return caminho
+
+    def conferir(self, caminho, *extra, codigo=0, numero=3):
+        return self.cli('conferir', '--numero', numero, caminho, *extra, codigo=codigo)
+
     def indice(self, numero, codigo=0):
         saida, _ = self.cli('indice', '--numero', numero, '--semana', self.semana(numero),
                             '--ficha', self.ficha, codigo=codigo)
@@ -229,15 +238,6 @@ def texto_leitura(itens=None, extra=0, titulos=TITULOS, vazia=None):
 
 
 class Conferir(ComArvore):
-    def gravar(self, texto, nome='leitura-meta.md', numero=3):
-        caminho = self.leituras(numero) / nome
-        caminho.parent.mkdir(parents=True, exist_ok=True)
-        caminho.write_text(texto, encoding='utf-8')
-        return caminho
-
-    def conferir(self, caminho, *extra, codigo=0, numero=3):
-        return self.cli('conferir', '--numero', numero, caminho, *extra, codigo=codigo)
-
     def test_conferir_cobra_titulos_ordem_e_limite(self):
         self.assertEqual(ls.contar_palavras(texto_leitura()), 38)
         saida, _ = self.conferir(self.gravar(texto_leitura(extra=562)))
@@ -286,6 +286,125 @@ class Conferir(ComArvore):
             with self.subTest(nome=nome):
                 _, erro = self.conferir(self.gravar(texto_leitura(), nome=nome), codigo=1)
                 self.assertIn('leitura-<id>.md de uma lente da semana', erro)
+
+
+TITULOS_DECISAO = ['Resposta', 'O que sustenta', 'A conta', 'A hipótese mais fraca',
+                   'O que faria a recomendação mudar', 'Onde as leituras discordam', 'Para o deck']
+
+
+class Estado(ComArvore):
+    def gravar_leitura(self, lente, itens=None, numero=3):
+        return self.gravar(texto_leitura(itens=itens), nome=f'leitura-{lente}.md', numero=numero)
+
+    def gravar_decisao(self, ids, sem=None, numero=3):
+        blocos = []
+        for pid in ids:
+            partes = [f'## {pid} · Pergunta de exemplo?']
+            for titulo in TITULOS_DECISAO:
+                if (pid, titulo) != sem:
+                    partes.append(f'### {titulo}\nTexto de {titulo.lower()} (N01).')
+            blocos.append('\n\n'.join(partes))
+        caminho = self.leituras(numero) / 'decisao.md'
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text('# Decisão\n\n' + '\n\n'.join(blocos) + '\n', encoding='utf-8')
+
+    def gravar_uso(self, linhas, numero=3):
+        tabela = ['| Item | Lente | Destino | Motivo |', '|---|---|---|---|', *linhas]
+        (self.leituras(numero) / 'uso.md').write_text('\n'.join(tabela) + '\n', encoding='utf-8')
+
+    def estado(self, *extra, numero=3):
+        saida, _ = self.cli('estado', '--numero', numero, '--semana', self.semana(numero), *extra)
+        dados = json.loads((self.leituras(numero) / 'estado.json').read_text(encoding='utf-8'))
+        return saida, dados
+
+    def test_estado_ausente_sem_indice(self):
+        saida, dados = self.estado()
+        self.assertEqual(dados['veredito'], 'ausente')
+        self.assertEqual(dados['motivos'], ['indice.json ausente'])
+        self.assertEqual(saida.splitlines(), ['Leituras da Semana 3: ausente, 1 motivos.', 'Motivo: indice.json ausente'])
+
+    def test_estado_aponta_leitura_ausente_e_reprovada(self):
+        auditoria = self.s3 / '_fonte/auditoria/auditoria.md'
+        auditoria.parent.mkdir(parents=True)
+        auditoria.write_text('# Auditoria\n', encoding='utf-8')
+        self.indice(3)
+        trocados = [('Conclusão' if t == 'E daí' else t) for t in TITULOS]
+        caminho = self.gravar(texto_leitura(titulos=trocados))
+        _, erro = self.conferir(caminho, codigo=1)
+        mensagem = erro.strip().removeprefix('Erro: ')
+        _, dados = self.estado()
+        self.assertIn('leitura ausente para comprador', dados['motivos'])
+        self.assertIn(f'leitura meta reprovada: {mensagem}', dados['motivos'])
+        self.assertEqual(dados['veredito'], 'pela metade')
+        self.assertEqual(dados['lentes'], ['meta', 'comprador'])
+        self.assertEqual(dados['leituras_validas'], [])
+
+    def test_estado_cobra_um_bloco_de_decisao_por_pergunta(self):
+        self.indice(3)
+        self.gravar_leitura('meta')
+        _, dados = self.estado()
+        self.assertEqual(dados['motivos'], [f'decisao.md ausente para M{n}' for n in range(1, 5)])
+        self.gravar_decisao(['M1', 'M2'])
+        _, dados = self.estado()
+        self.assertEqual(dados['motivos'], ['decisao.md sem bloco para M3', 'decisao.md sem bloco para M4'])
+        self.gravar_decisao(['M1', 'M2', 'M3', 'M4'], sem=('M1', 'Para o deck'))
+        _, dados = self.estado()
+        self.assertEqual(dados['motivos'], ['decisao.md incompleta para M1: falta Para o deck'])
+
+    def test_estado_com_deck_cobra_destino_de_cada_item(self):
+        self.indice(3)
+        self.gravar_leitura('meta', itens='- [meta-1] a · N01 · muda X\n- [meta-2] b · N02 · muda Y')
+        self.gravar_decisao(['M1', 'M2', 'M3', 'M4'])
+        _, dados = self.estado()
+        self.assertEqual(dados['motivos'], [])
+        _, dados = self.estado('--deck')
+        self.assertEqual(dados['motivos'], ['uso.md ausente com leitura válida'])
+        self.gravar_uso(['| `[meta-1]` | meta | tela 03 | |'])
+        _, dados = self.estado('--deck')
+        self.assertEqual(dados['motivos'], ['uso.md sem destino para meta-2'])
+        self.gravar_uso(['| meta-1 | meta | tela 03 | |', 'meta-2 | meta | fora | '])
+        _, dados = self.estado('--deck')
+        self.assertEqual(dados['motivos'], ['uso.md sem motivo para meta-2'])
+        self.gravar_uso(['| meta-1 | meta | tela 03 | |', '| meta-2 | meta | | |'])
+        _, dados = self.estado('--deck')
+        self.assertEqual(dados['motivos'], ['uso.md sem destino para meta-2'])
+
+    def test_estado_com_avaliacao_cobra_o_arquivo(self):
+        self.indice(3)
+        self.gravar_leitura('meta')
+        self.gravar_decisao(['M1', 'M2', 'M3', 'M4'])
+        avaliacao = self.cliente / '_ensaios-internos/qualidade-semana-3.md'
+        _, dados = self.estado('--avaliacao', avaliacao)
+        self.assertEqual(dados['motivos'], ['avaliação ausente'])
+        avaliacao.parent.mkdir(parents=True)
+        avaliacao.write_text('  \n', encoding='utf-8')
+        _, dados = self.estado('--avaliacao', avaliacao)
+        self.assertEqual(dados['motivos'], ['avaliação ausente'])
+
+    def test_estado_completo_nao_tem_motivos(self):
+        self.indice(3)
+        self.gravar_leitura('meta', itens='- [meta-1] a · N01 · muda X\n- [meta-2] b · N02 · muda Y')
+        self.gravar_decisao(['M1', 'M2', 'M3', 'M4'])
+        self.gravar_uso(['| [meta-1] | meta | tela 03 | |', '| meta-2 | meta | fora | repete a tela 05 |'])
+        avaliacao = self.cliente / '_ensaios-internos/qualidade-semana-3.md'
+        avaliacao.parent.mkdir(parents=True)
+        avaliacao.write_text('Média 7,5.\n', encoding='utf-8')
+        saida, dados = self.estado('--deck', '--avaliacao', avaliacao)
+        self.assertEqual(dados['veredito'], 'completa')
+        self.assertEqual(dados['motivos'], [])
+        self.assertEqual(dados['leituras_validas'], ['meta'])
+        self.assertEqual(dados['sem_dado'], ['comprador', 'midia', 'concorrencia'])
+        self.assertEqual(saida.strip(), 'Leituras da Semana 3: completa, 0 motivos.')
+
+    def test_estado_ignora_leitura_de_lente_fora_do_indice(self):
+        self.indice(3)
+        self.gravar_leitura('meta')
+        self.gravar_leitura('midia', itens='- [midia-1] a · N01 · muda X')
+        self.gravar_decisao(['M1', 'M2', 'M3', 'M4'])
+        self.gravar_uso([])
+        _, dados = self.estado('--deck')
+        self.assertEqual(dados['motivos'], [])
+        self.assertEqual(dados['leituras_validas'], ['meta'])
 
 
 if __name__ == '__main__':
