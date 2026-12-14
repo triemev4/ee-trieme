@@ -450,5 +450,27 @@ class ContratoDosAgentes(unittest.TestCase):
                     self.assertIn(trecho, texto)
 
 
+class ContratoDosGuias(unittest.TestCase):
+    def conferir_guia(self, guia, numero, antes, depois, avaliador, metodo):
+        texto = (RAIZ / guia).read_text(encoding='utf-8')
+        passo = texto.find('## 3b. Ler por lente e decidir')
+        self.assertGreater(passo, -1)
+        self.assertGreater(passo, texto.find(antes))
+        self.assertGreater(texto.find(antes), -1)
+        self.assertLess(passo, texto.find(depois))
+        for comando in (f'leituras_semana.py" indice --numero {numero}', f'conferir --numero {numero}',
+                        f'estado --numero {numero}'):
+            self.assertIn(comando, texto)
+        for agente in ('ee-trieme:analista-diagnostico', 'ee-trieme:analista-estrategia', f'ee-trieme:{avaliador}'):
+            self.assertIn(agente, texto)
+        self.assertGreaterEqual(texto.count('sem passar `model`'), 3)
+        for citado in (metodo, 'uso.md', f'qualidade-semana-{numero}.md'):
+            self.assertIn(citado, texto)
+
+    def test_guia_da_semana_3_chama_a_camada_de_leitura(self):
+        self.conferir_guia('skills/diagnostico-marketing/SKILL.md', 3, '## 3. Coletar', '## 4. Forecast',
+                           'avaliador-marketing', 'metodo-marketing.md')
+
+
 if __name__ == '__main__':
     unittest.main()
