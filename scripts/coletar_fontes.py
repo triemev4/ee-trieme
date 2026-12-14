@@ -459,7 +459,8 @@ def separar_unidade(valor, unidade):
         if unidade:
             if sem_acento(unidade) in (sem_acento(sufixo), sem_acento(completa)):
                 return numero, unidade
-        elif not re.search(r'\d', sufixo):
+        elif (not re.search(r'\d', sufixo)
+              or re.fullmatch(r'(?:por|a cada)\s+\d+(?:[.,]\d+)?\s*[^\W\d_][^\d]*', sem_acento(sufixo))):
             return numero, completa
     return None
 
@@ -641,7 +642,21 @@ def mesma_url(a, b):
     return str(a).strip().split("#")[0].rstrip("/") == str(b).strip().split("#")[0].rstrip("/")
 
 
-def conferir_na_coleta(link, valor, ident, pasta, *, unidade=None):
+def termo_com_unidade(termo, valor, unidade, trecho):
+    if trecho and termo not in trecho:
+        return False
+    separado = separar_unidade(termo, unidade)
+    if separado and sem_acento(separado[0]) == sem_acento(valor):
+        return True
+    rotulo, pontuacao, numero = termo.rpartition(':')
+    if not trecho or not pontuacao or sem_acento(numero) != sem_acento(valor):
+        return False
+    sufixo = re.sub(r'^(?:r\$|us\$|€|\$|%)\s*', '', sem_acento(unidade))
+    sufixo = re.sub(r'^(?:por\s+|/\s*)', '', sufixo)
+    return bool(sufixo and re.search(rf'(?<!\w){re.escape(sufixo)}$', sem_acento(rotulo)))
+
+
+def conferir_na_coleta(link, valor, ident, pasta, *, unidade=None, trecho=None, exigir_unidade=False):
     """Para o calcular.py: o valor desta linha do pesquisador foi achado na página da coleta? Reabre o texto salvo
     e refaz a busca (não confia no que está gravado no índice). Devolve (ok, descrição ou motivo)."""
     pasta = Path(pasta)
@@ -656,20 +671,23 @@ def conferir_na_coleta(link, valor, ident, pasta, *, unidade=None):
         return False, f"a coleta de {link} falhou ({reg.get('motivo') or 'sem motivo'})"
     alvo = alvo_numerico(valor)
     candidatas = []
+    literais = []
     for b in reg.get("procurar") or []:
-        if not b.get("achou"):
-            continue
-        termo = b.get("termo", "")
+        termo = str(b.get("termo", "")).strip()
         ba = alvo_numerico(termo)
         if alvo is not None:
             mesmo = ba is not None and ba[0] == alvo[0] and (ba[1] == alvo[1] or not (ba[1] or alvo[1]))
             if ba is None and unidade and not reg.get("api"):
-                separado = separar_unidade(termo, unidade)
-                mesmo = separado is not None and sem_acento(separado[0]) == sem_acento(valor)
+                trecho_do_indice = b.get('trecho')
+                if (termo_com_unidade(termo, valor, unidade, trecho)
+                        and (not trecho or not trecho_do_indice or trecho_do_indice in trecho)):
+                    literais.append(b)
         else:
-            mesmo = str(termo).strip() == str(valor).strip()
-        if mesmo:
+            mesmo = termo == str(valor).strip()
+        if mesmo and b.get('achou'):
             candidatas.append(b)
+    if literais or exigir_unidade:
+        candidatas = [b for b in literais if b.get('achou')]
     if not candidatas:
         return False, f"o valor {valor!r} não foi procurado na página (rode o coletor com --procurar) ou não foi achado"
     try:
@@ -677,7 +695,12 @@ def conferir_na_coleta(link, valor, ident, pasta, *, unidade=None):
     except OSError as e:
         return False, f"texto coletado ilegível: {e}"
     for b in sorted(candidatas, key=lambda b: b.get("id") != ident):
-        r = procurar_termo(corpo, b, api=bool(reg.get("api")))
+        busca = b
+        if b in literais:
+            ancora = b.get('trecho') or trecho
+            if ancora:
+                busca = {**b, 'termo': ancora}
+        r = procurar_termo(corpo, busca, api=bool(reg.get("api")))
         if r["achou"]:
             arq, linha = onde(corpo, mapa, r["posicao"])
             return True, f"{arq} linha {linha}"

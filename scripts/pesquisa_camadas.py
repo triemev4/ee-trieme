@@ -321,6 +321,30 @@ def chave_numerica(dado, separado):
     return (*chave_dado(dado)[:-1], valor, coletor.sem_acento(unidade or ''))
 
 
+def associar_equivalentes(equivalentes, equivalentes_atuais, antigos, atuais):
+    """Mantém a observação antiga quando o valor normalizado identifica mais de uma linha."""
+    associados, preservados = {}, []
+    for numerica, anteriores in equivalentes.items():
+        candidatas = equivalentes_atuais.get(numerica, [])
+        if not candidatas:
+            continue
+        if len(anteriores) == len(candidatas) == 1 and candidatas[0] not in antigos:
+            associados[candidatas[0]] = anteriores[0]
+            continue
+        contagem_trechos = Counter(d.get('trecho') for d in anteriores)
+        por_trecho = defaultdict(list)
+        for chave in candidatas:
+            por_trecho[atuais[chave].get('trecho')].append(chave)
+        for d in anteriores:
+            trecho = d.get('trecho')
+            chaves = por_trecho[trecho]
+            if trecho and len(chaves) == contagem_trechos[trecho] == 1 and chaves[0] not in antigos:
+                associados[chaves[0]] = d
+            else:
+                preservados.append(d)
+    return associados, preservados
+
+
 def numero_id(dado):
     ident = str(dado.get('id', ''))
     return int(ident[1:]) if re.fullmatch(r'D\d+', ident) else 0
@@ -411,15 +435,31 @@ def juntar(args):
     maior_id_ainda_em_uso = max(map(numero_id, anteriores), default=0)
     proximo = max(maior_id_ainda_em_uso, anterior.get('ultimo_id_dado', 0)) + 1
     dados = {}
-    ids_usados = set()
+    antigas_ambiguas = []
     avisos = []
     resultado = {**anterior, 'tentativas': [], 'contas_possiveis': [], 'hipoteses': [], 'consultas': {}}
+    arquivos = {ident: {autor: ler_json(fonte / 'camadas' / f'{ident}.{autor}.json', None)
+                        for autor in ('script', 'agente', 'agente-2')} for ident in camadas}
+    itens_por_camada = {ident: {i['id']: i for i in camada['itens']} for ident, camada in camadas.items()}
+    linhas_atuais = ({**d, 'camada': ident} for ident, autores in arquivos.items()
+                     for a in autores.values() if a is not None for d in a.get('dados', []))
+    atuais = {}
+    for dado in linhas_atuais:
+        atuais.setdefault(chave_dado(dado), dado)
+    chaves_atuais = atuais.keys()
+    chaves_legadas_exatas = {chave[1:] for chave in chaves_atuais} | {(None, *chave[2:]) for chave in chaves_atuais}
+    equivalentes_atuais = defaultdict(list)
+    correspondencias_atuais = Counter()
+    for chave, dado in atuais.items():
+        item = itens_por_camada[dado['camada']].get(dado.get('item'))
+        if item and item['tipo'] != 'texto' and tem_valor(dado):
+            partes = coletor.separar_unidade(dado['valor'], dado.get('unidade'))
+            numerica = chave_numerica(dado, partes)
+            equivalentes_atuais[numerica].append(chave)
+            correspondencias_atuais[numerica[1:]] += 1
+            correspondencias_atuais[(None, *numerica[2:])] += 1
     for ident, camada in camadas.items():
-        itens = {i['id']: i for i in camada['itens']}
-        arquivos = {autor: ler_json(fonte / 'camadas' / f'{ident}.{autor}.json', None)
-                    for autor in ('script', 'agente', 'agente-2')}
-        chaves_atuais = {chave_dado({**d, 'camada': ident}) for a in arquivos.values() if a is not None
-                         for d in a.get('dados', [])}
+        itens = itens_por_camada[ident]
         equivalentes = defaultdict(list)
         for chave, antigo in antigos.items():
             if chave[0] != ident or chave in chaves_atuais or antigo.get('item') not in itens:
@@ -427,8 +467,10 @@ def juntar(args):
             if itens[antigo['item']]['tipo'] != 'texto' and tem_valor(antigo):
                 separado = coletor.separar_unidade(antigo['valor'], antigo.get('unidade'))
                 equivalentes[chave_numerica(antigo, separado)].append(antigo)
+        associados, preservados = associar_equivalentes(equivalentes, equivalentes_atuais, antigos, atuais)
+        antigas_ambiguas.extend(preservados)
         consultas = Counter()
-        for autor, arquivo in arquivos.items():
+        for autor, arquivo in arquivos[ident].items():
             nome = f'{ident}.{autor}.json'
             if arquivo is None:
                 continue
@@ -447,34 +489,32 @@ def juntar(args):
                                     and coletor.alvo_numerico(dado['valor']) is None)
                 separado = coletor.separar_unidade(dado['valor'], dado.get('unidade')) if precisa_separar else None
                 if chave not in dados:
-                    antigo = antigos.get(chave, {})
+                    antigo = antigos.get(chave) or associados.get(chave, {})
                     candidatos_legados = (legados_por_observacao.get(chave[1:])
                                           or legados_por_observacao.get((None, *chave[2:])))
                     if not antigo and candidatos_legados:
                         antigo = legados.pop(candidatos_legados.pop(0))
                     if not antigo and itens[dado['item']]['tipo'] != 'texto' and tem_valor(dado):
                         numerica = chave_numerica(dado, separado)
-                        candidatos = [d for d in equivalentes[numerica]
-                                      if d.get('id') not in ids_usados]
-                        if len(candidatos) == 1:
-                            antigo = candidatos[0]
-                        elif not candidatos:
+                        if numerica not in equivalentes:
                             legados_equivalentes = []
                             for pos, legado in legados.items():
                                 if legado.get('item') not in (None, dado['item']) or not numero_id(legado):
                                     continue
-                                legado_na_camada = {**legado, 'camada': ident, 'item': dado['item']}
-                                if chave_dado(legado_na_camada) in chaves_atuais or chave_dado(legado)[2:-1] != chave[2:-1]:
+                                chave_legada = chave_dado(legado)
+                                if chave_legada[1:] in chaves_legadas_exatas or chave_legada[2:-1] != chave[2:-1]:
                                     continue
+                                legado_na_camada = {**legado, 'camada': ident, 'item': dado['item']}
                                 partes = coletor.separar_unidade(legado.get('valor'), legado.get('unidade'))
                                 if chave_numerica(legado_na_camada, partes) == numerica:
                                     legados_equivalentes.append(pos)
                             if len(legados_equivalentes) == 1:
                                 pos = legados_equivalentes[0]
-                                antigo = legados.pop(pos)
-                                legados_por_observacao[chave_dado(antigo)[1:]].remove(pos)
+                                chave_equivalente = (legados[pos].get('item'), *numerica[2:])
+                                if correspondencias_atuais[chave_equivalente] == 1:
+                                    antigo = legados.pop(pos)
+                                    legados_por_observacao[chave_dado(antigo)[1:]].remove(pos)
                     dado['id'] = antigo.get('id') or f'D{proximo:02d}'
-                    ids_usados.add(dado['id'])
                     if not antigo.get('id'):
                         proximo += 1
                     if antigo.get('conferido') and not dado.get('conferido'):
@@ -506,7 +546,7 @@ def juntar(args):
             consultas.update({k: v for k, v in arquivo.get('consultas', {}).items()
                               if k in ('buscas', 'aberturas', 'coletas', 'api') and isinstance(v, int)})
         resultado['consultas'][ident] = dict(consultas)
-    resultado['dados'] = sorted([*legados.values(), *dados.values()], key=numero_id)
+    resultado['dados'] = sorted([*legados.values(), *antigas_ambiguas, *dados.values()], key=numero_id)
     resultado['ultimo_id_dado'] = proximo - 1
     combinar_coletas(fonte, camadas)
     gravar_json(caminho, resultado)
@@ -521,9 +561,14 @@ def unidade_compativel(item, dado):
         return tem_valor(dado)
     if not tem_valor(dado) or coletor.alvo_numerico(str(dado['valor'])) is None:
         return False
-    unidade = coletor.sem_acento(dado.get('unidade', ''))
+    unidade_gravada = str(dado.get('unidade') or '').strip()
+    unidade = coletor.sem_acento(unidade_gravada)
     moeda = (re.search(r'\br\$', unidade) or 'reais' in unidade or unidade == 'real')
     percentual = '%' in unidade or 'percent' in unidade
+    original = dado.get('valor_original')
+    if original and coletor.separar_unidade(original, unidade_gravada) == (dado['valor'], unidade_gravada):
+        moeda = moeda or bool(re.match(r'R\$', dado['valor'], re.I))
+        percentual = percentual or dado['valor'].endswith('%')
     if tipo in ('moeda', 'preco'):
         return bool(moeda)
     if tipo == 'percentual':
@@ -709,18 +754,18 @@ def medir_itens(fonte, plano, dados, contas, saida):
                 avisos.append(f'camada {ident}: {total} {campo} declaradas, orçamento de {teto}')
         if not tem_dado:
             motivo = f'camada {ident} só tem lacuna'
-            ids = incompatibilidades[ident][:5]
+            ids = incompatibilidades[ident][:4 if parcelas[ident] else 5]
             if ids:
-                motivo += f' porque o placar não leu o valor ou a unidade de {", ".join(ids)}'
-            elif parcelas[ident]:
+                motivo += f'. O placar não leu o valor ou a unidade de {", ".join(ids)}'
+            if parcelas[ident]:
                 chaves = [f"{ident}.{item['id']}" for item in camada['itens'] if item['obrigatorio']]
                 obrigatorios_em_aberto = ', '.join(chaves) or 'nenhum'
-                ids = [d['id'] for d in parcelas[ident] if d.get('id')][:5]
-                amostra = f' ({", ".join(ids)})' if ids else ''
+                ids_parcelas = [d['id'] for d in parcelas[ident] if d.get('id')][:5 - len(ids)]
+                amostra = f' ({", ".join(ids_parcelas)})' if ids_parcelas else ''
                 cobertura = ('as contas que declaram cobrir os itens não têm valor e unidade compatíveis'
                              if any(por_conta[chave] for chave in chaves)
                              else 'nenhuma conta declara cobrir esses itens')
-                motivo += (f', com {len(parcelas[ident])} parcelas com valor{amostra}. '
+                motivo += (f'. Há {len(parcelas[ident])} parcelas com valor{amostra}. '
                            f'Itens obrigatórios sem resposta: {obrigatorios_em_aberto}. {cobertura.capitalize()}.')
             saida['motivos'].append(motivo)
     saida['camadas_fora'] = {c['id']: c['estado'].removeprefix('fora: ') for c in plano['camadas']
@@ -737,12 +782,22 @@ def ler_para_placar(caminho, padrao):
 
 def motivos_leituras(fonte, plano, medir_deck):
     pasta = fonte / 'leituras'
-    indice = ler_para_placar(pasta / 'indice.json', None)
-    if indice is None:
-        return []
     motivos = []
+    try:
+        indice = json.loads((pasta / 'indice.json').read_text(encoding='utf-8-sig'))
+    except FileNotFoundError:
+        return motivos
+    except (ValueError, OSError):
+        motivos.append('indice.json de leituras ilegível')
+        indice = {'especialidades': []}
+    especialidades = indice.get('especialidades') if isinstance(indice, dict) else None
+    if not isinstance(especialidades, list) or any(not isinstance(e, dict)
+                                                   or not re.fullmatch(r'[a-z][a-z0-9_-]*', str(e.get('id', '')))
+                                                   for e in especialidades):
+        motivos.append('indice.json de leituras sem lista válida de especialidades')
+        especialidades = []
     tem_leitura_valida = False
-    for especialidade in indice['especialidades']:
+    for especialidade in especialidades:
         ident = especialidade['id']
         try:
             conferir_leitura(pasta / f'leitura-{ident}.md')
@@ -754,15 +809,18 @@ def motivos_leituras(fonte, plano, medir_deck):
             tem_leitura_valida = True
     perguntas = plano.get('perguntas_de_decisao') or []
     if perguntas:
-        decisao = pasta / 'decisao.md'
-        if decisao.is_file():
-            texto = decisao.read_text(encoding='utf-8-sig')
+        try:
+            texto = (pasta / 'decisao.md').read_text(encoding='utf-8-sig')
+        except FileNotFoundError:
+            motivos.extend(f"decisao.md ausente para {p['id']}" for p in perguntas)
+        except (ValueError, OSError):
+            motivos.extend(f"decisao.md ilegível para {p['id']}" for p in perguntas)
+        else:
             blocos = re.split(r'^##[ \t]+([^\n]+)$', texto, flags=re.MULTILINE)
             respondidas = {m[1] for titulo, corpo in zip(blocos[1::2], blocos[2::2])
-                           if corpo.strip() and (m := re.match(r'^(Q[1-3])[ \t]*·[ \t]*\S', titulo))}
+                           if (m := re.match(r'^(Q[1-3])[ \t]*·[ \t]*\S', titulo))
+                           and any(l.strip() and not l.lstrip().startswith('#') for l in corpo.splitlines())}
             motivos.extend(f"decisao.md sem bloco para {p['id']}" for p in perguntas if p['id'] not in respondidas)
-        else:
-            motivos.extend(f"decisao.md ausente para {p['id']}" for p in perguntas)
     if medir_deck and tem_leitura_valida and not (pasta / 'uso.md').is_file():
         motivos.append('uso.md ausente com leitura válida')
     return motivos
@@ -790,12 +848,13 @@ def placar(args):
     if args.telas:
         conteudo = ler_para_placar(args.conteudo, {}) if args.conteudo else {}
         saida['deck'] = regua_deck(args.telas, conteudo, respondidos)
+    saida['motivos'].extend(motivos_leituras(fonte, plano or {}, bool(args.telas)))
     if plano:
-        saida['motivos'].extend(motivos_leituras(fonte, plano, bool(args.telas)))
         if saida['cobertura_obrigatorios'] < plano['minimos']['cobertura_obrigatorios']:
             saida['motivos'].append('cobertura dos obrigatórios abaixo do mínimo')
         if args.telas and respondidos and saida['deck']['uso_no_deck'] < plano['minimos']['uso_no_deck']:
             saida['motivos'].append('uso no deck abaixo do mínimo')
+    if plano or saida['motivos']:
         saida['veredito'] = 'erro' if saida['erros'] else 'raso' if saida['motivos'] else 'apto'
     gravar_json(fonte / 'placar-pesquisa.json', saida)
     print(f"Placar {saida['veredito']}: {len(valores)} linhas com valor, {len(saida['erros'])} erros.")
@@ -871,17 +930,23 @@ def blocos_detalhe(fonte, plano, dados, contas):
         blocos.append({'t': 'frase', 'rotulo': 'Camada de pesquisa',
                        'texto': texto_detalhe(camada.get('nome', ident))})
         blocos.append(tabela_detalhe(['Dado', 'Valor', 'Período', 'Fonte', 'Tipo'], linhas))
-        estimativas = []
+        estimativas, diretas = [], []
         for conta in contas:
-            meta = conta.get('estimativa', {})
-            if not any(k.startswith(ident + '.') for k in meta.get('cobre', [])):
+            meta = conta.get('estimativa')
+            if not any(k.startswith(ident + '.') for k in (meta or conta).get('cobre', [])):
                 continue
             entradas = [' · '.join(str(v) for v in (
                 f"{campo} = {valor_com_unidade(e)}", e.get('origem'), e.get('fundamento')) if v)
                         for campo, e in conta.get('entradas', {}).items()]
-            estimativas.append([conta['dado'], conta.get('formula'), ' | '.join(entradas),
-                                conta.get('valor_faixa') or conta.get('valor'),
-                                meta.get('substitui_quando'), meta.get('teste')])
+            if meta:
+                estimativas.append([conta['dado'], conta.get('formula'), ' | '.join(entradas),
+                                    conta.get('valor_faixa') or conta.get('valor'),
+                                    meta.get('substitui_quando'), meta.get('teste')])
+            else:
+                rotulo = ' · '.join(filter(None, (conta.get('id'), conta.get('dado'))))
+                diretas.append([rotulo, valor_com_unidade(conta), ' | '.join(entradas), conta.get('fonte')])
+        if diretas:
+            blocos.append(tabela_detalhe(['Conta direta', 'Valor', 'Entrada e origem', 'Fonte'], diretas))
         if estimativas:
             blocos.append(tabela_detalhe(['Estimativa V4', 'Conta', 'Premissas e parcelas',
                                          'Faixa ou valor', 'Dado que substitui', 'Como testar'], estimativas))

@@ -281,7 +281,8 @@ class PesquisaCamadas(unittest.TestCase):
         self.preparar_placar_leituras(perguntas=('Q1', 'Q2', 'Q3'))
         self.leitura_para_placar()
         (self.fonte / 'leituras/decisao.md').write_text('## Q1 · Qual recorte?\n### Resposta\nDados insuficientes.\n'
-                                                      '## Q20 · Outro dado\nTexto\n## Q3 · Falta resposta\n', encoding='utf-8')
+                                                      '## Q20 · Outro dado\nTexto\n## Q3 · Falta resposta\n'
+                                                      '### Resposta\n### A conta\n', encoding='utf-8')
         placar = self.placar()
         self.assertEqual(placar['veredito'], 'raso')
         self.assertEqual(placar['erros'], [])
@@ -289,6 +290,28 @@ class PesquisaCamadas(unittest.TestCase):
         for ident, motivo in zip(('Q2', 'Q3'), placar['motivos']):
             self.assertIn('sem bloco', motivo)
             self.assertIn(ident, motivo)
+
+    def test_placar_preserva_medicao_quando_decisao_esta_ilegivel(self):
+        self.preparar_placar_leituras(perguntas=('Q1', 'Q2'))
+        self.leitura_para_placar()
+        (self.fonte / 'leituras/decisao.md').write_bytes(b'\xff')
+        placar = self.placar()
+        self.assertEqual(placar['veredito'], 'raso')
+        self.assertEqual(placar['erros'], [])
+        self.assertEqual(placar['itens']['medida.preco']['estado'], 'dado')
+        self.assertEqual(placar['motivos'], ['decisao.md ilegível para Q1', 'decisao.md ilegível para Q2'])
+
+    def test_placar_preserva_medicao_quando_indice_esta_invalido(self):
+        telas = self.preparar_placar_leituras()
+        for texto in ('{', '{"especialidades": null}', '{"especialidades": [{}]}'):
+            with self.subTest(texto=texto):
+                (self.fonte / 'leituras/indice.json').write_text(texto, encoding='utf-8')
+                placar = self.placar('--telas', telas)
+                self.assertEqual(placar['veredito'], 'raso')
+                self.assertEqual(placar['erros'], [])
+                self.assertEqual(placar['deck']['itens_no_deck'], ['medida.preco'])
+                self.assertEqual(len(placar['motivos']), 1)
+                self.assertIn('indice.json', placar['motivos'][0])
 
     def test_placar_so_pede_uso_quando_recebe_telas_e_ha_leitura_valida(self):
         telas = self.preparar_placar_leituras()
@@ -569,6 +592,55 @@ class PesquisaCamadas(unittest.TestCase):
         dado, = self.juntar()['dados']
         self.assertEqual((dado['id'], dado['camada']), ('D11', 'medida'))
 
+    def test_juncao_reserva_id_legado_para_correspondencia_literal_em_outra_camada(self):
+        self.plano_curto({'primeira': [('x', 'contagem')], 'segunda': [('y', 'contagem')]})
+        antiga = self.dado(None, '47,25 por mês', 'por mês', id='D11', conferido='Consultor')
+        self.json(self.fonte / 'dados-pesquisa.json', {'dados': [antiga]})
+        for camada, item, valor in [('primeira', 'x', '47,25'), ('segunda', 'y', '47,25 por mês')]:
+            self.autor(camada, dados=[self.dado(item, valor, 'por mês', ref='observacao')],
+                       contas_possiveis=[{'item': item, 'ideia': 'Usar a medida', 'dados': ['observacao']}])
+        juncao = self.juntar()
+        dados = {d['camada']: d for d in juncao['dados']}
+        self.assertEqual(dados['segunda']['id'], 'D11')
+        self.assertEqual(dados['segunda']['conferido'], 'Consultor')
+        self.assertNotIn('conferido', dados['primeira'])
+        self.assertEqual([c['dados'] for c in juncao['contas_possiveis']], [['D12'], ['D11']])
+
+    def test_juncao_preserva_legado_quando_duas_camadas_podem_corresponder_ao_id(self):
+        self.plano_curto({'primeira': [('x', 'contagem')], 'segunda': [('y', 'contagem')]})
+        antiga = self.dado(None, '47,25 por mês', 'por mês', id='D11', conferido='Consultor')
+        self.json(self.fonte / 'dados-pesquisa.json', {'dados': [antiga]})
+        for camada, item in [('primeira', 'x'), ('segunda', 'y')]:
+            self.autor(camada, dados=[self.dado(item, '47,25', 'por mês', ref='observacao')],
+                       contas_possiveis=[{'item': item, 'ideia': 'Usar a medida', 'dados': ['observacao']}])
+        juncao = self.juntar()
+        antiga_depois, *novas = juncao['dados']
+        self.assertEqual(antiga_depois, antiga)
+        self.assertEqual([d['id'] for d in novas], ['D12', 'D13'])
+        self.assertTrue(all('conferido' not in d for d in novas))
+        self.assertEqual([c['dados'] for c in juncao['contas_possiveis']], [['D12'], ['D13']])
+        self.assertEqual(self.juntar()['dados'], juncao['dados'])
+
+    def test_juncao_distingue_equivalencias_ambiguas_na_mesma_camada_pelo_trecho(self):
+        self.plano_curto({'medida': [('x', 'contagem')]})
+        antiga = self.dado('x', '47,25 por mês', 'por mês', camada='medida', id='D11',
+                           trecho='Recorte original', conferido='Consultor')
+        for trecho, ids_esperados in [('Recorte distinto', ['D12', 'D13']), ('Recorte original', ['D12', 'D11'])]:
+            with self.subTest(trecho=trecho):
+                self.json(self.fonte / 'dados-pesquisa.json', {'dados': [antiga]})
+                self.autor('medida', dados=[self.dado('x', '47,25 POR MÊS', 'por mês', ref='a', trecho='Outro recorte'),
+                                           self.dado('x', '47,25 por mes', 'por mês', ref='b', trecho=trecho)],
+                           contas_possiveis=[{'item': 'x', 'ideia': 'Comparar recortes', 'dados': ['a', 'b']}])
+                juncao = self.juntar()
+                self.assertEqual(juncao['contas_possiveis'][0]['dados'], ids_esperados)
+                dados = {d['id']: d for d in juncao['dados']}
+                self.assertEqual(dados['D11']['trecho'], 'Recorte original')
+                self.assertEqual(dados['D11']['conferido'], 'Consultor')
+                self.assertNotIn('conferido', dados['D12'])
+                if trecho != 'Recorte original':
+                    self.assertEqual(dados['D11'], antiga)
+                self.assertEqual(self.juntar()['dados'], juncao['dados'])
+
     def test_juncao_avisa_por_linha_se_separou_ou_precisa_corrigir_valor(self):
         self.plano_curto({'medida': [('preco', 'preco'), ('perfil', 'texto')]})
         self.autor('medida', dados=[self.dado('preco', 'R$ 47,25 por litro', ''),
@@ -598,6 +670,18 @@ class PesquisaCamadas(unittest.TestCase):
             self.assertIn(d['id'], motivo)
         self.assertNotIn(dados[5]['id'], motivo)
 
+    def test_preco_separado_le_quantidade_na_unidade_e_preserva_unidade_informada(self):
+        self.plano_curto({'preco': [('publicado', 'preco')]})
+        self.autor('preco', dados=[self.dado('publicado', 'R$ 47,25 por 100 g', ''),
+                                  self.dado('publicado', 'R$ 88,25 por litro', 'por litro'),
+                                  self.dado('publicado', 'R$ 52,70 por litro', 'R$ por unidade'),
+                                  self.dado('publicado', 'R$ 42,50', 'litros')])
+        dados = self.juntar()['dados']
+        self.assertEqual([(d['valor'], d['unidade']) for d in dados], [
+            ('R$ 47,25', 'R$ por 100 g'), ('R$ 88,25', 'por litro'),
+            ('R$ 52,70 por litro', 'R$ por unidade'), ('R$ 42,50', 'litros')])
+        self.assertEqual(self.placar()['itens']['preco.publicado']['ids'], [d['id'] for d in dados[:2]])
+
     def test_detalhe_exibe_preco_normalizado_com_uma_unidade(self):
         self.plano_curto({'medida': [('preco', 'preco')]})
         self.autor('medida', dados=[self.dado('preco', 'R$ 47,25 por litro', 'R$ por litro')])
@@ -614,6 +698,9 @@ class PesquisaCamadas(unittest.TestCase):
         origem = self.dado('preco', cru, 'R$ por litro', ref='a')
         self.autor('medida', dados=[origem])
         self.fonte_coletada('medida', origem['link'], cru)
+        indice = self.ler('coleta/medida/indice.json')
+        indice[0]['procurar'].append({'termo': '47,25', 'achou': True})
+        self.json(self.fonte / 'coleta/medida/indice.json', indice)
         linha, = self.juntar()['dados']
         contas = self.json(self.fonte / 'contas.json', {'contas': [{
             'dado': 'Preço conferido', 'formula': 'a', 'unidade': 'R$ por litro',
@@ -639,6 +726,36 @@ class PesquisaCamadas(unittest.TestCase):
         registro, = self.ler('coleta/indice.json')
         caminho = self.fonte / 'coleta' / registro['arquivo']
         caminho.write_text(caminho.read_text(encoding='utf-8').replace(cru, 'R$ 47,25 por caixa'), encoding='utf-8')
+        r = subprocess.run(comando, capture_output=True, encoding='utf-8', timeout=40)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('não tem mais o valor', r.stdout + r.stderr)
+
+    def test_calcular_reabre_rotulo_da_unidade_ligado_ao_trecho_do_preco(self):
+        self.plano_curto({'medida': [('preco', 'preco')]})
+        termo = 'Preço do litro: R$ 47,25'
+        outro = 'Tarifa do litro: R$ 47,25'
+        trecho = f'Produto A. {termo}'
+        origem = self.dado('preco', 'R$ 47,25 por litro', 'R$ por litro', trecho=trecho)
+        self.autor('medida', dados=[origem])
+        self.fonte_coletada('medida', origem['link'], termo)
+        indice = self.ler('coleta/medida/indice.json')
+        indice[0]['procurar'].append({'termo': outro, 'achou': True})
+        self.json(self.fonte / 'coleta/medida/indice.json', indice)
+        (self.fonte / 'coleta/medida/fonte.txt').write_text(f'{trecho}\n{outro}\n', encoding='utf-8')
+        linha, = self.juntar()['dados']
+        contas = self.json(self.fonte / 'contas.json', {'contas': [{
+            'dado': 'Preço conferido', 'formula': 'a', 'unidade': 'R$ por litro',
+            'entradas': {'a': {'valor': '47,25', 'unidade': 'R$ por litro',
+                               'origem': f"dados-pesquisa.json#{linha['id']}"}}}]})
+        comando = [sys.executable, '-B', str(RAIZ / 'scripts/calcular.py'), str(contas),
+                   '--dados', str(self.fonte / 'dados-pesquisa.json')]
+        r = subprocess.run(comando, capture_output=True, encoding='utf-8', timeout=40)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        registro, = self.ler('coleta/indice.json')
+        caminho = self.fonte / 'coleta' / registro['arquivo']
+        texto = caminho.read_text(encoding='utf-8').replace(trecho, 'Produto A. Preço do litro: R$ 53,25')
+        texto += f'\nProduto B. {termo}\n'
+        caminho.write_text(texto, encoding='utf-8')
         r = subprocess.run(comando, capture_output=True, encoding='utf-8', timeout=40)
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('não tem mais o valor', r.stdout + r.stderr)
@@ -780,6 +897,35 @@ class PesquisaCamadas(unittest.TestCase):
                 self.assertEqual(placar['itens']['dinheiro.recorte']['ids'], ['N04'])
                 self.assertEqual(placar['camadas']['dinheiro']['estado'], 'com dado ou estimativa')
                 self.assertFalse(any(m.startswith('camada dinheiro') for m in placar['motivos']))
+
+    def test_placar_diz_se_ha_parcelas_e_respostas_com_valor_ilegivel(self):
+        self.plano_curto({'medida': [('total', 'moeda')]})
+        linhas = [self.dado('total', f'a partir de {n}') for n in range(6)]
+        linhas += [self.dado('total', str(n), papel='parcela') for n in range(6)]
+        self.autor('medida', dados=linhas)
+        dados = self.juntar()['dados']
+        motivo = next(m for m in self.placar()['motivos'] if m.startswith('camada medida'))
+        ids = re.findall(r'\bD\d+\b', motivo)
+        self.assertIn('não leu o valor', motivo)
+        self.assertIn('6 parcelas com valor', motivo)
+        self.assertIn(dados[0]['id'], ids)
+        self.assertIn(dados[6]['id'], ids)
+        self.assertLessEqual(len(ids), 5)
+
+    def test_detalhe_exibe_conta_direta_com_a_fonte(self):
+        self.plano_curto({'medida': [('total', 'moeda')]})
+        self.juntar()
+        self.json(self.fonte / 'contas.resultado.json', {'resultados': [
+            {'id': 'N04', 'dado': 'Total observado', 'valor': 'R$ 390', 'unidade': 'R$', 'formula': 'a',
+             'cobre': ['medida.total'], 'fonte': 'Cálculo · cadastro público',
+             'entradas': {'a': {'valor': '390', 'unidade': 'R$', 'origem': 'arquivo.txt · página 1'}}}]})
+        conteudo = self.json(self.fonte / 'conteudo.json', {'telas': []})
+        self.cli('detalhe', '--semana', self.semana, '--conteudo', conteudo)
+        blocos = self.ler('conteudo.json')['telas'][0]['blocos']
+        tabela, = [b for b in blocos if 'Conta direta' in b.get('cab', [])]
+        linha = ' '.join(tabela['linhas'][0])
+        for esperado in ('N04', 'Total observado', 'R$ 390', 'cadastro público', 'arquivo.txt'):
+            self.assertIn(esperado, linha)
 
     def test_placar_raso_por_cobertura_camada_ou_deck(self):
         self.plano_curto({'a': [('x', 'moeda')], 'b': [('x', 'moeda')]}, cobertura_obrigatorios=0.5)

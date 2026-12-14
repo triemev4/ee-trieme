@@ -589,13 +589,14 @@ class Origens:
             raise ErroConta(f"entrada '{nome}': {ident} é de fonte web e não há pasta de coleta; sem o trecho achado na página o dado fica pendente (coletar_fontes.py --procurar)")
         from coletar_fontes import conferir_na_coleta
         unidade = linha.get("unidade") if linha.get("camada") and linha.get("via") != "api" else None
-        ok, info = conferir_na_coleta(link, linha.get("valor"), ident, pasta, unidade=unidade)
+        ok, info = conferir_na_coleta(link, linha.get("valor"), ident, pasta, unidade=unidade,
+                                      trecho=linha.get("trecho"), exigir_unidade=bool(unidade and linha.get("valor_original")))
         if not ok:
             raise ErroConta(f"entrada '{nome}': {ident} é de fonte web e o trecho não foi achado na página: {info}. "
                             "Fica pendente: rode coletar_fontes.py com --procurar, ou o consultor confere a página e escreve `conferido` na linha")
         return info
 
-    def conferir(self, nome, ent, valor):
+    def conferir(self, nome, ent, valor, *, dado_direto=False):
         """Confere a entrada com a origem. Devolve (descrição curta, fraca [lista de motivos])."""
         origem = str(ent.get("origem", "")).strip()
         if not origem:
@@ -606,10 +607,14 @@ class Origens:
         m = ORIGEM_DADOS.match(origem)
         if ORIGEM_FICHA.match(origem):
             if self.ficha is None:
+                if dado_direto:
+                    raise ErroConta(f"entrada '{nome}': use --ficha para conferir a fonte do dado direto")
                 return origem, []
             lin = self.ficha.vigente_por_id(origem)
             if lin is None:
                 raise ErroConta(f"entrada '{nome}': {origem} não está vigente na ficha")
+            if dado_direto and _un(ent['unidade']) != _un(lin.get('unidade')):
+                raise ErroConta(f"entrada '{nome}': preserve a unidade de {origem} no dado direto")
             try:
                 v, _ = parse_valor(lin["valor"])
             except ValueError:
@@ -623,6 +628,8 @@ class Origens:
                 raise ErroConta(f"entrada '{nome}': {m['id']} não existe em {m['arq']}")
             if linha.get("pendente") or linha.get("valor") in (None, ""):
                 raise ErroConta(f"entrada '{nome}': {m['id']} está pendente (sem valor); não dá para calcular com ele")
+            if dado_direto and _un(ent['unidade']) != _un(linha.get('unidade')):
+                raise ErroConta(f"entrada '{nome}': preserve a unidade de {m['id']} no dado direto")
             try:
                 v, _ = parse_valor(linha["valor"])
             except ValueError:
@@ -639,6 +646,8 @@ class Origens:
         m = ORIGEM_TEXTO.match(origem)
         if m:
             if not self.texto_dir:
+                if dado_direto:
+                    raise ErroConta(f"entrada '{nome}': use --texto para conferir a fonte do dado direto")
                 return origem, []              # sem a pasta, não dá para conferir
             arq = Path(self.texto_dir) / Path(m["arq"]).name
             if not arq.is_file():
@@ -762,12 +771,17 @@ def calcular_conta(c, origens):
         raise ErroConta("formato: moeda, percentual, inteiro ou numero")
     if c.get("casas") is not None and not (isinstance(c["casas"], int) and 0 <= c["casas"] <= 8):
         raise ErroConta("casas é inteiro de 0 a 8")
+    dado_direto = 'estimativa' not in c and bool(c.get('cobre'))
+    if dado_direto and (len(c['entradas']) != 1 or str(c['formula']).strip() not in c['entradas']):
+        raise ErroConta('conta de dado direto usa o nome da única entrada como fórmula')
     valores, partes, fracas = {}, [], []
     for nome, ent in c["entradas"].items():
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", nome) or nome in FUNCOES:
             raise ErroConta(f"nome de entrada inválido: {nome!r}")
         if not isinstance(ent, dict) or "valor" not in ent or not str(ent.get("unidade", "")).strip():
             raise ErroConta(f"entrada '{nome}' precisa de valor, unidade e origem")
+        if dado_direto and _un(c['unidade']) != _un(ent['unidade']):
+            raise ErroConta('conta de dado direto preserva a unidade da entrada no resultado')
         try:
             v, detectada = parse_valor(ent["valor"])
         except ValueError as e:
@@ -775,7 +789,7 @@ def calcular_conta(c, origens):
         if detectada and _un(detectada) != _un(ent["unidade"]):
             raise ErroConta(f"entrada '{nome}': o valor {ent['valor']!r} está em {detectada}, mas a unidade declarada é {str(ent['unidade']).strip()!r}; corrija um dos dois")
         valores[nome] = v
-        desc, fraca = origens.conferir(nome, ent, v)
+        desc, fraca = origens.conferir(nome, ent, v, dado_direto=dado_direto)
         fracas += fraca
         if ent.get("conferido"):
             desc += f"; conferido: {ent['conferido']}" if isinstance(ent["conferido"], str) else "; conferido pelo consultor"
