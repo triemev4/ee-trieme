@@ -239,12 +239,13 @@ def texto_leitura(itens=None, extra=0, titulos=TITULOS, vazia=None):
 
 class Conferir(ComArvore):
     def test_conferir_cobra_titulos_ordem_e_limite(self):
+        limite = ls.ler_config(3)['limite_palavras']
         self.assertEqual(ls.contar_palavras(texto_leitura()), 38)
-        saida, _ = self.conferir(self.gravar(texto_leitura(extra=562)))
-        self.assertIn('600 palavras', saida)
-        self.assertEqual(saida.strip(), 'Leitura conferida: sete títulos, 600 palavras.')
-        _, erro = self.conferir(self.gravar(texto_leitura(extra=563)), codigo=1)
-        self.assertIn('601 palavras incluindo títulos e origens; limite de 600', erro)
+        saida, _ = self.conferir(self.gravar(texto_leitura(extra=limite - 38)))
+        self.assertIn(f'{limite} palavras', saida)
+        self.assertEqual(saida.strip(), f'Leitura conferida: sete títulos, {limite} palavras.')
+        _, erro = self.conferir(self.gravar(texto_leitura(extra=limite - 37)), codigo=1)
+        self.assertIn(f'{limite + 1} palavras incluindo títulos e origens; limite de {limite}', erro)
         trocados = [('Conclusão' if t == 'E daí' else t) for t in TITULOS]
         _, erro = self.conferir(self.gravar(texto_leitura(titulos=trocados)), codigo=1)
         self.assertIn('títulos', erro)
@@ -457,23 +458,25 @@ class ContratoDosGuias(unittest.TestCase):
         self.assertGreater(passo, -1)
         self.assertGreater(passo, texto.find(antes))
         self.assertGreater(texto.find(antes), -1)
+        self.assertGreater(texto.find(depois), -1)
         self.assertLess(passo, texto.find(depois))
-        for comando in (f'leituras_semana.py" indice --numero {numero}', f'conferir --numero {numero}',
-                        f'estado --numero {numero}'):
+        for comando in (f'leituras_semana.py" indice --numero {numero}', f'conferir --numero {numero}'):
             self.assertIn(comando, texto)
         for agente in ('ee-trieme:analista-diagnostico', 'ee-trieme:analista-estrategia', f'ee-trieme:{avaliador}'):
             self.assertIn(agente, texto)
         self.assertGreaterEqual(texto.count('sem passar `model`'), 3)
         for citado in (metodo, 'uso.md', f'qualidade-semana-{numero}.md'):
             self.assertIn(citado, texto)
+        escrita = (RAIZ / guia).parent / 'escrita-do-deck.md'
+        self.assertIn(f'estado --numero {numero}', escrita.read_text(encoding='utf-8'))
 
     def test_guia_da_semana_3_chama_a_camada_de_leitura(self):
-        self.conferir_guia('skills/diagnostico-marketing/SKILL.md', 3, '## 3. Coletar', '## 4. Forecast',
-                           'avaliador-marketing', 'metodo-marketing.md')
+        self.conferir_guia('skills/diagnostico-marketing/SKILL.md', 3, '## 3. Coletar',
+                           '## 4. Escrever, pelo redator', 'avaliador-marketing', 'metodo-marketing.md')
 
     def test_guia_da_semana_4_chama_a_camada_de_leitura(self):
         self.conferir_guia('skills/diagnostico-comercial/SKILL.md', 4, '## 3. Contas pelo Python',
-                           '## 4. Escrever o deck', 'avaliador-comercial', 'metodo-comercial.md')
+                           '## 4. Escrever, pelo redator', 'avaliador-comercial', 'metodo-comercial.md')
 
     def test_maestro_lista_os_agentes_que_rodam_no_proprio_modelo(self):
         texto = (RAIZ / 'skills/estruturacao-estrategica/SKILL.md').read_text(encoding='utf-8')
@@ -493,6 +496,81 @@ class ContratoDosGuias(unittest.TestCase):
                 if not (RAIZ / f'agents/{nome}.md').is_file() and not (RAIZ / f'skills/{nome}').is_dir():
                     orfaos.append(f'{guia.relative_to(RAIZ)}: {nome}')
         self.assertEqual(orfaos, [])
+
+
+GUIAS_DE_DECK = {3: ('skills/diagnostico-marketing', 'biblioteca-marketing.md'),
+                 4: ('skills/diagnostico-comercial', 'biblioteca-comercial.md')}
+
+
+class FluxoEnxuto(ComArvore):
+    """Quem escreve o deck, quem monta e a biblioteca de regras das Semanas 3 e 4."""
+
+    def test_redator_pensa_em_opus_e_montador_monta_em_sonnet(self):
+        campos, _ = cabecalho_e_corpo(RAIZ / 'agents/redator-deck.md')
+        self.assertEqual(campos.get('name'), 'redator-deck')
+        self.assertEqual(campos.get('model'), 'opus')
+        ferramentas = [f.strip() for f in campos.get('tools', '').split(',')]
+        self.assertIn('Write', ferramentas)
+        self.assertIn('Bash', ferramentas)
+        campos, _ = cabecalho_e_corpo(RAIZ / 'agents/montador-deck.md')
+        self.assertEqual(campos.get('name'), 'montador-deck')
+        self.assertEqual(campos.get('model'), 'sonnet')
+        self.assertEqual(campos.get('tools'), 'Read, Grep, Glob, Edit, Bash')
+
+    def test_guias_separam_quem_escreve_de_quem_monta(self):
+        for numero, (pasta, _) in GUIAS_DE_DECK.items():
+            with self.subTest(semana=numero):
+                guia = (RAIZ / pasta / 'SKILL.md').read_text(encoding='utf-8')
+                for citado in ('ee-trieme:redator-deck', 'ee-trieme:montador-deck', 'tres-degraus.md',
+                               'escrita-do-deck.md'):
+                    self.assertIn(citado, guia)
+                for fora in ('preencher_molde.py', 'preparar_entrega.py'):
+                    self.assertNotIn(fora, guia)
+                escrita = (RAIZ / pasta / 'escrita-do-deck.md').read_text(encoding='utf-8')
+                for citado in ('preencher_molde.py', 'preparar_entrega.py', '--modo rascunho', '--modo final'):
+                    self.assertIn(citado, escrita)
+                self.assertIn('## 5. Montagem', escrita.splitlines())
+
+    def test_os_tres_degraus_estao_escritos_e_o_maestro_aponta(self):
+        degraus = RAIZ / 'skills/estruturacao-estrategica/tres-degraus.md'
+        self.assertTrue(degraus.is_file())
+        texto = degraus.read_text(encoding='utf-8')
+        for palavra in ('Pensar', 'Montar', 'Calcular'):
+            self.assertIn(palavra, texto)
+        maestro = (RAIZ / 'skills/estruturacao-estrategica/SKILL.md').read_text(encoding='utf-8')
+        for citado in ('tres-degraus.md', 'redator-deck', 'montador-deck'):
+            self.assertIn(citado, maestro)
+
+    def test_biblioteca_entra_nos_insumos_de_toda_lente(self):
+        for numero, (pasta, nome) in GUIAS_DE_DECK.items():
+            with self.subTest(semana=numero):
+                comuns = config_bruta(numero)['comuns']
+                self.assertTrue(any(padrao.endswith(nome) for padrao in comuns), comuns)
+                biblioteca = RAIZ / pasta / nome
+                self.assertTrue(biblioteca.is_file())
+                _, dados = self.indice(numero)
+                self.assertTrue(dados['lentes'])
+                for lente in dados['lentes']:
+                    self.assertIn(biblioteca.as_posix(), lente['insumos'], lente['id'])
+
+    def test_planejamento_le_o_metodo_da_semana_5(self):
+        guia = (RAIZ / 'skills/plano-final/SKILL.md').read_text(encoding='utf-8')
+        self.assertIn('metodo-planejamento.md', guia)
+        metodo = RAIZ / 'skills/plano-final/metodo-planejamento.md'
+        self.assertTrue(metodo.is_file())
+        self.assertGreater(len(metodo.read_text(encoding='utf-8').splitlines()), 20)
+
+    def test_escrita_do_deck_nao_perde_o_agente_do_usuario(self):
+        for numero, (pasta, _) in GUIAS_DE_DECK.items():
+            with self.subTest(semana=numero):
+                escrita = (RAIZ / pasta / 'escrita-do-deck.md').read_text(encoding='utf-8')
+                comandos = [l for l in escrita.splitlines() if 'preparar_entrega.py' in l]
+                self.assertTrue(comandos)
+                for comando in comandos:
+                    self.assertIn('--consultor "<consultor>" --cargo "<cargo>"', comando)
+                guia = (RAIZ / pasta / 'SKILL.md').read_text(encoding='utf-8')
+                for variavel in ('${user_config.consultor_nome}', '${user_config.consultor_cargo}'):
+                    self.assertIn(variavel, guia)
 
 
 if __name__ == '__main__':

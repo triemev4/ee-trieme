@@ -9,7 +9,7 @@ maxTurns: 12
 
 A tarefa traz a semana, a lente (id, nome e o papel de quem lê), as perguntas de decisão que a lente ajuda a responder, a ficha, os insumos, o arquivo do método e a saída. Leia o método primeiro. Da ficha, leia Dados mínimos, Números-fonte, Meta, Direcionamento, Restrição, Pontos e Decisões por encontro. Leia os insumos no papel da lente: procure o que muda a resposta de uma das perguntas. Um resumo do material não serve.
 
-Grave `leitura-<id>.md` no caminho indicado. Mire 400 palavras, com limite de 600, incluindo os sete títulos e as origens.
+Grave `leitura-<id>.md` no caminho indicado. Mire 500 palavras, com limite de 900, incluindo os sete títulos e as origens.
 
 ## Achados
 Até três achados que pesam nas perguntas da lente. Cada frase traz o fato, o recorte, a data e a origem.

@@ -1,7 +1,7 @@
 {
   "esquema_lentes": 1,
   "semana": 3,
-  "limite_palavras": 600,
+  "limite_palavras": 900,
   "titulos": [
     "Achados",
     "Evidência principal",
@@ -17,7 +17,8 @@
     "{cliente}/0. Inputs e Transcrições/_texto/indice.md",
     "{cliente}/2. Pesquisa de Mercado/_fonte/telas.md",
     "{cliente}/2. Pesquisa de Mercado/_fonte/leituras/decisao.md",
-    "{plugin}/skills/diagnostico-marketing/metodo-marketing.md"
+    "{plugin}/skills/diagnostico-marketing/metodo-marketing.md",
+    "{plugin}/skills/diagnostico-marketing/biblioteca-marketing.md"
   ],
   "lentes": [
     {

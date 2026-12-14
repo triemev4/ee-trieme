@@ -14,7 +14,7 @@ Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome
 **Entrega:** leitura da restrição sustentada ou hipótese de trabalho com teste decisivo, Mapa executável, conta econômica e itens contratados. Incorpore insumo novo: ficha primeiro, conta pelo `calcular.py`. Fato ausente permanece ausente; cenário e proposta seguem a regra de estilo.
 
 ## 1. Ler
-- `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/base-de-todo-encontro.md`, `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/esqueleto/semana-5-planejamento.md` e `${CLAUDE_PLUGIN_ROOT}/skills/plano-final/entregaveis.md`.
+- `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/base-de-todo-encontro.md`, `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/esqueleto/semana-5-planejamento.md`, `${CLAUDE_PLUGIN_ROOT}/skills/plano-final/entregaveis.md` e `${CLAUDE_PLUGIN_ROOT}/skills/plano-final/metodo-planejamento.md`, que dá a ordem do raciocínio da semana e a fonte de cada regra.
 - Da ficha, só o que a semana usa:
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/ler_ficha.py" "<cliente>/<Nome>.md" --cabecalho --secoes "Status, Contrato, Números-fonte, Meta, Direcionamento, Restrição, Pontos, Decisões por encontro, Contexto do consultor, Persona, Pendências, Landing page" --obrigatorias "Status, Números-fonte"
