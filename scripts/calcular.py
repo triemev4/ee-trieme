@@ -678,7 +678,7 @@ def fmt_entrada(v, unidade):
 
 
 def estado_estimativa(conta):
-    """Aplica as regras de método somente nas contas que declaram estimativa."""
+    """Registra a cobertura de dado direto ou aplica as regras de método da estimativa."""
     premissas = {nome: ent for nome, ent in conta['entradas'].items()
                  if ORIGEM_PREMISSA.match(str(ent.get('origem', '')))}
     propostas = {nome: ent for nome, ent in premissas.items()
@@ -686,6 +686,13 @@ def estado_estimativa(conta):
     pendentes = [nome for nome, ent in propostas.items() if not ent.get('conferido')]
     extras = {'premissas_propostas': pendentes} if pendentes else {}
     if 'estimativa' not in conta:
+        if 'cobre' in conta:
+            cobre = conta['cobre']
+            if not isinstance(cobre, list) or any(not isinstance(item, str) or not item.strip() for item in cobre):
+                raise ErroConta('cobre precisa ser uma lista de itens camada.item')
+            if cobre and premissas:
+                raise ErroConta('dado direto que declara cobre precisa de entradas com fonte, sem premissa')
+            extras['cobre'] = cobre
         return extras
     estimativa = conta['estimativa']
     if not isinstance(estimativa, dict) or estimativa.get('degrau') not in (2, 3):

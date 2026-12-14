@@ -660,6 +660,29 @@ class PesquisaCamadas(unittest.TestCase):
         self.assertTrue(any('mercado.invalido' in e for e in r['erros']))
         self.assertTrue(any('lacuna sem tentativa em mercado.sem' in e for e in r['erros']))
 
+    def test_placar_explica_parcelas_sem_conta_que_cubra_a_camada(self):
+        self.plano_curto({'dinheiro': [('recorte', 'moeda'), ('comparacao', 'moeda')]})
+        self.autor('dinheiro', dados=[self.dado('recorte', str(n), papel='parcela') for n in range(6)])
+        dados = self.juntar()['dados']
+        placar = self.placar()
+        self.assertEqual(placar['camadas']['dinheiro']['estado'], 'só lacuna')
+        motivo = next(m for m in placar['motivos'] if m.startswith('camada dinheiro'))
+        for parte in ('6 parcelas com valor', 'dinheiro.recorte', 'dinheiro.comparacao', 'Nenhuma conta'):
+            self.assertIn(parte, motivo)
+        for dado in dados[:5]:
+            self.assertIn(dado['id'], motivo)
+        self.assertNotIn(dados[5]['id'], motivo)
+        for cobertura, estado in [({'estimativa': {'degrau': 2, 'cobre': ['dinheiro.recorte']}}, 'estimativa'),
+                                   ({'cobre': ['dinheiro.recorte']}, 'dado')]:
+            with self.subTest(estado=estado):
+                contas = self.json(self.fonte / 'contas.resultado.json', {'resultados': [
+                    {'id': 'N04', 'valor': 'R$ 390', 'unidade': 'R$', **cobertura}]})
+                placar = self.placar('--contas', contas)
+                self.assertEqual(placar['itens']['dinheiro.recorte']['estado'], estado)
+                self.assertEqual(placar['itens']['dinheiro.recorte']['ids'], ['N04'])
+                self.assertEqual(placar['camadas']['dinheiro']['estado'], 'com dado ou estimativa')
+                self.assertFalse(any(m.startswith('camada dinheiro') for m in placar['motivos']))
+
     def test_placar_raso_por_cobertura_camada_ou_deck(self):
         self.plano_curto({'a': [('x', 'moeda')], 'b': [('x', 'moeda')]}, cobertura_obrigatorios=0.5)
         tentativas = [{'tipo': tipo, 'o_que': o_que, 'resultado': 'sem dado', 'item': 'x'}

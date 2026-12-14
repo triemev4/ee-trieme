@@ -640,16 +640,21 @@ def medir_itens(fonte, plano, dados, contas, saida):
     camadas = camadas_previstas(plano)
     itens = {f'{ident}.{item["id"]}': item for ident, camada in camadas.items() for item in camada['itens']}
     por_item = defaultdict(list)
+    parcelas = defaultdict(list)
     for linha in dados['dados']:
-        if 'camada' in linha and linha.get('papel', 'resposta') == 'resposta':
+        if 'camada' not in linha:
+            continue
+        if linha.get('papel', 'resposta') == 'resposta':
             por_item[f"{linha.get('camada')}.{linha.get('item')}"].append(linha)
-    estimativas = defaultdict(list)
+        elif tem_valor(linha):
+            parcelas[linha['camada']].append(linha)
+    por_conta = defaultdict(list)
     for conta in contas:
-        for chave in conta.get('estimativa', {}).get('cobre', []):
+        for chave in (conta.get('estimativa') or conta).get('cobre', []):
             if chave not in itens:
                 saida['erros'].append(f"cobre inválido em {conta.get('id') or conta.get('dado')}: {chave}")
             else:
-                estimativas[chave].append(conta)
+                por_conta[chave].append(conta)
     tentativas = tentativas_validas(fonte, dados.get('tentativas', []), camadas)
     respondidos = {}
     incompatibilidades = defaultdict(list)
@@ -660,9 +665,10 @@ def medir_itens(fonte, plano, dados, contas, saida):
         linhas = [l for l in por_item[chave] if unidade_compativel(item, l)]
         incompatibilidades[chave.split('.', 1)[0]].extend(
             l['id'] for l in por_item[chave] if l.get('id') and tem_valor(l) and not unidade_compativel(item, l))
-        contas_item = [l for l in estimativas[chave] if unidade_compativel(item, l)]
+        contas_item = [l for l in por_conta[chave] if unidade_compativel(item, l)]
         esforco = tentativas.get(chave, [])
-        estado = 'dado' if linhas else 'estimativa' if contas_item else 'lacuna sem tentativa'
+        direto = linhas or any(not c.get('estimativa') for c in contas_item)
+        estado = 'dado' if direto else 'estimativa' if contas_item else 'lacuna sem tentativa'
         if not (linhas or contas_item) and len(esforco) >= minimo and len({t['tipo'] for t in esforco}) >= 2:
             estado = 'lacuna com tentativa'
         profundidade[chave] = {'estado': estado, 'obrigatorio': item['obrigatorio'],
@@ -701,6 +707,16 @@ def medir_itens(fonte, plano, dados, contas, saida):
             ids = incompatibilidades[ident][:5]
             if ids:
                 motivo += f' porque o placar não leu o valor ou a unidade de {", ".join(ids)}'
+            elif parcelas[ident]:
+                chaves = [f"{ident}.{item['id']}" for item in camada['itens'] if item['obrigatorio']]
+                obrigatorios_em_aberto = ', '.join(chaves) or 'nenhum'
+                ids = [d['id'] for d in parcelas[ident] if d.get('id')][:5]
+                amostra = f' ({", ".join(ids)})' if ids else ''
+                cobertura = ('as contas que declaram cobrir os itens não têm valor e unidade compatíveis'
+                             if any(por_conta[chave] for chave in chaves)
+                             else 'nenhuma conta declara cobrir esses itens')
+                motivo += (f', com {len(parcelas[ident])} parcelas com valor{amostra}. '
+                           f'Itens obrigatórios sem resposta: {obrigatorios_em_aberto}. {cobertura.capitalize()}.')
             saida['motivos'].append(motivo)
     saida['camadas_fora'] = {c['id']: c['estado'].removeprefix('fora: ') for c in plano['camadas']
                             if c['estado'].startswith('fora: ')}

@@ -60,6 +60,18 @@ class ContasTest(unittest.TestCase):
     def numeros(self, resultado):
         return {linha["dado"]: linha["valor"] for linha in resultado["resultados"]}
 
+    def test_conta_de_dado_direto_publica_cobre_sem_estimativa(self):
+        conta = {"dado": "Medida direta", "unidade": "R$", "formula": "a",
+                 "entradas": {"a": {"valor": "56,72", "unidade": "R$", "origem": "prova.txt · página 1"}},
+                 "cobre": ["medida.recorte"]}
+        caminho = self.json('contas.json', {'contas': [conta]})
+        resultado, = self.cli(caminho)['resultados']
+        self.assertEqual(resultado['cobre'], ['medida.recorte'])
+        self.assertNotIn('estimativa', resultado)
+        conta['entradas']['a']['origem'] = 'premissa: consultor, 30/11/2026'
+        self.json('contas.json', {'contas': [conta]})
+        self.assertIn('dado direto', self.cli(caminho, codigo=1))
+
     def estimativa(self, degrau=3):
         return {'dado': 'Mercado fictício', 'formula': 'a', 'unidade': 'R$', 'decisivo': 'sim',
                 'usado_em': 'S2', 'estimativa': {'degrau': degrau, 'teste': 'Conferir uma amostra de compras',

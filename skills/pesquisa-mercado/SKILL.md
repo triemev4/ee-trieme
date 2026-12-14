@@ -87,7 +87,7 @@ Depois da coleta, reúna numa rodada capacidade, carteira, plano de negócios e 
 ## 6. Contas e escada da estimativa
 Comece por “A conta que vale fazer” das leituras e “A conta” de `decisao.md`, quando existirem. Confira as parcelas nas fatias e nas provas. Use a escada para TAM, SAM e SOM em R$ e em compradores, mercado em R$ e participação.
 
-1. Use **dado direto** com fonte. Para levar um número decisivo à ficha, a fórmula pode ser a própria entrada.
+1. Use **dado direto** com fonte. Para levar um número decisivo à ficha, a fórmula pode ser a própria entrada. Quando a conta responder a um item da camada, liste `camada.item` em `cobre`, no nível da conta.
 2. Componha **parcelas com fonte**, em `estimativa.degrau: 2`. Use, por exemplo, compradores vezes gasto, mercado de referência vezes peso do recorte no PIB ou população vezes gasto por pessoa. Mostre receita sobre mercado e parcela igual, que é um dividido pelo número de concorrentes.
 3. Componha com **premissa proposta**, em `estimativa.degrau: 3`. Use até duas por conta. Cada entrada tem `fundamento`, `piso`, `teto` e origem `premissa: consultoria (proposta), dd/mm/aaaa`. No bloco `estimativa`, escreva `teste` e `substitui_quando`. O consultor confirma no passo 10.
 4. Registre **lacuna** quando as parcelas não sustentarem a estimativa. Mostre as tentativas e o que destrava, uma vez no deck e com detalhe no DOCX.
@@ -102,7 +102,9 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/pesquisa_camadas.py" placar --semana "<sem
 ```
 Cada entrada leva valor, unidade e origem rastreável (ID da ficha, ID do dado, arquivo e página, ou premissa proposta). Fórmula usa ponto decimal, nomes de entradas, `+ - * / ( )`, `min`, `max`, `round` e `soma`. Corrija erros na entrada e copie o valor e a faixa de `contas.resultado.json`.
 
-**Pronto quando:** cada conta tem fórmula e origem na ficha, os cenários estão rotulados e as lacunas têm tentativas e próxima verificação.
+Leia o placar com as contas. Para cada camada com parcelas e nenhum item respondido, monte uma conta pela escada ou registre por que as parcelas não permitem calculá-la. Depois de acrescentar ou corrigir contas, rode o placar de novo com os resultados atualizados.
+
+**Pronto quando:** o placar rodou com os resultados das contas, cada conta tem fórmula e origem na ficha, os cenários estão rotulados e as lacunas têm tentativas e próxima verificação.
 
 ## 7. Ideia central e títulos
 Grave `<semana>/_fonte/ideia-central.md` com **400 a 700 palavras no total**: ideia central, três linhas contratuais, decisão, títulos e índice curto. Parta de `decisao.md` quando houver. Se divergir dele, registre o motivo e o ID do dado no registro de decisão. O registro tem aproximadamente 300 palavras dentro desse total. As provas completas ficam em `provas-cliente.md`.
