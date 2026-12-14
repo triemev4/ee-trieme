@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -93,6 +94,120 @@ class ConfiguracaoDasLentes(unittest.TestCase):
                     if re.match(r'^[a-z]+://', alvo) or alvo.startswith('#'):
                         continue
                     self.assertTrue((metodo.parent / alvo.split('#')[0]).resolve().is_file(), alvo)
+
+
+class ComArvore(unittest.TestCase):
+    """Árvore mínima de um cliente, com acento e espaço nos nomes das pastas."""
+
+    def setUp(self):
+        area = TemporaryDirectory()
+        self.addCleanup(area.cleanup)
+        self.cliente = Path(area.name).resolve() / 'EE/Clientes/1. Cliente Exemplo'
+        self.ficha = self.cliente / 'Cliente Exemplo.md'
+        self.texto = self.cliente / '0. Inputs e Transcrições/_texto'
+        self.s3 = self.cliente / '3. Diagnóstico de Marketing'
+        self.s4 = self.cliente / '4. Diagnóstico Comercial'
+        for pasta in (self.texto, self.cliente / '2. Pesquisa de Mercado/_fonte', self.s3, self.s4):
+            pasta.mkdir(parents=True, exist_ok=True)
+        self.ficha.write_text('---\ncliente: Cliente Exemplo\n---\n\n## Meta\nexemplo\n', encoding='utf-8')
+        (self.texto / 'indice.md').write_text('# Índice\n', encoding='utf-8')
+        (self.texto / 'kickoff.txt').write_text('Transcrição de exemplo.\n', encoding='utf-8')
+        (self.cliente / '2. Pesquisa de Mercado/_fonte/telas.md').write_text('# Telas\n', encoding='utf-8')
+
+    def semana(self, numero):
+        return self.s3 if numero == 3 else self.s4
+
+    def leituras(self, numero):
+        return self.semana(numero) / '_fonte/leituras'
+
+    def cli(self, *args, codigo=0):
+        ambiente = dict(os.environ, PYTHONUTF8='0')
+        ambiente.pop('PYTHONIOENCODING', None)
+        r = subprocess.run([sys.executable, '-B', str(SCRIPT), *map(str, args)], capture_output=True,
+                           env=ambiente, timeout=60)
+        saida, erro = r.stdout.decode('utf-8'), r.stderr.decode('utf-8')
+        self.assertEqual(r.returncode, codigo, saida + erro)
+        return saida, erro
+
+    def indice(self, numero, codigo=0):
+        saida, _ = self.cli('indice', '--numero', numero, '--semana', self.semana(numero),
+                            '--ficha', self.ficha, codigo=codigo)
+        dados = json.loads((self.leituras(numero) / 'indice.json').read_text(encoding='utf-8'))
+        return saida, dados
+
+
+class Indice(ComArvore):
+    def test_indice_lista_lentes_com_insumo_e_as_que_ficaram_sem(self):
+        saida, dados = self.indice(3)
+        self.assertEqual([l['id'] for l in dados['lentes']], ['meta'])
+        self.assertEqual([l['id'] for l in dados['sem_dado']], ['comprador', 'midia', 'concorrencia'])
+        for item in dados['sem_dado']:
+            self.assertTrue(item['faltou'])
+            for padrao in item['faltou']:
+                self.assertTrue(padrao.startswith('<semana>/'), padrao)
+        self.assertEqual(saida.strip(), 'Leituras da Semana 3: com insumo 1, sem insumo 3.')
+        auditoria = self.s3 / '_fonte/auditoria/auditoria.md'
+        auditoria.parent.mkdir(parents=True)
+        auditoria.write_text('# Auditoria\n', encoding='utf-8')
+        saida, dados = self.indice(3)
+        self.assertEqual([l['id'] for l in dados['lentes']], ['meta', 'comprador'])
+        self.assertEqual(saida.strip(), 'Leituras da Semana 3: com insumo 2, sem insumo 2.')
+
+    def test_indice_resolve_caminhos_absolutos_e_so_lista_o_que_existe(self):
+        _, dados = self.indice(3)
+        for lente in dados['lentes']:
+            for caminho in lente['insumos']:
+                self.assertNotIn('\\', caminho)
+                self.assertTrue(Path(caminho).is_absolute(), caminho)
+                self.assertTrue(Path(caminho).is_file(), caminho)
+        meta = dados['lentes'][0]
+        self.assertIn(self.ficha.as_posix(), meta['insumos'])
+        self.assertIn((RAIZ / 'skills/diagnostico-marketing/metodo-marketing.md').as_posix(), meta['insumos'])
+        self.assertTrue(meta['saida'].endswith('_fonte/leituras/leitura-meta.md'))
+        self.assertTrue(dados['decisao'].endswith('_fonte/leituras/decisao.md'))
+        self.assertTrue(dados['uso'].endswith('_fonte/leituras/uso.md'))
+
+    def test_indice_liga_as_perguntas_as_lentes_com_insumo(self):
+        _, dados = self.indice(3)
+        perguntas = {p['id']: p for p in dados['perguntas']}
+        self.assertEqual(perguntas['M1']['lentes'], ['meta'])
+        self.assertEqual(perguntas['M3']['lentes'], [])
+        originais = {p['id']: p['telas'] for p in config_bruta(3)['perguntas']}
+        self.assertEqual({pid: p['telas'] for pid, p in perguntas.items()}, originais)
+        _, dados = self.indice(4)
+        perguntas = {p['id']: p['lentes'] for p in dados['perguntas']}
+        self.assertEqual(perguntas['C1'], ['capacidade'])
+        self.assertEqual(perguntas['C2'], ['processo'])
+        self.assertEqual(perguntas['C4'], ['gestao'])
+
+    def test_indice_exige_a_ficha(self):
+        _, erro = self.cli('indice', '--numero', 3, '--semana', self.s3,
+                           '--ficha', self.cliente / 'Outra.md', codigo=1)
+        self.assertIn('ficha não encontrada', erro)
+
+    def test_indice_refeito_preserva_leituras_e_decisao(self):
+        self.indice(3)
+        conteudos = {'leitura-meta.md': 'leitura antiga ç\n', 'decisao.md': 'decisão antiga\n', 'uso.md': 'uso antigo\n'}
+        for nome, texto in conteudos.items():
+            (self.leituras(3) / nome).write_text(texto, encoding='utf-8')
+        antes = {nome: (self.leituras(3) / nome).read_bytes() for nome in conteudos}
+        self.indice(3)
+        for nome, bruto in antes.items():
+            self.assertEqual((self.leituras(3) / nome).read_bytes(), bruto, nome)
+
+    def test_indice_expande_curingas(self):
+        (self.texto / 'diagnostico.txt').write_text('Outra transcrição.\n', encoding='utf-8')
+        _, dados = self.indice(4)
+        processo = next(l for l in dados['lentes'] if l['id'] == 'processo')
+        for nome in ('kickoff.txt', 'diagnostico.txt'):
+            self.assertIn((self.texto / nome).as_posix(), processo['insumos'])
+        anuncio = self.s3 / '_fonte/anuncios/concorrentes/x/2026-01-01/ad-001/meta.json'
+        anuncio.parent.mkdir(parents=True)
+        anuncio.write_text('{}', encoding='utf-8')
+        _, dados = self.indice(3)
+        self.assertIn('concorrencia', [l['id'] for l in dados['lentes']])
+        concorrencia = next(l for l in dados['lentes'] if l['id'] == 'concorrencia')
+        self.assertIn(anuncio.as_posix(), concorrencia['insumos'])
 
 
 if __name__ == '__main__':

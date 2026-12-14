@@ -6,9 +6,13 @@ As lentes, as perguntas de decisão e os limites vêm do lentes.json de cada sem
 import sys
 sys.dont_write_bytecode = True
 import argparse
+import glob
 import json
 from pathlib import Path
 import re
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dados_publicos import gravar_json
 
 PLUGIN = Path(__file__).resolve().parents[1]
 CONFIGS = {3: PLUGIN / 'skills/diagnostico-marketing/lentes.json',
@@ -80,6 +84,58 @@ def validar_config(config, numero):
         recusar('pergunta que nenhuma lente cita: ' + ', '.join(soltas))
 
 
+def _posix(caminho):
+    return str(caminho).replace('\\', '/')
+
+
+def resolver(padrao, marcadores):
+    """Troca os marcadores e devolve, ordenados, os arquivos que o glob acha."""
+    for nome, valor in marcadores.items():
+        padrao = padrao.replace('{' + nome + '}', glob.escape(_posix(valor)))
+    return sorted(_posix(Path(achado).resolve()) for achado in glob.glob(padrao, recursive=True)
+                  if Path(achado).is_file())
+
+
+def _sem_dado(padrao):
+    for nome in ('semana', 'cliente', 'plugin'):
+        padrao = padrao.replace('{' + nome + '}', f'<{nome}>')
+    return padrao
+
+
+def montar_indice(config, *, ficha, semana, plugin):
+    ficha, semana, plugin = Path(ficha).resolve(), Path(semana).resolve(), Path(plugin).resolve()
+    if not ficha.is_file():
+        raise ValueError(f'ficha não encontrada: {ficha}')
+    marcadores = {'ficha': ficha, 'semana': semana, 'cliente': semana.parent, 'plugin': plugin}
+    pasta = semana / '_fonte/leituras'
+    comuns = [achado for padrao in config['comuns'] for achado in resolver(padrao, marcadores)]
+    lentes, sem_dado = [], []
+    for lente in config['lentes']:
+        if lente['exige'] and not any(resolver(padrao, marcadores) for padrao in lente['exige']):
+            sem_dado.append({'id': lente['id'], 'nome': lente['nome'],
+                             'faltou': [_sem_dado(padrao) for padrao in lente['exige']]})
+            continue
+        proprios = [achado for padrao in lente['insumos'] for achado in resolver(padrao, marcadores)]
+        lentes.append({'id': lente['id'], 'nome': lente['nome'], 'lente': lente['lente'],
+                       'perguntas': list(lente['perguntas']),
+                       'insumos': list(dict.fromkeys(comuns + proprios)),
+                       'saida': _posix(pasta / f'leitura-{lente["id"]}.md')})
+    perguntas = [{'id': p['id'], 'pergunta': p['pergunta'], 'telas': list(p['telas']),
+                  'lentes': [l['id'] for l in lentes if p['id'] in l['perguntas']]}
+                 for p in config['perguntas']]
+    return {'semana': config['semana'], 'limite_palavras': config['limite_palavras'],
+            'titulos': list(config['titulos']), 'lentes': lentes, 'sem_dado': sem_dado,
+            'perguntas': perguntas, 'decisao': _posix(pasta / 'decisao.md'), 'uso': _posix(pasta / 'uso.md')}
+
+
+def cmd_indice(args):
+    config = carregar(args)
+    indice = montar_indice(config, ficha=args.ficha, semana=args.semana, plugin=PLUGIN)
+    gravar_json(Path(args.semana) / '_fonte/leituras/indice.json', indice)
+    print(f'Leituras da Semana {args.numero}: com insumo {len(indice["lentes"])}, '
+          f'sem insumo {len(indice["sem_dado"])}.')
+
+
 def carregar(args):
     config = ler_config(args.numero, args.config)
     validar_config(config, args.numero)
@@ -114,7 +170,7 @@ def principal():
     e.add_argument('--avaliacao', type=Path)
     e.add_argument('--config', type=Path)
     args = ap.parse_args()
-    acoes = {'indice': nao_implementado, 'conferir': nao_implementado, 'estado': nao_implementado}
+    acoes = {'indice': cmd_indice, 'conferir': nao_implementado, 'estado': nao_implementado}
     try:
         return acoes[args.comando](args) or 0
     except (ValueError, OSError, KeyError, TypeError) as erro:
