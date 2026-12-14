@@ -471,6 +471,10 @@ class ContratoDosGuias(unittest.TestCase):
         self.conferir_guia('skills/diagnostico-marketing/SKILL.md', 3, '## 3. Coletar', '## 4. Forecast',
                            'avaliador-marketing', 'metodo-marketing.md')
 
+    def test_guia_da_semana_4_chama_a_camada_de_leitura(self):
+        self.conferir_guia('skills/diagnostico-comercial/SKILL.md', 4, '## 3. Contas pelo Python',
+                           '## 4. Escrever o deck', 'avaliador-comercial', 'metodo-comercial.md')
+
 
 if __name__ == '__main__':
     unittest.main()

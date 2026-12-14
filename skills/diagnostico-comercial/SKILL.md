@@ -14,7 +14,7 @@ Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome
 **O que a semana entrega:** leitura do processo comercial real, capacidade atual, perdas e próximos testes; recomenda uma estrutura executável, com estado e limites proporcionais à evidência.
 
 ## 1. Ler
-- `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/base-de-todo-encontro.md`, `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/esqueleto/semana-4-diagnostico-comercial.md` e `${CLAUDE_PLUGIN_ROOT}/skills/diagnostico-comercial/fluxo-comercial.md`.
+- `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/base-de-todo-encontro.md`, `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/esqueleto/semana-4-diagnostico-comercial.md`, `${CLAUDE_PLUGIN_ROOT}/skills/diagnostico-comercial/fluxo-comercial.md` e `${CLAUDE_PLUGIN_ROOT}/skills/diagnostico-comercial/metodo-comercial.md`, que dá a ordem do raciocínio da semana.
 - Da ficha, só o que a semana usa:
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/ler_ficha.py" "<cliente>/<Nome>.md" --cabecalho --secoes "Status, Contrato, Dados mínimos, Números-fonte, Meta, Direcionamento, Restrição, Pontos, Decisões por encontro, Contexto do consultor, Persona, Glossário" --obrigatorias "Status, Números-fonte"
@@ -58,8 +58,29 @@ Origens aceitas: id de Números-fonte (`N21`), `dados-pesquisa.json#D07`, `arqui
 
 **Pronto quando:** cada número da semana está em Números-fonte, com fórmula e origem, ou a tela diz "a medir".
 
+## 3b. Ler por lente e decidir
+```
+python "${CLAUDE_PLUGIN_ROOT}/scripts/leituras_semana.py" indice --numero 4 --semana "<semana>" --ficha "<cliente>/<Nome>.md"
+```
+
+Use o modelo definido no arquivo dos dois analistas e do avaliador. Se o orçamento ou outro recurso impedir uma chamada desta etapa ou da revisão, pare, diga ao consultor qual chamada faltou e por quê, e aguarde a decisão dele.
+
+1. Abra `<semana>/_fonte/leituras/indice.json`. Na mesma mensagem, chame um `ee-trieme:analista-diagnostico` para cada lente listada em `lentes`, sem passar `model`. Na tarefa passe a semana, o id, o nome e o papel da lente, as perguntas dela com o texto, a ficha, os insumos e a saída que o índice indica. `sem_dado` traz as lentes que ficaram de fora e o insumo que faltou: registre cada uma na ficha como pendência com dono e data, ou diga por que não se aplica a este cliente.
+2. Depois dos retornos, confira cada leitura desta execução:
+   ```
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/leituras_semana.py" conferir --numero 4 "<semana>/_fonte/leituras/leitura-<id>.md"
+   ```
+   O comando confere os sete títulos, o limite de palavras e os itens marcados. Confira também cada conclusão decisiva na origem citada. Se a leitura for reprovada ou a conclusão não tiver prova, chame a lente mais uma vez. Se falhar de novo, registre em `<cliente>/_ensaios-internos/registro.md` a falha e a leitura que ficou de fora, e siga com as demais.
+3. Chame `ee-trieme:analista-estrategia`, sem passar `model`. Passe a semana, o índice, as leituras válidas, a ficha e o método. Indique `<semana>/_fonte/leituras/decisao.md` como saída.
+4. Leia `decisao.md`. A resposta de cada pergunta orienta as telas que o índice liga a ela. Você decide a redação e confere cada fato na origem. A trava continua sendo proposta sua e decisão do consultor.
+5. Se chegar insumo novo depois desta etapa (arquivo do CRM, transcrição, resultado do cliente oculto), rode `indice` de novo e chame só as lentes afetadas e o analista de estratégia. Guarde com outro nome as leituras e a decisão da rodada anterior.
+
+**Pronto quando:** cada lente com insumo tem leitura conferida, `decisao.md` tem um bloco por pergunta, e cada lente sem insumo virou pendência com dono ou tem o motivo registrado.
+
 ## 4. Escrever o deck
 - Copie `${CLAUDE_PLUGIN_ROOT}/moldes/semana-4.textos.json` para `<semana>/_fonte/textos.json` com `shutil.copyfile` e troque os textos de exemplo pelos do cliente. Edite campo a campo, com a ferramenta Edit. O exemplo orienta a forma; preserve verbo, objeto, responsável, condição e conclusão observável. Reduza palavras somente sem perder significado.
+- Com `decisao.md`: a distância e a corda partem do bloco C1; o processo e as dores, do bloco C2 e da leitura `processo`; o teste do dobro, do bloco C3; a escada, o funil, a qualificação e o CRM, do bloco C4. Cada tela que o índice liga a uma pergunta abre com a resposta em uma frase, a partir de "Para o deck", conferida contra as contas e as provas vigentes. Se você seguir por outro caminho, registre o motivo em `uso.md`.
+- Com leituras válidas, grave `<semana>/_fonte/leituras/uso.md` com as colunas `Item | Lente | Destino | Motivo`. Ponha uma linha para cada item `[<lente>-<n>]` de "O que não pode ficar de fora": a tela ("tela 05"), "DOCX" ou "fora", com o motivo. Atualize os destinos junto com as correções.
 - Descreva etapas, filas, decisões, transferências e alçadas que acontecem hoje; separe o retrato atual da Estrutura Ideal. Proponha papéis pela função e pela carga real. Contratação imediata pode ser recomendada quando uma função indispensável falta; não crie uma fase sem contratar por padrão.
 - Grave `_fonte/processo.json` pelo contrato de `fluxo-comercial.md` e gere a figura fora do pacote. Use o PNG em `tela-05.imagem` com `alt` descritivo; preserve etapas e fontes no texto. Sem navegador, omita `--png` e mantenha a alternativa textual; figura alta completa é consultada com zoom/no detalhe, com recorte legível no deck.
   ```
@@ -78,16 +99,20 @@ Origens aceitas: id de Números-fonte (`N21`), `dados-pesquisa.json#D07`, `arqui
 **Pronto quando:** o deck gera sem erro.
 
 ## 5. Revisão numa rodada
-1. Com o deck completo e sem erro, confira como autor **Operação dos dados do CRM** no `textos.json`, na extração e no detalhe pertinente. Depois, o ensaio: `/ee-trieme:ensaio-cliente <Nome> 4`. O ensaio mantém o papel de leitura pelo cliente.
-2. Junte numa lista os ajustes e os cortes. Em conflito, vale o que tem prova e respeita o esqueleto; condensação segue B4, com cobertura no detalhe; aprovação segue com o consultor. Aplique tudo de uma vez (a ficha primeiro, se mexer em número; depois o `textos.json`), reconcilie a revisão corrigida pela mesma regra e prepare a revisão final no próximo passo.
+1. Com o deck completo e sem erro, confira como autor **Operação dos dados do CRM** no `textos.json`, na extração e no detalhe pertinente. Depois, na mesma mensagem, chame os dois revisores. Para `ee-trieme:avaliador-comercial`, use Agent sem passar `model`. Passe os caminhos de `_fonte/telas.md`, de `_fonte/textos.json`, de `_fonte/processo.json`, do detalhe, da ficha, de `${CLAUDE_PLUGIN_ROOT}/skills/diagnostico-comercial/metodo-comercial.md`, da pasta `_fonte/leituras` e da saída `<cliente>/_ensaios-internos/qualidade-semana-4.md`. Chame também `/ee-trieme:ensaio-cliente <Nome> 4`. O ensaio mantém o papel de leitura pelo cliente.
+2. Junte numa lista os ajustes dos dois, as objeções do avaliador e os cortes do ensaio. Em conflito, vale o que tem prova e respeita o esqueleto; condensação segue B4, com cobertura no detalhe; aprovação segue com o consultor. Aplique tudo de uma vez (a ficha primeiro, se mexer em número; depois o `textos.json`), reconcilie a revisão corrigida pela mesma regra e prepare a revisão final no próximo passo.
 3. Conferência final, uma vez só, com a passada por `padrao/estilo-de-escrita.md`:
    ```
    python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<semana>/_fonte/textos.json" "<semana>" --semana 4 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --detalhe "<semana>/detalhe-<slug>.html" --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
    ```
    Sem detalhe, omita `--detalhe`. Em acervo congelado, use `--fontes congeladas --coleta "<semana>/_fonte/coleta"`; não pesquise fora dele. Depois da última correção, prepare novamente a revisão final, inclusive sua extração; avaliação experimental usa os hashes finais. Erro ou etapa obrigatória não realizada impede conclusão técnica. A aprovação do consultor continua separada. Erro se corrige; aviso se lê e se corrige quando é real. Número calculado que o `checar_fontes.py` não acha na página é esperado: a fonte dele é a conta.
-4. No registro interno (`<cliente>/_ensaios-internos/registro.md`), em "Ensaios e mesa", a linha do ensaio, com a decisão do consultor sobre cada corte. Segunda rodada, só a pedido do consultor.
+4. Rode o estado das leituras sobre a revisão final. Leia ao consultor o veredito e os motivos como aparecem.
+   ```
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/leituras_semana.py" estado --numero 4 --semana "<semana>" --deck --avaliacao "<cliente>/_ensaios-internos/qualidade-semana-4.md"
+   ```
+5. No registro interno (`<cliente>/_ensaios-internos/registro.md`), em "Ensaios e mesa", a linha do ensaio, com a decisão do consultor sobre cada corte, e abaixo da tabela a do avaliador (data, média, defeitos marcados e arquivo). Segunda rodada, só a pedido do consultor.
 
-**Pronto quando:** a conferência final passa sem erro, o DOCX existe e a linha está no registro.
+**Pronto quando:** a conferência final passa sem erro, o DOCX existe, o estado das leituras foi lido ao consultor e as duas linhas estão no registro.
 
 ## 6. Decisão do consultor
 Ele lê o rascunho, põe o peso da mão e decide a trava comercial. Pode manter uma hipótese de trabalho e um teste decisivo quando os dados ainda não sustentam conclusão; registra estado e condição de revisão na ficha.
