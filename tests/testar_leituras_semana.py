@@ -475,6 +475,25 @@ class ContratoDosGuias(unittest.TestCase):
         self.conferir_guia('skills/diagnostico-comercial/SKILL.md', 4, '## 3. Contas pelo Python',
                            '## 4. Escrever o deck', 'avaliador-comercial', 'metodo-comercial.md')
 
+    def test_maestro_lista_os_agentes_que_rodam_no_proprio_modelo(self):
+        texto = (RAIZ / 'skills/estruturacao-estrategica/SKILL.md').read_text(encoding='utf-8')
+        for agente in AGENTES_NOVOS:
+            self.assertIn(agente, texto)
+        self.assertIn('nas Semanas 2 a 4, avaliador', texto)
+
+    def test_planejamento_le_as_decisoes_das_semanas_3_e_4(self):
+        texto = (RAIZ / 'skills/plano-final/SKILL.md').read_text(encoding='utf-8')
+        self.assertIn('3. Diagnóstico de Marketing/_fonte/leituras/decisao.md', texto)
+        self.assertIn('4. Diagnóstico Comercial/_fonte/leituras/decisao.md', texto)
+
+    def test_todo_agente_citado_nos_guias_existe(self):
+        orfaos = []
+        for guia in (RAIZ / 'skills').rglob('SKILL.md'):
+            for nome in re.findall(r'(?<![/\w])ee-trieme:([a-z0-9-]+)', guia.read_text(encoding='utf-8')):
+                if not (RAIZ / f'agents/{nome}.md').is_file() and not (RAIZ / f'skills/{nome}').is_dir():
+                    orfaos.append(f'{guia.relative_to(RAIZ)}: {nome}')
+        self.assertEqual(orfaos, [])
+
 
 if __name__ == '__main__':
     unittest.main()

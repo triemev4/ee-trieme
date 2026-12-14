@@ -27,6 +27,7 @@ Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/extrair_telas.py" "<deck.html>" --tela "Próximos passos" --tela "A trava e o plano" --tela "A trava deste encontro" --tela "Plano de ação" --tela "Concorrentes" --tela "Posicionamento" --tela "PUV" --tela "Proposta Única de Valor" --tela 2
   ```
+- Quando existirem, leia `<cliente>/3. Diagnóstico de Marketing/_fonte/leituras/decisao.md` e `<cliente>/4. Diagnóstico Comercial/_fonte/leituras/decisao.md`. De cada bloco, leia "Resposta", "A hipótese mais fraca" e "O que faria a recomendação mudar". O Planejamento consolida essas respostas com o que o cliente decidiu depois de cada encontro. Não as refaz.
 - Liste os entregáveis da matriz do Contrato, com peça ou briefing e status. A matriz é o limite do que se entrega.
 
 **Pronto quando:** você tem meta e efeitos, a memória vigente e suas decisões, os próximos passos e planos das Semanas 2 a 4, os números decisivos, limites e entregáveis de contrato.
