@@ -307,6 +307,15 @@ def chave_dado(dado):
     return tuple(dado.get(k) for k in ('camada', 'item', 'link', 'periodo', 'dado', 'valor'))
 
 
+def chave_original(dado):
+    return (*chave_dado(dado)[:-1], dado.get('valor_original', dado.get('valor')))
+
+
+def chave_numerica(dado, separado):
+    valor, unidade = separado or (dado.get('valor'), dado.get('unidade'))
+    return (*chave_dado(dado)[:-1], valor, coletor.sem_acento(unidade or ''))
+
+
 def numero_id(dado):
     ident = str(dado.get('id', ''))
     return int(ident[1:]) if re.fullmatch(r'D\d+', ident) else 0
@@ -388,7 +397,7 @@ def juntar(args):
     caminho = fonte / 'dados-pesquisa.json'
     anterior = ler_json(caminho, {})
     anteriores = anterior.get('dados', [])
-    antigos = {chave_dado(d): d for d in anteriores if 'camada' in d}
+    antigos = {chave_original(d): d for d in anteriores if 'camada' in d}
     legados = {posicao: dado for posicao, dado in enumerate(anteriores) if 'camada' not in dado}
     legados_por_observacao = defaultdict(list)
     for posicao, dado in legados.items():
@@ -397,19 +406,31 @@ def juntar(args):
     maior_id_ainda_em_uso = max(map(numero_id, anteriores), default=0)
     proximo = max(maior_id_ainda_em_uso, anterior.get('ultimo_id_dado', 0)) + 1
     dados = {}
+    ids_usados = set()
+    avisos = []
     resultado = {**anterior, 'tentativas': [], 'contas_possiveis': [], 'hipoteses': [], 'consultas': {}}
     for ident, camada in camadas.items():
-        itens = {i['id'] for i in camada['itens']}
+        itens = {i['id']: i for i in camada['itens']}
+        arquivos = {autor: ler_json(fonte / 'camadas' / f'{ident}.{autor}.json', None)
+                    for autor in ('script', 'agente', 'agente-2')}
+        chaves_atuais = {chave_dado({**d, 'camada': ident}) for a in arquivos.values() if a is not None
+                         for d in a.get('dados', [])}
+        equivalentes = defaultdict(list)
+        for chave, antigo in antigos.items():
+            if chave[0] != ident or chave in chaves_atuais or antigo.get('item') not in itens:
+                continue
+            if itens[antigo['item']]['tipo'] != 'texto' and tem_valor(antigo):
+                separado = coletor.separar_unidade(antigo['valor'], antigo.get('unidade'))
+                equivalentes[chave_numerica(antigo, separado)].append(antigo)
         consultas = Counter()
-        for autor in ('script', 'agente', 'agente-2'):
+        for autor, arquivo in arquivos.items():
             nome = f'{ident}.{autor}.json'
-            arquivo = ler_json(fonte / 'camadas' / nome, None)
             if arquivo is None:
                 continue
             if arquivo.get('camada') != ident or arquivo.get('autor') != autor:
                 raise ValueError(f'{nome}: cabeçalho precisa identificar camada {ident} e autor {autor}')
             por_ref = {}
-            for linha in arquivo.get('dados', []):
+            for posicao, linha in enumerate(arquivo.get('dados', []), start=1):
                 try:
                     validar_dado(linha, itens)
                 except ValueError as erro:
@@ -417,18 +438,53 @@ def juntar(args):
                 dado = {**linha, 'camada': ident, 'papel': linha.get('papel', 'resposta')}
                 ref = dado.pop('ref', None)
                 chave = chave_dado(dado)
+                precisa_separar = (itens[dado['item']]['tipo'] != 'texto' and tem_valor(dado)
+                                    and coletor.alvo_numerico(dado['valor']) is None)
+                separado = coletor.separar_unidade(dado['valor'], dado.get('unidade')) if precisa_separar else None
                 if chave not in dados:
                     antigo = antigos.get(chave, {})
                     candidatos_legados = (legados_por_observacao.get(chave[1:])
                                           or legados_por_observacao.get((None, *chave[2:])))
                     if not antigo and candidatos_legados:
                         antigo = legados.pop(candidatos_legados.pop(0))
+                    if not antigo and itens[dado['item']]['tipo'] != 'texto' and tem_valor(dado):
+                        numerica = chave_numerica(dado, separado)
+                        candidatos = [d for d in equivalentes[numerica]
+                                      if d.get('id') not in ids_usados]
+                        if len(candidatos) == 1:
+                            antigo = candidatos[0]
+                        elif not candidatos:
+                            legados_equivalentes = []
+                            for pos, legado in legados.items():
+                                if legado.get('item') not in (None, dado['item']) or not numero_id(legado):
+                                    continue
+                                legado_na_camada = {**legado, 'camada': ident, 'item': dado['item']}
+                                if chave_dado(legado_na_camada) in chaves_atuais or chave_dado(legado)[2:-1] != chave[2:-1]:
+                                    continue
+                                partes = coletor.separar_unidade(legado.get('valor'), legado.get('unidade'))
+                                if chave_numerica(legado_na_camada, partes) == numerica:
+                                    legados_equivalentes.append(pos)
+                            if len(legados_equivalentes) == 1:
+                                pos = legados_equivalentes[0]
+                                antigo = legados.pop(pos)
+                                legados_por_observacao[chave_dado(antigo)[1:]].remove(pos)
                     dado['id'] = antigo.get('id') or f'D{proximo:02d}'
+                    ids_usados.add(dado['id'])
                     if not antigo.get('id'):
                         proximo += 1
                     if antigo.get('conferido') and not dado.get('conferido'):
                         dado['conferido'] = antigo['conferido']
+                    if separado:
+                        dado['valor_original'] = dado['valor']
+                        dado['valor'], dado['unidade'] = separado
                     dados[chave] = dado
+                if precisa_separar:
+                    linha_info = f"{nome}, linha {posicao} ({dados[chave]['id']})"
+                    if separado:
+                        avisos.append(f'{linha_info} separou o número em valor ({separado[0]!r}) e a unidade ({separado[1]!r}).')
+                    else:
+                        avisos.append(f'{linha_info} mantém valor {linha["valor"]!r}. Grave o número em valor, '
+                                      'a unidade em unidade e o período em periodo.')
                 if ref:
                     if ref in por_ref and por_ref[ref] != dados[chave]['id']:
                         raise ValueError(f'{nome}: ref repetida: {ref}')
@@ -450,6 +506,8 @@ def juntar(args):
     combinar_coletas(fonte, camadas)
     gravar_json(caminho, resultado)
     print(f"Junção: {len(resultado['dados'])} dados e {len(resultado['tentativas'])} tentativas.")
+    for aviso in avisos:
+        print(f'Aviso: {aviso}')
 
 
 def unidade_compativel(item, dado):
@@ -594,11 +652,14 @@ def medir_itens(fonte, plano, dados, contas, saida):
                 estimativas[chave].append(conta)
     tentativas = tentativas_validas(fonte, dados.get('tentativas', []), camadas)
     respondidos = {}
+    incompatibilidades = defaultdict(list)
     obrigatorios = Counter()
     profundidade = {}
     minimo = plano['minimos']['tentativas_para_lacuna']
     for chave, item in itens.items():
         linhas = [l for l in por_item[chave] if unidade_compativel(item, l)]
+        incompatibilidades[chave.split('.', 1)[0]].extend(
+            l['id'] for l in por_item[chave] if l.get('id') and tem_valor(l) and not unidade_compativel(item, l))
         contas_item = [l for l in estimativas[chave] if unidade_compativel(item, l)]
         esforco = tentativas.get(chave, [])
         estado = 'dado' if linhas else 'estimativa' if contas_item else 'lacuna sem tentativa'
@@ -636,7 +697,11 @@ def medir_itens(fonte, plano, dados, contas, saida):
             if isinstance(total, int) and total > teto:
                 avisos.append(f'camada {ident}: {total} {campo} declaradas, orçamento de {teto}')
         if not tem_dado:
-            saida['motivos'].append(f'camada {ident} só tem lacuna')
+            motivo = f'camada {ident} só tem lacuna'
+            ids = incompatibilidades[ident][:5]
+            if ids:
+                motivo += f' porque o placar não leu o valor ou a unidade de {", ".join(ids)}'
+            saida['motivos'].append(motivo)
     saida['camadas_fora'] = {c['id']: c['estado'].removeprefix('fora: ') for c in plano['camadas']
                             if c['estado'].startswith('fora: ')}
     return respondidos
@@ -697,6 +762,10 @@ def valor_com_unidade(dado):
     valor, unidade = str(dado['valor']), str(dado.get('unidade') or '')
     if not unidade or unidade == 'texto' or unidade in valor:
         return valor
+    if dado.get('camada') and coletor.alvo_numerico(valor) is not None:
+        prefixo = re.match(r'^(R\$|US\$|€|\$|%)\s+', unidade, re.I)
+        if prefixo and (valor.lower().startswith(prefixo[1].lower()) or prefixo[1] == '%' and valor.endswith('%')):
+            unidade = unidade[prefixo.end():]
     return f'{valor} {unidade}'
 
 

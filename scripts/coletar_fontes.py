@@ -442,6 +442,28 @@ def alvo_numerico(termo):
     return lei[0] * mult, bool(m.group("pct"))
 
 
+def separar_unidade(valor, unidade):
+    """Separa um sufixo de unidade de um número e completa a unidade vazia."""
+    texto = str(valor).strip()
+    unidade = str(unidade or '').strip()
+    if alvo_numerico(texto) is not None:
+        return None
+    inicios = list(re.finditer(r'(?<![^\W\d_])[^\W\d_]|/', texto))
+    for inicio in reversed(inicios):
+        numero, sufixo = texto[:inicio.start()].rstrip(), texto[inicio.start():]
+        if alvo_numerico(numero) is None:
+            continue
+        moeda = re.match(r'R\$|US\$|€|\$', numero, re.I)
+        marca = moeda[0] if moeda else '%' if numero.endswith('%') else ''
+        completa = f'{marca} {sufixo}'.strip()
+        if unidade:
+            if sem_acento(unidade) in (sem_acento(sufixo), sem_acento(completa)):
+                return numero, unidade
+        elif not re.search(r'\d', sufixo):
+            return numero, completa
+    return None
+
+
 def _ocorrencias_numero(texto, alvo, pct, ignora_escala=False):
     """Posições (início, fim) dos números do texto que valem `alvo`, em qualquer formato."""
     achados = []
@@ -619,7 +641,7 @@ def mesma_url(a, b):
     return str(a).strip().split("#")[0].rstrip("/") == str(b).strip().split("#")[0].rstrip("/")
 
 
-def conferir_na_coleta(link, valor, ident, pasta):
+def conferir_na_coleta(link, valor, ident, pasta, *, unidade=None):
     """Para o calcular.py: o valor desta linha do pesquisador foi achado na página da coleta? Reabre o texto salvo
     e refaz a busca (não confia no que está gravado no índice). Devolve (ok, descrição ou motivo)."""
     pasta = Path(pasta)
@@ -637,11 +659,15 @@ def conferir_na_coleta(link, valor, ident, pasta):
     for b in reg.get("procurar") or []:
         if not b.get("achou"):
             continue
-        ba = alvo_numerico(b.get("termo", ""))
+        termo = b.get("termo", "")
+        ba = alvo_numerico(termo)
         if alvo is not None:
             mesmo = ba is not None and ba[0] == alvo[0] and (ba[1] == alvo[1] or not (ba[1] or alvo[1]))
+            if ba is None and unidade and not reg.get("api"):
+                separado = separar_unidade(termo, unidade)
+                mesmo = separado is not None and sem_acento(separado[0]) == sem_acento(valor)
         else:
-            mesmo = str(b.get("termo", "")).strip() == str(valor).strip()
+            mesmo = str(termo).strip() == str(valor).strip()
         if mesmo:
             candidatas.append(b)
     if not candidatas:

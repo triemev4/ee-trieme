@@ -437,6 +437,114 @@ class PesquisaCamadas(unittest.TestCase):
         self.assertEqual(dados[1], {**repetida, 'id': 'D02', 'camada': 'preco', 'papel': 'resposta'})
         self.assertEqual(dados[2]['id'], 'D03')
 
+    def test_juncao_separa_unidade_e_preco_conta_no_placar_e_no_deck(self):
+        self.plano_curto({'preco': [('publicado', 'preco')]})
+        telas = self.telas('## Tela 1 · Preço de referência\nA fonte informa R$ 47,25 por litro.\n')
+        for valor, esperado in [('47,25', '47,25'), ('R$ 47,25', 'R$ 47,25'),
+                                ('R$ 47,25 por litro', 'R$ 47,25')]:
+            with self.subTest(valor=valor):
+                self.autor('preco', dados=[self.dado('publicado', valor, 'R$ por litro')])
+                dado, = self.juntar()['dados']
+                self.assertEqual(dado['valor'], esperado)
+                placar = self.placar('--telas', telas)
+                self.assertEqual(placar['itens']['preco.publicado']['estado'], 'dado')
+                self.assertEqual(placar['deck']['itens_no_deck'], ['preco.publicado'])
+
+    def test_juncao_preserva_ids_de_valores_com_unidade_ja_gravados(self):
+        self.plano_curto({'medida': [('contagem', 'contagem')]})
+        cru = self.dado('contagem', '47,25 por mês', 'POR MES', ref='cru')
+        limpo = self.dado('contagem', '47,25', 'POR MES', ref='limpo')
+        antigo = {**cru, 'id': 'D11', 'camada': 'medida', 'conferido': 'Consultor'}
+        del antigo['ref']
+        self.json(self.fonte / 'dados-pesquisa.json', {'dados': [antigo]})
+        self.autor('medida', dados=[cru, limpo])
+        dados = self.juntar()['dados']
+        self.assertEqual([d['id'] for d in dados], ['D11', 'D12'])
+        self.assertEqual([d['valor'] for d in dados], ['47,25', '47,25'])
+        self.assertEqual(dados[0]['conferido'], 'Consultor')
+        self.assertEqual(self.juntar()['dados'], dados)
+        self.json(self.fonte / 'dados-pesquisa.json', {'dados': [antigo]})
+        self.autor('medida', dados=[limpo])
+        self.assertEqual(self.juntar()['dados'][0]['id'], 'D11')
+        antigo.pop('camada')
+        self.json(self.fonte / 'dados-pesquisa.json', {'dados': [antigo]})
+        dado, = self.juntar()['dados']
+        self.assertEqual((dado['id'], dado['camada']), ('D11', 'medida'))
+
+    def test_juncao_avisa_por_linha_se_separou_ou_precisa_corrigir_valor(self):
+        self.plano_curto({'medida': [('preco', 'preco'), ('perfil', 'texto')]})
+        self.autor('medida', dados=[self.dado('preco', 'R$ 47,25 por litro', ''),
+                                  self.dado('preco', 'R$ 52,70 por litro', 'R$ por unidade'),
+                                  self.dado('preco', '40 a 52', ''),
+                                  self.dado('perfil', '47 contratos por ano', 'texto')])
+        r = self.cli('juntar', '--semana', self.semana)
+        dados = self.ler('dados-pesquisa.json')['dados']
+        self.assertEqual([(d['valor'], d['unidade']) for d in dados], [
+            ('R$ 47,25', 'R$ por litro'), ('R$ 52,70 por litro', 'R$ por unidade'),
+            ('40 a 52', ''), ('47 contratos por ano', 'texto')])
+        for dado in dados[:3]:
+            aviso = next(linha for linha in (r.stdout + r.stderr).splitlines() if dado['id'] in linha)
+            self.assertIn('valor', aviso)
+            self.assertIn('unidade', aviso)
+        self.assertNotIn(dados[3]['id'], r.stdout + r.stderr)
+
+    def test_placar_identifica_ate_cinco_valores_nao_numericos(self):
+        self.plano_curto({'preco': [('publicado', 'preco')]})
+        self.autor('preco', dados=[self.dado('publicado', f'A partir de R$ {n}', 'R$') for n in range(6)])
+        dados = self.juntar()['dados']
+        placar = self.placar()
+        self.assertEqual(placar['camadas']['preco']['estado'], 'só lacuna')
+        motivo = next(m for m in placar['motivos'] if m.startswith('camada preco'))
+        self.assertIn('valor', motivo)
+        for d in dados[:5]:
+            self.assertIn(d['id'], motivo)
+        self.assertNotIn(dados[5]['id'], motivo)
+
+    def test_detalhe_exibe_preco_normalizado_com_uma_unidade(self):
+        self.plano_curto({'medida': [('preco', 'preco')]})
+        self.autor('medida', dados=[self.dado('preco', 'R$ 47,25 por litro', 'R$ por litro')])
+        self.juntar()
+        conteudo = self.json(self.fonte / 'conteudo.json', {'telas': []})
+        self.cli('detalhe', '--semana', self.semana, '--conteudo', conteudo)
+        blocos = self.ler('conteudo.json')['telas'][0]['blocos']
+        tabela = next(b for b in blocos if b.get('cab', [])[:2] == ['Dado', 'Valor'])
+        self.assertEqual(tabela['linhas'][0][1], 'R$ 47,25 por litro')
+
+    def test_calcular_reabre_a_prova_literal_do_preco_separado(self):
+        self.plano_curto({'medida': [('preco', 'preco')]})
+        cru = 'R$ 47,25 por litro'
+        origem = self.dado('preco', cru, 'R$ por litro', ref='a')
+        self.autor('medida', dados=[origem])
+        self.fonte_coletada('medida', origem['link'], cru)
+        linha, = self.juntar()['dados']
+        contas = self.json(self.fonte / 'contas.json', {'contas': [{
+            'dado': 'Preço conferido', 'formula': 'a', 'unidade': 'R$ por litro',
+            'entradas': {'a': {'valor': '47,25', 'unidade': 'R$ por litro',
+                               'origem': f"dados-pesquisa.json#{linha['id']}"}}}]})
+        dados = self.fonte / 'dados-pesquisa.json'
+        comando = [sys.executable, '-B', str(RAIZ / 'scripts/calcular.py'), str(contas), '--dados', str(dados)]
+        r = subprocess.run(comando, capture_output=True, encoding='utf-8', timeout=40)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('conferido na coleta', str(self.ler('contas.resultado.json')))
+        linha['valor'] = 'R$ 61,45'
+        self.json(dados, {'dados': [linha]})
+        calculo = self.ler('contas.json')
+        calculo['contas'][0]['entradas']['a']['valor'] = '61,45'
+        self.json(contas, calculo)
+        r = subprocess.run(comando, capture_output=True, encoding='utf-8', timeout=40)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('trecho não foi achado', r.stdout + r.stderr)
+        linha['valor'] = 'R$ 47,25'
+        self.json(dados, {'dados': [linha]})
+        calculo['contas'][0]['entradas']['a']['valor'] = '47,25'
+        self.json(contas, calculo)
+        registro, = self.ler('coleta/indice.json')
+        caminho = self.fonte / 'coleta' / registro['arquivo']
+        caminho.write_text(caminho.read_text(encoding='utf-8').replace(cru, 'R$ 47,25 por caixa'), encoding='utf-8')
+        r = subprocess.run(comando, capture_output=True, encoding='utf-8', timeout=40)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('não tem mais o valor', r.stdout + r.stderr)
+
     def test_placar_conta_linhas_antigas_sem_dar_cobertura(self):
         antigas, _, _ = self.preparar_pesquisa_antiga()
         antigas[1]['item'] = 'precos_publicados'

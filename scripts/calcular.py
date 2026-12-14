@@ -588,7 +588,8 @@ class Origens:
         if pasta is None:
             raise ErroConta(f"entrada '{nome}': {ident} é de fonte web e não há pasta de coleta; sem o trecho achado na página o dado fica pendente (coletar_fontes.py --procurar)")
         from coletar_fontes import conferir_na_coleta
-        ok, info = conferir_na_coleta(link, linha.get("valor"), ident, pasta)
+        unidade = linha.get("unidade") if linha.get("camada") and linha.get("via") != "api" else None
+        ok, info = conferir_na_coleta(link, linha.get("valor"), ident, pasta, unidade=unidade)
         if not ok:
             raise ErroConta(f"entrada '{nome}': {ident} é de fonte web e o trecho não foi achado na página: {info}. "
                             "Fica pendente: rode coletar_fontes.py com --procurar, ou o consultor confere a página e escreve `conferido` na linha")
