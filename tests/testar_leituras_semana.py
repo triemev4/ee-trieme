@@ -407,5 +407,48 @@ class Estado(ComArvore):
         self.assertEqual(dados['leituras_validas'], ['meta'])
 
 
+AGENTES_NOVOS = ('analista-diagnostico', 'analista-estrategia', 'avaliador-marketing', 'avaliador-comercial')
+
+
+def cabecalho_e_corpo(caminho):
+    texto = caminho.read_text(encoding='utf-8-sig')
+    _, cabecalho, corpo = texto.split('---\n', 2)
+    campos = dict(linha.split(':', 1) for linha in cabecalho.splitlines() if ':' in linha)
+    return {chave.strip(): valor.strip() for chave, valor in campos.items()}, corpo
+
+
+class ContratoDosAgentes(unittest.TestCase):
+    def test_agentes_novos_rodam_em_opus_e_so_leem_e_gravam(self):
+        for nome in AGENTES_NOVOS:
+            with self.subTest(agente=nome):
+                caminho = RAIZ / f'agents/{nome}.md'
+                self.assertTrue(caminho.is_file())
+                campos, _ = cabecalho_e_corpo(caminho)
+                self.assertEqual(campos.get('name'), nome)
+                self.assertEqual(campos.get('model'), 'opus')
+                self.assertEqual(campos.get('tools'), 'Read, Grep, Glob, Write')
+                if nome.startswith('analista-'):
+                    self.assertEqual(campos.get('effort'), 'high')
+
+    def test_titulos_da_leitura_sao_os_da_configuracao(self):
+        _, corpo = cabecalho_e_corpo(RAIZ / 'agents/analista-diagnostico.md')
+        titulos = [t for t, _ in ls.secoes(corpo)]
+        for numero in (3, 4):
+            with self.subTest(semana=numero):
+                self.assertEqual(titulos, config_bruta(numero)['titulos'])
+
+    def test_decisao_tem_os_titulos_que_o_estado_cobra(self):
+        linhas = (RAIZ / 'agents/analista-estrategia.md').read_text(encoding='utf-8').splitlines()
+        for titulo in ls.COBRADOS_NA_DECISAO:
+            self.assertIn(f'### {titulo}', linhas)
+
+    def test_avaliadores_gravam_no_arquivo_que_o_guia_passa(self):
+        for nome in ('avaliador-marketing', 'avaliador-comercial'):
+            with self.subTest(agente=nome):
+                texto = (RAIZ / f'agents/{nome}.md').read_text(encoding='utf-8')
+                for trecho in ('## Lista de defeitos', '## Objeções', 'Só avalie.'):
+                    self.assertIn(trecho, texto)
+
+
 if __name__ == '__main__':
     unittest.main()
