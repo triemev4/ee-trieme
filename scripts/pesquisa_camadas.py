@@ -221,18 +221,23 @@ def camadas_previstas(plano):
     return {c['id']: c for c in plano['camadas'] if c['estado'] == 'prevista'}
 
 
+def conferir_leitura(caminho):
+    texto = caminho.read_text(encoding='utf-8-sig')
+    titulos = ['Achados', 'Número principal', 'Confronto com o cliente', 'A conta que vale fazer',
+               'Dado que não pode ficar de fora', 'E daí', 'O que falta']
+    blocos = re.split(r'^##[ \t]+([^\n]+?)\s*$', texto, flags=re.MULTILINE)
+    if blocos[1::2] != titulos or any(not corpo.strip() for corpo in blocos[2::2]):
+        raise ValueError('a leitura precisa dos sete títulos na ordem e de texto em cada seção')
+    palavras = sum(bool(re.search(r'[^\W_]', termo)) for termo in texto.split())
+    limite = 600
+    if palavras > limite:
+        raise ValueError(f'leitura com {palavras} palavras incluindo títulos e IDs; limite de {limite}')
+    return palavras
+
+
 def leituras(args):
     if args.conferir:
-        texto = args.conferir.read_text(encoding='utf-8-sig')
-        titulos = ['Achados', 'Número principal', 'Confronto com o cliente', 'A conta que vale fazer',
-                   'Dado que não pode ficar de fora', 'E daí', 'O que falta']
-        blocos = re.split(r'^##[ \t]+([^\n]+?)\s*$', texto, flags=re.MULTILINE)
-        if blocos[1::2] != titulos or any(not corpo.strip() for corpo in blocos[2::2]):
-            raise ValueError('a leitura precisa dos sete títulos na ordem e de texto em cada seção')
-        palavras = sum(bool(re.search(r'[^\W_]', termo)) for termo in texto.split())
-        limite = 600
-        if palavras > limite:
-            raise ValueError(f'leitura com {palavras} palavras incluindo títulos e IDs; limite de {limite}')
+        palavras = conferir_leitura(args.conferir)
         print(f'Leitura conferida: sete títulos, {palavras} palavras.')
         return
     fonte = args.semana.resolve() / '_fonte'
@@ -730,6 +735,39 @@ def ler_para_placar(caminho, padrao):
         raise ValueError(f'{caminho.name}: {erro}') from erro
 
 
+def motivos_leituras(fonte, plano, medir_deck):
+    pasta = fonte / 'leituras'
+    indice = ler_para_placar(pasta / 'indice.json', None)
+    if indice is None:
+        return []
+    motivos = []
+    tem_leitura_valida = False
+    for especialidade in indice['especialidades']:
+        ident = especialidade['id']
+        try:
+            conferir_leitura(pasta / f'leitura-{ident}.md')
+        except FileNotFoundError:
+            motivos.append(f'leitura ausente para {ident}')
+        except (ValueError, OSError) as erro:
+            motivos.append(f'leitura {ident} reprovada: {erro}')
+        else:
+            tem_leitura_valida = True
+    perguntas = plano.get('perguntas_de_decisao') or []
+    if perguntas:
+        decisao = pasta / 'decisao.md'
+        if decisao.is_file():
+            texto = decisao.read_text(encoding='utf-8-sig')
+            blocos = re.split(r'^##[ \t]+([^\n]+)$', texto, flags=re.MULTILINE)
+            respondidas = {m[1] for titulo, corpo in zip(blocos[1::2], blocos[2::2])
+                           if corpo.strip() and (m := re.match(r'^(Q[1-3])[ \t]*·[ \t]*\S', titulo))}
+            motivos.extend(f"decisao.md sem bloco para {p['id']}" for p in perguntas if p['id'] not in respondidas)
+        else:
+            motivos.extend(f"decisao.md ausente para {p['id']}" for p in perguntas)
+    if medir_deck and tem_leitura_valida and not (pasta / 'uso.md').is_file():
+        motivos.append('uso.md ausente com leitura válida')
+    return motivos
+
+
 def placar(args):
     fonte = args.semana / '_fonte'
     dados = ler_para_placar(fonte / 'dados-pesquisa.json', {'dados': []})
@@ -753,6 +791,7 @@ def placar(args):
         conteudo = ler_para_placar(args.conteudo, {}) if args.conteudo else {}
         saida['deck'] = regua_deck(args.telas, conteudo, respondidos)
     if plano:
+        saida['motivos'].extend(motivos_leituras(fonte, plano, bool(args.telas)))
         if saida['cobertura_obrigatorios'] < plano['minimos']['cobertura_obrigatorios']:
             saida['motivos'].append('cobertura dos obrigatórios abaixo do mínimo')
         if args.telas and respondidos and saida['deck']['uso_no_deck'] < plano['minimos']['uso_no_deck']:

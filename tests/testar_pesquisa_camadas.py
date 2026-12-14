@@ -222,6 +222,104 @@ class PesquisaCamadas(unittest.TestCase):
             self.assertIn('601 palavras incluindo títulos e IDs; limite de 600', rejeitada.stderr)
         self.assertIn('títulos', conferir(curto.replace('## E daí', '## Conclusão'), 1).stderr)
 
+    def preparar_placar_leituras(self, *, indice=True, perguntas=()):
+        self.plano_curto({'medida': [('preco', 'preco')]})
+        plano = self.ler('plano-pesquisa.json')
+        if perguntas:
+            plano['perguntas_de_decisao'] = [{'id': ident, 'pergunta': 'Qual recorte?', 'origem': 'Ficha',
+                                             'camadas': ['medida']} for ident in perguntas]
+            self.json(self.fonte / 'plano-pesquisa.json', plano)
+        self.autor('medida', dados=[self.dado('preco', 'R$ 72,54')])
+        self.juntar()
+        if indice:
+            self.json(self.fonte / 'leituras/indice.json', {'especialidades': [{'id': 'preco'}], 'sem_dado': ['praca']})
+        return self.telas('## Tela 1 · Preço de referência\nO preço é R$ 72,54.\n')
+
+    def leitura_para_placar(self):
+        titulos = ('Achados', 'Número principal', 'Confronto com o cliente', 'A conta que vale fazer',
+                   'Dado que não pode ficar de fora', 'E daí', 'O que falta')
+        leitura = self.fonte / 'leituras/leitura-preco.md'
+        leitura.write_text('\n\n'.join(f'## {titulo}\nObservação (D01).' for titulo in titulos), encoding='utf-8')
+        return leitura
+
+    def test_placar_identifica_leitura_ausente_por_especialidade(self):
+        self.preparar_placar_leituras()
+        placar = self.placar()
+        self.assertEqual(placar['veredito'], 'raso')
+        self.assertEqual(placar['erros'], [])
+        self.assertEqual(len(placar['motivos']), 1)
+        self.assertIn('leitura ausente', placar['motivos'][0])
+        self.assertIn('preco', placar['motivos'][0])
+
+    def test_placar_usa_o_mesmo_conferidor_de_leituras_da_cli(self):
+        telas = self.preparar_placar_leituras()
+        leitura = self.leitura_para_placar()
+        original = leitura.read_text(encoding='utf-8')
+        for texto in (original + ' palavra' * 601, original.replace('## O que falta', '## Outra seção')):
+            with self.subTest(texto=texto[-90:]):
+                leitura.write_text(texto, encoding='utf-8')
+                cli = self.cli('leituras', '--semana', self.semana, '--conferir', leitura, codigo=1)
+                placar = self.placar('--telas', telas)
+                self.assertEqual(placar['veredito'], 'raso')
+                self.assertEqual(placar['erros'], [])
+                self.assertEqual(len(placar['motivos']), 1)
+                self.assertIn(cli.stderr.strip().removeprefix('Erro: '), placar['motivos'][0])
+                self.assertIn('preco', placar['motivos'][0])
+
+    def test_placar_identifica_decisao_ausente_por_pergunta(self):
+        self.preparar_placar_leituras(perguntas=('Q1', 'Q2', 'Q3'))
+        self.leitura_para_placar()
+        placar = self.placar()
+        self.assertEqual(placar['veredito'], 'raso')
+        self.assertEqual(placar['erros'], [])
+        self.assertEqual(len(placar['motivos']), 3)
+        for ident, motivo in zip(('Q1', 'Q2', 'Q3'), placar['motivos']):
+            self.assertIn('decisao.md ausente', motivo)
+            self.assertIn(ident, motivo)
+
+    def test_placar_identifica_bloco_de_decisao_ausente(self):
+        self.preparar_placar_leituras(perguntas=('Q1', 'Q2', 'Q3'))
+        self.leitura_para_placar()
+        (self.fonte / 'leituras/decisao.md').write_text('## Q1 · Qual recorte?\n### Resposta\nDados insuficientes.\n'
+                                                      '## Q20 · Outro dado\nTexto\n## Q3 · Falta resposta\n', encoding='utf-8')
+        placar = self.placar()
+        self.assertEqual(placar['veredito'], 'raso')
+        self.assertEqual(placar['erros'], [])
+        self.assertEqual(len(placar['motivos']), 2)
+        for ident, motivo in zip(('Q2', 'Q3'), placar['motivos']):
+            self.assertIn('sem bloco', motivo)
+            self.assertIn(ident, motivo)
+
+    def test_placar_so_pede_uso_quando_recebe_telas_e_ha_leitura_valida(self):
+        telas = self.preparar_placar_leituras()
+        self.leitura_para_placar()
+        self.assertEqual(self.placar()['motivos'], [])
+        placar = self.placar('--telas', telas)
+        self.assertEqual(placar['veredito'], 'raso')
+        self.assertEqual(placar['erros'], [])
+        self.assertEqual(len(placar['motivos']), 1)
+        self.assertIn('uso.md ausente', placar['motivos'][0])
+
+    def test_placar_sem_indice_preserva_a_medicao_da_pasta_antiga(self):
+        telas = self.preparar_placar_leituras(indice=False)
+        placar = self.placar('--telas', telas)
+        self.assertEqual(placar['veredito'], 'apto')
+        self.assertEqual(placar['motivos'], [])
+        self.assertEqual(placar['deck']['itens_no_deck'], ['medida.preco'])
+        (self.fonte / 'leituras').mkdir()
+        self.leitura_para_placar()
+        self.assertEqual(self.placar('--telas', telas), placar)
+
+    def test_placar_de_leituras_completas_nao_acrescenta_motivos(self):
+        telas = self.preparar_placar_leituras(perguntas=('Q1',))
+        self.leitura_para_placar()
+        (self.fonte / 'leituras/decisao.md').write_text('## Q1 · Qual recorte?\n### Resposta\nDados insuficientes.\n',
+                                                      encoding='utf-8')
+        (self.fonte / 'leituras/uso.md').write_text('| D01 | preco | Tela 1 | |\n', encoding='utf-8')
+        placar = self.placar('--telas', telas)
+        self.assertEqual(placar['veredito'], 'apto')
+        self.assertEqual(placar['motivos'], [])
+
     def test_comparacao_requer_lista_e_expande_todas_as_receitas(self):
         def verificar(referencias):
             self.entrada.update(consumo_final_importa=True, locais_de_referencia=referencias)
