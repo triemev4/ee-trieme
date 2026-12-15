@@ -63,6 +63,7 @@ O que a tela mostra, só quando houver o dado:
 - `dinheiro` · O mercado em dinheiro: a curva de vários anos, pelas regras de "Como aparece no deck" de `recorte-do-mercado.md`.
 - `referencias` · O que está mudando: a mudança que mexe na venda ganha a tela; não fica só como linha do SWOT.
 - `empresas` · Onde estão os compradores: os compradores e o recorte por parte, com número em cada linha.
+- `comprador` · Como o comprador procura: os termos que o comprador completa na busca, agrupados por intenção (preço, fornecedor, confiança, comparação), com a ressalva de que sugestão não é volume.
 
 Registre a camada em `tela_de_camada`. Dados que não mudam a decisão ficam no detalhe. A tabela completa de macroeconomia vai para o DOCX, e a principal 01 mantém até três fatos no cenário.
 

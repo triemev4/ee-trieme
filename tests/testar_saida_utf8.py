@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 
@@ -65,6 +66,22 @@ class SaidaUtf8(unittest.TestCase):
                     self.assertNotEqual(erro.returncode, 0)
                     self.assertIn(COMANDO_INVALIDO, erro.stderr.decode("utf-8"))
                     erro.stdout.decode("utf-8")
+
+    def test_sugestoes_recusadas_explicam_em_utf8_sem_consultar(self):
+        ambiente = dict(os.environ, PYTHONUTF8="0", PYTHONCOERCECLOCALE="0", LC_ALL="C",
+                        EE_SUGESTOES_BASE="http://127.0.0.1:9")
+        ambiente.pop("PYTHONIOENCODING", None)
+        with tempfile.TemporaryDirectory() as pasta:
+            saida = Path(pasta) / "comprador.script.json"
+            r = subprocess.run([sys.executable, "-B", str(SCRIPTS / "dados_publicos.py"), "sugestoes",
+                                "--termo", "preço do açúcar da Fábrica Árvore", "--nao-enviar", "fabrica ARVORE",
+                                "--coleta", str(Path(pasta) / "coleta"), "--saida", str(saida),
+                                "--camada", "comprador", "--item", "busca"],
+                               capture_output=True, env=ambiente, timeout=30)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("não pode sair da máquina", r.stderr.decode("utf-8"))
+            self.assertIn("Fábrica Árvore", r.stderr.decode("utf-8"))
+            self.assertFalse(saida.exists())
 
 
 if __name__ == "__main__":

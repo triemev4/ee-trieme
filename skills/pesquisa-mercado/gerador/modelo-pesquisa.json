@@ -628,7 +628,7 @@
   {
    "eyebrow": "06 · Como o comprador procura",
    "tela_de_camada": "comprador",
-   "_dados_da_pesquisa": "PREENCHER: use comprador (termos, canais e critérios de procura com fonte). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "_dados_da_pesquisa": "PREENCHER: use comprador.busca: os termos que o comprador completa na busca (sugestões de busca do Google), agrupados por intenção (preço, fornecedor, confiança, comparação), mais canais e critérios de procura com fonte. Sugestão não é volume: diga o que as pessoas completam, sem número de buscas. Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
    "h2": "PREENCHER: conclusão sustentada para o cliente",
    "blocos": [
     {

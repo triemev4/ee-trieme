@@ -446,6 +446,35 @@ class PesquisaCamadas(unittest.TestCase):
                 somas[k] += n
         self.assertEqual(plano['orcamento_total'], somas)
 
+    def test_tarefa_do_comprador_traz_as_sugestoes_com_a_trava_e_sem_o_nome_do_cliente(self):
+        nome = 'Padaria Aurora Fictícia'
+        entrada = self.json(self.pasta / 'entrada.json', self.entrada)
+        self.cli('planejar', entrada, '--camadas', CAMADAS, '--semana', self.semana, '--plugin', RAIZ,
+                 '--ficha', self.pasta / f'{nome}.md')
+        plano = self.ler('plano-pesquisa.json')
+        camadas = {c['id']: c for c in plano['camadas'] if c['estado'] == 'prevista'}
+        self.assertEqual([i['id'] for i in camadas['comprador']['itens'] if i['id'] == 'busca'], ['busca'])
+        self.assertFalse(next(i for i in camadas['comprador']['itens'] if i['id'] == 'busca')['obrigatorio'])
+        for ident, camada in camadas.items():
+            if ident != 'comprador':
+                self.assertNotIn('dados_publicos.py sugestoes', camada['tarefa'], ident)
+        tarefa = camadas['comprador']['tarefa']
+        comando = re.search(r'dados_publicos\.py\'? sugestoes (.*? --papel resposta)', tarefa)
+        self.assertTrue(comando, tarefa)
+        argumentos = shlex.split(comando[1])
+        termos = [argumentos[i + 1] for i, a in enumerate(argumentos) if a == '--termo']
+        self.assertEqual(termos, [f'<termo {n}>' for n in range(1, 7)])
+        self.assertTrue(all(nome not in termo for termo in termos))
+        self.assertEqual(argumentos[argumentos.index('--nao-enviar') + 1], nome)
+        self.assertEqual(argumentos.count('--nao-enviar'), 1)
+        self.assertEqual(argumentos[argumentos.index('--coleta') + 1], camadas['comprador']['coleta'])
+        self.assertEqual(argumentos[argumentos.index('--saida') + 1], camadas['comprador']['saida_script'])
+        self.assertEqual(argumentos[argumentos.index('--camada') + 1], 'comprador')
+        self.assertEqual(argumentos[argumentos.index('--item') + 1], 'busca')
+        for frase in ('item busca', 'de três a seis termos', 'sem o nome do cliente', 'Trends',
+                      'Biblioteca de Anúncios', 'não gasta busca nem abertura', 'não mede volume'):
+            self.assertIn(frase, tarefa)
+
     def test_juncao_referencia_tres_autores_sem_trocar_ids(self):
         self.plano_curto({'dinheiro': [('mercado', 'moeda')]})
         principal = self.dado('mercado', ref='local')
@@ -1284,6 +1313,26 @@ class PesquisaCamadas(unittest.TestCase):
         avaliador = (RAIZ / 'agents/avaliador-pesquisa.md').read_text(encoding='utf-8')
         self.assertIn('fica fora da matriz', avaliador)
         self.assertIn('o mais parecido com o cliente fica só no detalhe', avaliador)
+
+    def test_guias_trazem_as_sugestoes_de_busca_como_medida_qualitativa(self):
+        esqueleto = (RAIZ / 'skills/estruturacao-estrategica/esqueleto/semana-2-pesquisa-mercado.md').read_text(
+            encoding='utf-8')
+        self.assertIn('`comprador` · Como o comprador procura: os termos que o comprador completa na busca, '
+                      'agrupados por intenção (preço, fornecedor, confiança, comparação)', esqueleto)
+        self.assertIn('sugestão não é volume', esqueleto)
+        pesquisador = (RAIZ / 'agents/pesquisador-mercado.md').read_text(encoding='utf-8')
+        trecho = next(linha for linha in pesquisador.splitlines() if '`comprador.busca`' in linha)
+        for frase in ('`sugestoes`', '`api`', 'sem o nome do cliente', 'Trends', 'não mede volume'):
+            self.assertIn(frase, trecho)
+        modelo = json.loads((RAIZ / 'skills/pesquisa-mercado/gerador/modelo-pesquisa.json').read_text(
+            encoding='utf-8'))
+        tela = next(t for t in modelo['telas'] if t.get('tela_de_camada') == 'comprador')
+        for frase in ('sugestões de busca', 'por intenção', 'não é volume'):
+            self.assertIn(frase, tela['_dados_da_pesquisa'])
+        camadas = json.loads(CAMADAS.read_text(encoding='utf-8'))
+        busca = next(i for c in camadas['camadas'] if c['id'] == 'comprador' for i in c['itens']
+                     if i['id'] == 'busca')
+        self.assertFalse(busca['obrigatorio'])
 
     def test_modelo_traz_as_quatro_secoes_do_indice(self):
         gerador = RAIZ / 'skills/pesquisa-mercado/gerador'

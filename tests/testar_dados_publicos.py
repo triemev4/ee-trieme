@@ -48,14 +48,29 @@ class DadosPublicos(unittest.TestCase):
         self.coleta = self.pasta / 'coleta'
         self.pedidos = []
         self.respostas = {}
+        self.sugestoes = {}
         teste = self
 
         class Servidor(BaseHTTPRequestHandler):
             def log_message(self, *_):
                 pass
 
+            def sugestoes(self):
+                termo = parse_qs(urlsplit(self.path).query).get('q', [''])[0]
+                resposta = teste.sugestoes.get(termo, [termo, []])
+                if resposta == 'erro':
+                    self.send_error(500)
+                    return
+                corpo = resposta if isinstance(resposta, bytes) else json.dumps(resposta, ensure_ascii=False).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json; charset=UTF-8')
+                self.end_headers()
+                self.wfile.write(corpo)
+
             def do_GET(self):
                 teste.pedidos.append(self.path)
+                if urlsplit(self.path).path == '/complete/search':
+                    return self.sugestoes()
                 partes = urlsplit(self.path).path.split('/')
                 if 'agregados' in partes and partes[-1] != 'agregados':
                     tabela = partes[partes.index('agregados') + 1]
@@ -98,8 +113,8 @@ class DadosPublicos(unittest.TestCase):
         self.addCleanup(self.servidor.shutdown)
         Thread(target=self.servidor.serve_forever, daemon=True).start()
         base = f'http://127.0.0.1:{self.servidor.server_port}'
-        self.env = dict(os.environ, EE_IBGE_BASE=base, EE_BCB_SGS_BASE=base,
-                        EE_BCB_OLINDA_BASE=base, PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
+        self.env = dict(os.environ, EE_IBGE_BASE=base, EE_BCB_SGS_BASE=base, EE_BCB_OLINDA_BASE=base,
+                        EE_SUGESTOES_BASE=base, PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1')
 
     def cli(self, receita, *args, codigo=0, gravar=True):
         comando = [sys.executable, '-B', str(RAIZ / 'scripts/dados_publicos.py'), receita, *args]
@@ -319,6 +334,169 @@ class DadosPublicos(unittest.TestCase):
         self.assertTrue(any('N3%5B42%2C41%2C43%5D%7CN1%5Ball%5D' in p for p in self.pedidos))
         r = self.cli('localidade', '--buscar', 'Curitiba', gravar=False)
         self.assertIn('4106902', r.stdout)
+
+    # ---- sugestões de busca do Google (autocompletar), sempre contra o servidor local
+
+    def sugestoes_cli(self, *args, codigo=0, saida=None, coleta=None):
+        saida = saida or self.pasta / 'comprador.script.json'
+        coleta = coleta or self.coleta
+        comando = [sys.executable, '-B', str(RAIZ / 'scripts/dados_publicos.py'), 'sugestoes', *args,
+                   '--coleta', str(coleta), '--saida', str(saida), '--camada', 'comprador', '--item', 'busca']
+        r = subprocess.run(comando, env=self.env, capture_output=True, encoding='utf-8', timeout=40)
+        self.assertEqual(r.returncode, codigo, r.stdout + r.stderr)
+        self.assertNotIn('Traceback', r.stderr)
+        self.assertLessEqual(len(r.stdout.splitlines()), 15)
+        return json.loads(saida.read_text(encoding='utf-8')) if codigo == 0 else r
+
+    def test_sugestoes_gravam_uma_linha_por_termo_com_os_campos_da_receita(self):
+        from datetime import datetime
+        longa = [f'doce de leite {n}' for n in range(1, 13)]
+        self.sugestoes = {'doce de leite': ['doce de leite', longa, [], {'google:suggestsubtypes': []}],
+                          'açúcar mascavo': ['açúcar mascavo', ['açúcar mascavo onde comprar']]}
+        resultado = self.sugestoes_cli('--termo', 'doce de leite', '--termo', 'açúcar mascavo')
+        hoje = datetime.now().strftime('%d/%m/%Y')
+        self.assertEqual(len(resultado['dados']), 2)
+        self.assertEqual((resultado['camada'], resultado['autor']), ('comprador', 'script'))
+        self.assertEqual(resultado['consultas'], {'api': 2})
+        self.assertEqual(resultado['tentativas'], [])
+        doce, acucar = resultado['dados']
+        self.assertEqual(doce['dado'], 'Sugestões de busca para "doce de leite"')
+        self.assertEqual(doce['valor'], ' · '.join(longa[:10]))
+        self.assertEqual(acucar['valor'], 'açúcar mascavo onde comprar')
+        for linha in resultado['dados']:
+            self.assertEqual((linha['item'], linha['papel'], linha['unidade'], linha['periodo']),
+                             ('busca', 'resposta', 'texto', hoje))
+            self.assertEqual(linha['fonte'], 'Google, sugestões de busca (autocompletar)')
+            self.assertEqual(linha['obs'], 'Sugestão mostra o que as pessoas completam; não mede volume. '
+                                           'Varia com o lugar de onde a consulta sai.')
+            self.assertEqual((linha['via'], linha['prova'], linha['tipo_fonte'], linha['tipo_valor']),
+                             ('api', 'normal', 'plataforma', 'observado'))
+            self.assertEqual((linha['pendente'], linha['conferido'], linha['motivo']), (False, '', ''))
+            self.assertEqual(linha['data_coleta'], datetime.now().strftime('%Y-%m-%d'))
+            self.assertTrue(linha['ref'].startswith('api-'))
+            self.assertIn(linha['valor'], linha['trecho'])
+        pedaco = urlsplit(doce['link'])
+        self.assertEqual(pedaco.path, '/complete/search')
+        self.assertEqual(parse_qs(pedaco.query), {'client': ['firefox'], 'hl': ['pt-BR'], 'gl': ['BR'],
+                                                   'ie': ['utf-8'], 'oe': ['utf-8'], 'q': ['doce de leite']})
+        self.assertTrue(pedaco.query.startswith('client=firefox&hl=pt-BR&gl=BR&ie=utf-8&oe=utf-8&q='))
+        indice = json.loads((self.coleta / 'indice.json').read_text(encoding='utf-8'))
+        self.assertEqual({r['url'] for r in indice}, {d['link'] for d in resultado['dados']})
+        evidencias = {p['id']: p for r in indice for p in r['procurar']}
+        self.assertTrue(all(evidencias[d['ref']]['achou'] for d in resultado['dados']))
+        self.assertTrue(all(r['api']['tipo'] == 'sugestoes' for r in indice))
+        repeticao = self.sugestoes_cli('--termo', 'doce de leite', '--termo', 'açúcar mascavo')
+        self.assertEqual([d['ref'] for d in repeticao['dados']], [d['ref'] for d in resultado['dados']])
+        self.assertEqual(len(repeticao['dados']), 2)
+
+    def test_sugestoes_codificam_acento_e_espaco_no_endereco(self):
+        self.sugestoes_cli('--termo', 'açúcar de coco com preço')
+        self.assertEqual(len(self.pedidos), 1)
+        self.assertTrue(self.pedidos[0].endswith('&q=a%C3%A7%C3%BAcar%20de%20coco%20com%20pre%C3%A7o'), self.pedidos)
+        self.assertFalse(any(' ' in p or 'ç' in p or 'ú' in p for p in self.pedidos))
+
+    def test_sugestoes_sem_resultado_erro_e_formato_invalido_viram_tentativa(self):
+        self.sugestoes = {'termo sem sugestao': ['termo sem sugestao', []],
+                          'termo com erro': 'erro',
+                          'termo em dicionario': json.dumps({'a': 1}).encode(),
+                          'termo em texto': b'isto nao e json',
+                          'termo sem lista': ['termo sem lista'],
+                          'termo com itens soltos': ['termo com itens soltos', [1, 2]]}
+        resultado = self.sugestoes_cli(*[a for t in self.sugestoes for a in ('--termo', t)])
+        self.assertEqual(resultado['dados'], [])
+        self.assertEqual(resultado['consultas'], {'api': 6})
+        por_termo = {parse_qs(urlsplit(t['o_que']).query)['q'][0]: t for t in resultado['tentativas']}
+        self.assertEqual(set(por_termo), set(self.sugestoes))
+        for termo, tentativa in por_termo.items():
+            self.assertEqual((tentativa['item'], tentativa['tipo']), ('busca', 'api'), termo)
+            self.assertTrue(tentativa['detalhe'].strip(), termo)
+            self.assertEqual(tentativa['resultado'], 'sem dado' if termo == 'termo sem sugestao' else 'falhou', termo)
+        self.assertIn('500', por_termo['termo com erro']['detalhe'])
+        self.assertFalse((self.coleta / 'indice.json').exists())
+
+    def test_sugestoes_recusam_o_termo_que_leva_o_nome_do_cliente_antes_de_consultar(self):
+        saida = self.pasta / 'comprador.script.json'
+        for termo, proibido in (('preço do doce da Empresa Exemplo', 'empresa exemplo'),
+                                ('EMPRESA   EXEMPLO onde comprar', 'Empresa Exemplo'),
+                                ('doce da Empresa Éxemplo', 'empresa exemplo'),
+                                ('doce de leite da Fábrica Árvore', 'fabrica arvore')):
+            with self.subTest(termo=termo):
+                r = self.sugestoes_cli('--termo', 'doce de leite', '--termo', termo, '--nao-enviar', 'outro nome',
+                                       '--nao-enviar', proibido, codigo=2)
+                self.assertIn('--nao-enviar', r.stderr)
+                self.assertIn('não pode sair da máquina', r.stderr)
+                self.assertIn(' '.join(termo.split()), r.stderr)
+                self.assertEqual(self.pedidos, [])
+                self.assertFalse(saida.exists())
+                self.assertFalse(self.coleta.exists())
+        r = self.sugestoes_cli('--termo', 'doce de leite', '--nao-enviar', '  ', codigo=2)
+        self.assertIn('--nao-enviar', r.stderr)
+        self.assertEqual(self.pedidos, [])
+        self.sugestoes = {'doce de leite': ['doce de leite', ['doce de leite caseiro']]}
+        resultado = self.sugestoes_cli('--termo', 'doce de leite', '--termo', 'preço do doce',
+                                       '--nao-enviar', 'Empresa Exemplo')
+        self.assertEqual([d['valor'] for d in resultado['dados']], ['doce de leite caseiro'])
+        self.assertEqual(len(self.pedidos), 2)
+
+    def test_sugestoes_validam_o_uso_sem_consultar(self):
+        for args in ((), ('--termo', ' '), ('--termo', 'x' * 121),
+                     tuple(a for n in range(9) for a in ('--termo', f'termo {n}'))):
+            with self.subTest(argumentos=len(args)):
+                self.sugestoes_cli(*args, codigo=2)
+        r = subprocess.run([sys.executable, '-B', str(RAIZ / 'scripts/dados_publicos.py'), 'populacao',
+                            '--local', 'BR', '--termo', 'x', '--coleta', str(self.coleta),
+                            '--saida', str(self.saida)], env=self.env, capture_output=True, encoding='utf-8')
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(self.pedidos, [])
+        self.assertFalse(self.saida.exists())
+
+    def test_sugestoes_reconsultadas_refazem_o_texto_da_coleta(self):
+        from dados_publicos import reconsultar_texto
+        self.sugestoes = {'doce de leite': ['doce de leite', ['doce de leite caseiro', 'doce de leite preço']]}
+        resultado = self.sugestoes_cli('--termo', 'doce de leite')
+        registro = json.loads((self.coleta / 'indice.json').read_text(encoding='utf-8'))[0]
+        self.assertEqual(reconsultar_texto(registro['url'], registro['api']), resultado['dados'][0]['trecho'])
+        self.sugestoes['doce de leite'] = ['doce de leite', []]
+        with self.assertRaises(ValueError):
+            reconsultar_texto(registro['url'], registro['api'])
+
+    def test_sugestoes_passam_pelo_juntar_e_pelo_placar(self):
+        semana, fonte = self.pasta / 'semana', self.pasta / 'semana/_fonte'
+        entrada = self.pasta / 'entrada.json'
+        entrada.write_text(json.dumps({
+            'esquema_entrada': 1, 'tipo_comprador': 'B2B', 'produto': 'doces', 'locais': ['UF:PR'],
+            'local_de_comparacao': 'BR', 'consumo_final_importa': False, 'setor_regulado': False,
+            'cnaes_compradores': ['47.11-3'], 'cnaes_concorrentes': ['10.82-1'], 'concorrentes_citados': [],
+            'hipoteses': [], 'camadas_fora': []}), encoding='utf-8')
+        camadas = RAIZ / 'skills/pesquisa-mercado/camadas.json'
+        script = RAIZ / 'scripts/pesquisa_camadas.py'
+
+        def pesquisa(*args):
+            r = subprocess.run([sys.executable, '-B', str(script), *map(str, args)], env=self.env,
+                               capture_output=True, encoding='utf-8', timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+        pesquisa('planejar', entrada, '--camadas', camadas, '--semana', semana, '--plugin', RAIZ,
+                 '--ficha', self.pasta / 'Ficha.md')
+        plano = json.loads((fonte / 'plano-pesquisa.json').read_text(encoding='utf-8'))
+        comprador = next(c for c in plano['camadas'] if c['id'] == 'comprador')
+        self.sugestoes = {'doce artesanal': ['doce artesanal', ['doce artesanal preço', 'doce artesanal atacado']]}
+        self.sugestoes_cli('--termo', 'doce artesanal', '--termo', 'doce sem nada',
+                           saida=Path(comprador['saida_script']), coleta=Path(comprador['coleta']))
+        pesquisa('juntar', '--semana', semana)
+        dados = json.loads((fonte / 'dados-pesquisa.json').read_text(encoding='utf-8'))
+        linhas = [d for d in dados['dados'] if d['camada'] == 'comprador']
+        self.assertEqual([(d['id'], d['item'], d['valor']) for d in linhas],
+                         [('D01', 'busca', 'doce artesanal preço · doce artesanal atacado')])
+        self.assertEqual(dados['consultas']['comprador'], {'api': 2})
+        self.assertEqual([(t['tipo'], t['resultado'], t['autor']) for t in dados['tentativas']],
+                         [('api', 'sem dado', 'script')])
+        pesquisa('placar', '--semana', semana)
+        placar = json.loads((fonte / 'placar-pesquisa.json').read_text(encoding='utf-8'))
+        self.assertEqual(placar['itens']['comprador.busca']['estado'], 'dado')
+        self.assertEqual(placar['itens']['comprador.busca']['ids'], ['D01'])
+        self.assertFalse([e for e in placar['erros'] if 'comprador.busca' in e])
+        self.assertFalse([a for a in placar['avisos'] if 'comprador' in a])
 
 
 if __name__ == '__main__':

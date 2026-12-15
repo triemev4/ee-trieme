@@ -101,6 +101,22 @@ def comando_receita(receita, camada, item, entrada, plugin, papel='resposta'):
     return shlex.join(args)
 
 
+def tarefa_de_sugestoes(camada, plugin, cliente):
+    """Comando pronto das sugestões de busca para comprador.busca. O nome do cliente (a ficha é <Nome>.md)
+    entra só em --nao-enviar, que faz o comando recusar o termo que o contenha."""
+    comando = (shlex.join(['python', (plugin / 'scripts/dados_publicos.py').as_posix(), 'sugestoes']) + ' '
+               + ' '.join(f'--termo "<termo {n}>"' for n in range(1, 7)) + ' '
+               + shlex.join(['--nao-enviar', cliente, '--coleta', camada['coleta'], '--saida', camada['saida_script'],
+                             '--camada', camada['id'], '--item', 'busca', '--papel', 'resposta']))
+    return (f' No item comprador.busca, rode primeiro {comando}. Troque cada marcador por um termo que o comprador '
+            'digitaria no Google, de três a seis termos, sem o nome do cliente, e apague os marcadores que sobrarem: '
+            'a categoria; a categoria com "preço"; com "fornecedor" ou "onde comprar"; uma dúvida de confiança; '
+            'a comparação com a alternativa. O comando recusa o termo que contém o nome do cliente. '
+            'A consulta conta como api e não gasta busca nem abertura do orçamento. '
+            'Depois tente o Trends e a Biblioteca de Anúncios e, se bloquearem, registre o limite. '
+            'Sugestão mostra o que as pessoas completam e não mede volume.')
+
+
 def planejar(args):
     entrada = ler_json(args.entrada, {})
     config = ler_json(args.camadas, {})
@@ -210,6 +226,8 @@ def planejar(args):
                                  f'{publico} --buscar "<termo público do produto>". Escolha pelo recorte e rode '
                                  f'{publico} --classe "<código numérico da busca>" {saidas}. '
                                  'A receita traz a série nacional. Confira o que a classe abrange antes de usar.')
+        if ident == 'comprador' and any(i['id'] == 'busca' for i in camada['itens']):
+            camada['tarefa'] += tarefa_de_sugestoes(camada, plugin, args.ficha.stem)
         camadas.append(camada)
     teto = {k: sum(orcamento_total(c['orcamento'])[k] for c in camadas if c['estado'] == 'prevista')
             for k in ('buscas', 'aberturas', 'coletas')}

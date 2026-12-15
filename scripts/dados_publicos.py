@@ -1,8 +1,9 @@
-"""Consulta IBGE e Banco Central e registra cada valor na cadeia de prova da pesquisa.
+"""Consulta IBGE, Banco Central e as sugestões de busca do Google e registra cada valor na cadeia de prova da pesquisa.
 
 Uso: python dados_publicos.py <receita> --help
 Receitas de dados exigem --coleta e --saida, sempre fora do pacote.
-As bases podem ser substituídas por EE_IBGE_BASE, EE_BCB_SGS_BASE e EE_BCB_OLINDA_BASE.
+As bases podem ser substituídas por EE_IBGE_BASE, EE_BCB_SGS_BASE, EE_BCB_OLINDA_BASE e EE_SUGESTOES_BASE.
+A receita sugestoes recusa, antes de consultar, o termo que contém um texto de --nao-enviar (o nome do cliente).
 """
 import sys
 sys.dont_write_bytecode = True
@@ -31,6 +32,9 @@ SERIES = {'432': ('Meta Selic definida pelo Copom', '% a.a.'),
           '1': ('Taxa de câmbio livre, dólar americano, venda', 'R$/US$'),
           '7326': ('PIB, taxa de variação real no ano', '%'),
           '24369': ('Taxa de desocupação, PNAD Contínua', '%')}
+SUGESTOES_FONTE = 'Google, sugestões de busca (autocompletar)'
+SUGESTOES_OBS = ('Sugestão mostra o que as pessoas completam; não mede volume. '
+                 'Varia com o lugar de onde a consulta sai.')
 
 
 def ler_json(caminho, padrao):
@@ -166,6 +170,26 @@ def linhas_focus(resposta):
     return linhas
 
 
+def endereco_sugestoes(base, termo):
+    consulta = urlencode({'client': 'firefox', 'hl': 'pt-BR', 'gl': 'BR', 'ie': 'utf-8', 'oe': 'utf-8', 'q': termo},
+                         quote_via=quote)
+    return f'{base}/complete/search?{consulta}'
+
+
+def linhas_sugestoes(resposta, termo, data):
+    """Uma linha com até dez sugestões do termo; lista vazia quando o Google não completou nada."""
+    if not (isinstance(resposta, list) and len(resposta) >= 2 and isinstance(resposta[1], list)
+            and all(isinstance(s, str) for s in resposta[1])):
+        raise ValueError('a resposta não veio no formato esperado: uma lista com o termo e a lista de sugestões')
+    sugestoes = list(dict.fromkeys(' '.join(s.split()) for s in resposta[1] if s.strip()))[:10]
+    if not sugestoes:
+        return []
+    valor = ' · '.join(sugestoes)
+    contexto = f'Google | sugestões de busca | termo "{termo}" | consulta {data}'
+    return [{'dado': f'Sugestões de busca para "{termo}"', 'valor': valor, 'unidade': 'texto', 'periodo': data,
+             'fonte': SUGESTOES_FONTE, 'trecho': f'{contexto} | valor cru {valor}', 'obs': SUGESTOES_OBS}]
+
+
 def reconsultar_texto(url, consulta, timeout=25):
     """Reconstrói o texto da coleta a partir da mesma consulta oficial."""
     bruto, *_ = coletor.baixar_com_tentativas(url, timeout)
@@ -181,6 +205,8 @@ def reconsultar_texto(url, consulta, timeout=25):
         linhas = linhas_sgs(resposta, consulta['serie'], consulta['nome'], consulta['unidade'], data)
     elif tipo == 'focus':
         linhas = linhas_focus(resposta)
+    elif tipo == 'sugestoes':
+        linhas = linhas_sugestoes(resposta, consulta['termo'], consulta['data'])
     else:
         raise ValueError(f'desconhecida a consulta de base pública: {tipo}')
     if not linhas:
@@ -228,8 +254,8 @@ class Consulta:
         quando = datetime.now().isoformat(timespec='seconds')
         texto = '\n'.join(d['trecho'] for d in linhas)
         self.coleta.mkdir(parents=True, exist_ok=True)
-        arquivos = coletor.gravar(self.coleta, coletor.nome_de(url), url, 'Consulta de base pública',
-                                  '', quando, '', texto, 25000)
+        titulo = consulta.get('titulo', 'Consulta de base pública')
+        arquivos = coletor.gravar(self.coleta, coletor.nome_de(url), url, titulo, '', quando, '', texto, 25000)
         caminho = self.coleta / 'indice.json'
         indice = ler_json(caminho, [])
         reg = next((r for r in indice if r['url'] == url), None)
@@ -237,11 +263,12 @@ class Consulta:
             reg = {'url': url}
             indice.append(reg)
         reg.update(status='ok', http=200, arquivo=arquivos[0], partes=arquivos, caracteres=len(texto),
-                   titulo='Consulta de base pública', coletado_em=quando, motivo='', webfetch=False,
+                   titulo=titulo, coletado_em=quando, motivo='', webfetch=False,
                    api={**consulta, 'url': url})
         for linha in linhas:
             linha.update(item=self.args.item or self.args.receita, papel=self.args.papel,
-                         link=url, tipo_fonte='oficial', tipo_valor=consulta.get('tipo_valor', 'observado'),
+                         link=url, tipo_fonte=consulta.get('tipo_fonte', 'oficial'),
+                         tipo_valor=consulta.get('tipo_valor', 'observado'),
                          via='api', prova='normal', data_coleta=quando[:10], pendente=False, conferido='', motivo='')
             chave = tuple(linha.get(k) for k in ('item', 'link', 'periodo', 'dado', 'valor'))
             existente = next((d for d in self.dados['dados'] if tuple(d.get(k) for k in
@@ -472,6 +499,23 @@ class Consulta:
                 except Exception as erro:
                     self.tentativa(url, str(erro), 'falhou')
 
+    def sugestoes(self):
+        """Uma consulta por termo ao autocompletar do Google; nenhuma falha de rede vira erro de Python."""
+        base = os.environ.get('EE_SUGESTOES_BASE', 'https://suggestqueries.google.com').rstrip('/')
+        hoje = datetime.now().strftime('%d/%m/%Y')
+        for termo in self.args.termo:
+            url = endereco_sugestoes(base, termo)
+            self.dados['consultas']['api'] += 1
+            try:
+                linhas = linhas_sugestoes(self.obter(url), termo, hoje)
+                if linhas:
+                    self.registrar(url, linhas, {'tipo': 'sugestoes', 'termo': termo, 'data': hoje,
+                                                 'tipo_fonte': 'plataforma', 'titulo': 'Sugestões de busca do Google'})
+                else:
+                    self.tentativa(url, 'O Google não devolveu sugestões para o termo.')
+            except Exception as erro:
+                self.tentativa(url, str(erro) or type(erro).__name__, 'falhou')
+
     def buscar(self):
         receita = self.args.receita
         if receita == 'localidade':
@@ -498,6 +542,26 @@ class Consulta:
             print(' | '.join(achadas[pos:pos + 2]))
 
 
+def termos_para_consulta(termos, proibidos):
+    """Termos limpos e sem repetição. Recusa, antes de qualquer consulta, o que contém um texto de --nao-enviar."""
+    limpos = list(dict.fromkeys(' '.join(termo.split()) for termo in termos))
+    if not 1 <= len(limpos) <= 8 or not all(limpos):
+        raise ValueError('sugestoes precisa de um a oito --termo, sem termo vazio')
+    if any(len(termo) > 120 for termo in limpos):
+        raise ValueError('cada --termo aceita até 120 caracteres')
+    textos = [' '.join(coletor.sem_acento(texto).split()) for texto in proibidos]
+    if not all(textos):
+        raise ValueError('--nao-enviar não pode ser vazio')
+    for termo in limpos:
+        achado = next((original for original, texto in zip(proibidos, textos)
+                       if texto in ' '.join(coletor.sem_acento(termo).split())), None)
+        if achado is not None:
+            raise ValueError(f'o termo "{termo}" contém "{achado.strip()}", que não pode sair da máquina '
+                             '(--nao-enviar). Nenhuma consulta foi feita; use um termo do mercado, '
+                             'sem o nome do cliente.')
+    return limpos
+
+
 def principal():
     for fluxo in (sys.stdout, sys.stderr):
         try:
@@ -506,8 +570,13 @@ def principal():
             pass
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('receita', choices=['localidade', 'cnae', 'tabelas', 'populacao', 'idade', 'renda',
-                                      'pib', 'empresas', 'macro', 'sidra', 'sgs', 'industria', 'comercio', 'produto'])
+                                      'pib', 'empresas', 'macro', 'sidra', 'sgs', 'industria', 'comercio', 'produto',
+                                      'sugestoes'])
     ap.add_argument('--local')
+    ap.add_argument('--termo', action='append', default=[],
+                    help='sugestoes: termo que o comprador digitaria, de um a oito, sem o nome do cliente')
+    ap.add_argument('--nao-enviar', action='append', default=[], metavar='TEXTO',
+                    help='sugestoes: texto (como o nome do cliente) que nenhum termo pode conter; pode repetir')
     ap.add_argument('--buscar')
     ap.add_argument('--cnae')
     ap.add_argument('--classe', help='código numérico da classe de produto que aparece na busca')
@@ -535,9 +604,13 @@ def principal():
             if (busca_produto and args.classe is not None) or (not busca_produto and not args.classe):
                 raise ValueError('produto precisa de --buscar ou --classe')
             args.local = args.local or 'BR'
+        if args.receita == 'sugestoes':
+            args.termo = termos_para_consulta(args.termo, args.nao_enviar)
+        elif args.termo or args.nao_enviar:
+            raise ValueError('--termo e --nao-enviar só valem para a receita sugestoes')
         if not busca and not (args.coleta and args.saida):
             raise ValueError('a receita precisa de --coleta e --saida')
-        if args.receita not in ('localidade', 'cnae', 'tabelas', 'macro', 'sgs'):
+        if args.receita not in ('localidade', 'cnae', 'tabelas', 'macro', 'sgs', 'sugestoes'):
             if not args.local:
                 raise ValueError('a receita precisa de --local')
             local_sidra(args.local)
@@ -580,6 +653,8 @@ def principal():
             consulta.sidra(args.tabela, args.variavel, args.periodo, '|'.join(classificacoes))
         elif args.receita == 'sgs':
             consulta.sgs(args.serie)
+        elif args.receita == 'sugestoes':
+            consulta.sugestoes()
         else:
             if args.grupo in (None, 'precos'):
                 consulta.sgs('432', do_dia=True)
