@@ -20,7 +20,7 @@ Registre unidades, funcionários, faturamento ou capacidade para medir porte. Pa
 
 Pesquise substitutos perguntando quem faria o trabalho amanhã se o cliente não existisse. Para cada alternativa descreva oferta, fornecedor e custo, com fonte. Inclua o custo de seguir como está quando houver medida. Cartão e coluna entram quando o substituto está documentado, com o nome decidido em `ideia-central.md`.
 
-Na tela 04, siga as linhas da matriz de oferta definidas no [esqueleto da Semana 2](../estruturacao-estrategica/esqueleto/semana-2-pesquisa-mercado.md). Sustente a comparação com fonte e data. Só entram colunas dos atores identificados. Registre o limite e os sinais a verificar, com responsável. Mantenha o detalhe no DOCX.
+Na tela 04, siga as linhas da matriz de oferta definidas no [esqueleto da Semana 2](../estruturacao-estrategica/esqueleto/semana-2-pesquisa-mercado.md). Sustente a comparação com fonte e data. Cada empresa de verdade que atua na categoria, com nome e fonte, pode virar coluna: até quatro colunas de concorrente no deck, do mais parecido com o cliente para o menos. O mais parecido (mesma praça, mesmo porte ou mesmo canal) nunca fica só no detalhe; os outros vão para o detalhe. A pertinência é a linha "Disputa o mesmo comprador?": `confirmado` com a fonte, ou `a confirmar` com o que falta. Nome sem prova de que a empresa existe fica fora. Célula sem dado diz "não achado". Registre o limite e os sinais a verificar, com responsável. Mantenha o detalhe no DOCX.
 
 ## Registro e anúncios
 

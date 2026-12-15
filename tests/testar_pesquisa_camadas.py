@@ -1242,6 +1242,49 @@ class PesquisaCamadas(unittest.TestCase):
         _, preenchido = conferir_conteudo(self.semana, conteudo)
         self.assertFalse(any('falta a seção' in a and 'Setor' in a for a in preenchido))
 
+    def test_concorrentes_lado_a_lado_nos_guias_no_modelo_e_no_avaliador(self):
+        esqueleto = (RAIZ / 'skills/estruturacao-estrategica/esqueleto/semana-2-pesquisa-mercado.md').read_text(
+            encoding='utf-8')
+        pasta = RAIZ / 'skills/pesquisa-mercado'
+        concorrentes = (pasta / 'concorrentes.md').read_text(encoding='utf-8')
+        escrita = (pasta / 'escrita-do-deck.md').read_text(encoding='utf-8')
+        for nome, texto in (('esqueleto', esqueleto), ('concorrentes.md', concorrentes),
+                            ('escrita-do-deck.md', escrita)):
+            with self.subTest(guia=nome):
+                self.assertIn('Disputa o mesmo comprador', texto)
+                self.assertIn('até quatro colunas de concorrente', texto)
+        self.assertIn('o mais parecido com o cliente', esqueleto)
+        self.assertIn('onde o cliente ganha e onde perde', esqueleto)
+        self.assertIn('até sete linhas', esqueleto)
+        self.assertIn('não achado', esqueleto)
+        # A regra antiga (pertinência como porta de entrada) não sobrevive em nenhum arquivo do pacote.
+        antigas = ('Colunas só para atores confirmados', 'Só entram colunas dos atores identificados',
+                   'Somente nomes com identidade e pertinência demonstradas')
+        restos = []
+        for caminho in RAIZ.rglob('*'):
+            partes = caminho.relative_to(RAIZ).parts
+            if caminho.suffix not in ('.md', '.json', '.py') or partes[0] in ('tests', '.git'):
+                continue
+            texto = caminho.read_text(encoding='utf-8')
+            restos.extend(f'{"/".join(partes)}: {frase}' for frase in antigas if frase in texto)
+        self.assertEqual(restos, [])
+        modelo = json.loads((pasta / 'gerador/modelo-pesquisa.json').read_text(encoding='utf-8'))
+        tela = next(t for t in modelo['telas'] if t.get('eyebrow') == '04 · Concorrentes')
+        tabela = next(b for b in tela['blocos'] if b['t'] == 'tabela')
+        self.assertEqual(len(tabela['cab']), 6)
+        self.assertEqual(tabela['cab'][0], 'Critério')
+        self.assertIn('o mais parecido com o cliente', tabela['cab'][2])
+        criterios = [linha[0] for linha in tabela['linhas']]
+        self.assertEqual(criterios[0], 'Disputa o mesmo comprador?')
+        self.assertTrue({'Porte', 'Reputação e presença digital'} <= set(criterios))
+        self.assertTrue(all(len(linha) == len(tabela['cab']) for linha in tabela['linhas']))
+        for campo in ('_dados_da_pesquisa', '_concorrentes'):
+            with self.subTest(nota=campo):
+                self.assertIn('até quatro colunas de concorrente', tela[campo])
+        avaliador = (RAIZ / 'agents/avaliador-pesquisa.md').read_text(encoding='utf-8')
+        self.assertIn('fica fora da matriz', avaliador)
+        self.assertIn('o mais parecido com o cliente fica só no detalhe', avaliador)
+
     def test_modelo_traz_as_quatro_secoes_do_indice(self):
         gerador = RAIZ / 'skills/pesquisa-mercado/gerador'
         modelo = json.loads((gerador / 'modelo-pesquisa.json').read_text(encoding='utf-8'))
