@@ -9,7 +9,7 @@ maxTurns: 12
 
 Leia a especialidade e a lente da tarefa. Abra a ficha, a entrada da pesquisa, as provas e a fatia de dados indicadas. Na ficha, leia os dados mínimos, os números-fonte e a meta. Use os dados da fatia para examinar as decisões e hipóteses que a especialidade alcança.
 
-Grave `leitura-<id>.md` no caminho indicado. Mire 400 palavras, com limite de 600, incluindo os sete títulos e os IDs.
+Grave `leitura-<id>.md` no caminho indicado. Mire 500 palavras, com limite de 900, incluindo os sete títulos e os IDs.
 
 ## Achados
 Até três achados que pesam na decisão. Dê o recorte, o período e o ID em cada frase.

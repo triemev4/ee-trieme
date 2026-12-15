@@ -213,13 +213,13 @@ class PesquisaCamadas(unittest.TestCase):
             caminho.write_text(texto, encoding='utf-8')
             return self.cli('leituras', '--semana', self.semana, '--conferir', caminho, codigo=codigo)
 
-        for palavras in (500, 600):
+        for palavras in (500, 900):
             with self.subTest(palavras=palavras):
                 resultado = conferir(curto + ' dado' * (palavras - 38))
                 self.assertIn(f'{palavras} palavras', resultado.stdout)
-        with self.subTest(palavras=601):
-            rejeitada = conferir(curto + ' dado' * (601 - 38), codigo=1)
-            self.assertIn('601 palavras incluindo títulos e IDs; limite de 600', rejeitada.stderr)
+        with self.subTest(palavras=901):
+            rejeitada = conferir(curto + ' dado' * (901 - 38), codigo=1)
+            self.assertIn('901 palavras incluindo títulos e IDs; limite de 900', rejeitada.stderr)
         self.assertIn('títulos', conferir(curto.replace('## E daí', '## Conclusão'), 1).stderr)
 
     def preparar_placar_leituras(self, *, indice=True, perguntas=()):
@@ -255,7 +255,7 @@ class PesquisaCamadas(unittest.TestCase):
         telas = self.preparar_placar_leituras()
         leitura = self.leitura_para_placar()
         original = leitura.read_text(encoding='utf-8')
-        for texto in (original + ' palavra' * 601, original.replace('## O que falta', '## Outra seção')):
+        for texto in (original + ' palavra' * 901, original.replace('## O que falta', '## Outra seção')):
             with self.subTest(texto=texto[-90:]):
                 leitura.write_text(texto, encoding='utf-8')
                 cli = self.cli('leituras', '--semana', self.semana, '--conferir', leitura, codigo=1)
@@ -973,6 +973,76 @@ class PesquisaCamadas(unittest.TestCase):
         r = self.placar('--telas', telas, '--conteudo', conteudo)
         self.assertEqual(r['deck']['itens_no_deck'], ['a.x'])
         self.assertEqual(r['deck']['uso_no_deck'], 0.5)
+
+    def preparar_tres_itens(self):
+        self.plano_curto({'a': [('x', 'moeda'), ('y', 'moeda'), ('z', 'moeda')]})
+        self.autor('a', dados=[self.dado('x', '140'), self.dado('y', '280'), self.dado('z', '420')])
+        self.juntar()
+        return self.json(self.fonte / 'conteudo.json', {'telas': [
+            {'eyebrow': '01 · Análise', 'h2': 'O preço de referência', 'blocos': [
+                {'t': 'cell', 'texto': 'Preço de R$ 140 no varejo.'},
+                {'t': 'cell', 'texto': 'Fonte: cadastro', '_nota': 'R$ 280 em nota de quem escreve'}]},
+            {'eyebrow': '02 · Comparação', '_dados_da_pesquisa': 'R$ 420', 'h2': 'Sem número'},
+            {'eyebrow': 'Detalhe · Setor', 'so_docx': True, 'h2': 'R$ 280 e R$ 420 no detalhe'}]})
+
+    def test_previa_lista_o_que_ficou_fora_sem_mudar_o_veredito(self):
+        conteudo = self.preparar_tres_itens()
+        oficial = self.placar()
+        self.assertEqual(oficial['veredito'], 'apto')
+        guardado = (self.fonte / 'placar-pesquisa.json').read_bytes()
+        r = self.cli('placar', '--semana', self.semana, '--previa', '--conteudo', conteudo)
+        self.assertLessEqual(len(r.stdout.splitlines()), 15)
+        self.assertIn('a.y', r.stdout)
+        self.assertEqual((self.fonte / 'placar-pesquisa.json').read_bytes(), guardado)
+        previa = self.ler('placar-previa.json')
+        self.assertTrue(previa['deck']['previa'])
+        self.assertEqual(previa['deck']['itens_no_deck'], ['a.x'])
+        self.assertEqual([i['item'] for i in previa['deck']['itens_fora_do_deck']], ['a.y', 'a.z'])
+        self.assertEqual(previa['deck']['itens_fora_do_deck'][0]['ids'], ['D02'])
+        # Uso de 1 em 3 fica abaixo do mínimo, mas a prévia não muda o veredito.
+        self.assertEqual(previa['veredito'], oficial['veredito'])
+        self.assertNotIn('uso no deck abaixo do mínimo', previa['motivos'])
+        self.cli('placar', '--semana', self.semana, '--previa', codigo=2)
+        self.cli('placar', '--semana', self.semana, '--previa', '--conteudo', conteudo,
+                 '--telas', self.telas('## Tela 1 · 01 · Análise\nR$ 140\n'), codigo=2)
+
+    def test_placar_com_telas_tambem_lista_o_que_ficou_fora(self):
+        conteudo = self.preparar_tres_itens()
+        telas = self.telas('## Tela 1 · 01 · Análise\nR$ 140 e R$ 420.\n## Tela 2 · Detalhe · Setor\nR$ 280\n')
+        r = self.placar('--telas', telas, '--conteudo', conteudo)
+        self.assertEqual(r['deck']['itens_no_deck'], ['a.x', 'a.z'])
+        self.assertEqual(r['deck']['itens_fora_do_deck'], [{'item': 'a.y', 'ids': ['D02']}])
+        self.assertNotIn('previa', r['deck'])
+        self.assertEqual(r['veredito'], 'apto')
+
+    def test_textos_da_parte_a_mantem_o_contrato(self):
+        pasta = RAIZ / 'skills/pesquisa-mercado'
+        escrita = (pasta / 'escrita-do-deck.md').read_text(encoding='utf-8')
+        self.assertIn('pesquisa_camadas.py" placar --semana "<semana>" --previa --conteudo', escrita)
+        self.assertIn('A conta que vale fazer', escrita)
+        self.assertIn('1 em cada', escrita)
+        self.assertIn('itens_fora_do_deck', escrita)
+        esqueleto = (RAIZ / 'skills/estruturacao-estrategica/esqueleto/semana-2-pesquisa-mercado.md').read_text(
+            encoding='utf-8')
+        for frase in (
+                '`macro` · A economia que mexe na venda: cada indicador com o valor de hoje, para onde vai '
+                '(a expectativa, quando coletada) e o que muda para o cliente.',
+                '`dinheiro` · O mercado em dinheiro: a curva de vários anos, pelas regras de "Como aparece no deck" '
+                'de `recorte-do-mercado.md`.',
+                '`referencias` · O que está mudando: a mudança que mexe na venda ganha a tela; não fica só como '
+                'linha do SWOT.',
+                '`empresas` · Onde estão os compradores: os compradores e o recorte por parte, com número em cada linha.'):
+            with self.subTest(frase=frase[:20]):
+                self.assertIn(frase, esqueleto)
+        guia = (pasta / 'SKILL.md').read_text(encoding='utf-8')
+        self.assertEqual(re.findall(r'^## (\d+b?)\. ', guia, flags=re.M),
+                         ['1', '2', '3', '4', '4b', '5', '6', '7', '8', '9', '10', '11'])
+        self.assertIn('limite de 900 palavras', guia)
+        self.assertNotIn('600 palavras', guia)
+        analista = (RAIZ / 'agents/analista-mercado.md').read_text(encoding='utf-8')
+        self.assertIn('Mire 500 palavras, com limite de 900', analista)
+        avaliador = (RAIZ / 'agents/avaliador-pesquisa.md').read_text(encoding='utf-8')
+        self.assertIn('vaga de tela de camada', avaliador)
 
     def test_placar_preserva_erro_de_arquivo_e_aceita_deck_sem_semana(self):
         caminho = self.telas('## Tela 1 · 01 · Análise\nR$ 140\n')

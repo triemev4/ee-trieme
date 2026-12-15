@@ -37,7 +37,7 @@ Marque cada um com sim ou não e, no sim, a tela e o trecho. Um defeito marcado 
 | D14 | PUV com atributos sem ligação explícita a necessidade/critério do comprador nem lacuna com teste, relevância inferida apresentada como fato, ou efeito na compra tratado como comprovado apenas pela prova do atributo, pela regra Vínculo com a compra | 4 |
 | D15 | Camada prevista sem dado externo nem estimativa, com parcelas disponíveis em `dados-pesquisa.json` | 6 |
 | D16 | Fala do cliente repetida como fato quando a pesquisa traz dado que confirma ou contradiz a afirmação | 6 |
-| D17 | Dado coletado que muda a decisão ficou fora da tela e do detalhe sem motivo. Com leituras, algum ID de “Dado que não pode ficar de fora” está sem destino em `uso.md`, ou uma conta sugerida foi trocada sem explicar a diferença | 6 |
+| D17 | Dado coletado que muda a decisão ficou fora da tela e do detalhe sem motivo. Com leituras, algum ID de “Dado que não pode ficar de fora” está sem destino em `uso.md`, ou uma conta sugerida foi trocada sem explicar a diferença. Marque também quando um ID de “Dado que não pode ficar de fora” fica sem tela havendo vaga de tela de camada, ou quando uma “A conta que vale fazer” fica sem destino | 6 |
 | D18 | Preço, oferta, nota ou presença digital do concorrente adiados para visita, reunião ou pergunta sem tentativa registrada | 6 |
 | D19 | Tela de camada de pesquisa que não muda a decisão. O "E daí?" repete o dado ou deixa de ligá-lo a uma decisão, risco ou prioridade do cliente | 6 |
 

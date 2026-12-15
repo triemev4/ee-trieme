@@ -58,6 +58,12 @@ Uma tela de camada de pesquisa mostra dado externo que muda uma decisão deste c
 | 04 | `concorrentes`, Substitutos; `preco`, Preços publicados |
 | 06 | `comprador`, Como o comprador procura |
 
+O que a tela mostra, só quando houver o dado:
+- `macro` · A economia que mexe na venda: cada indicador com o valor de hoje, para onde vai (a expectativa, quando coletada) e o que muda para o cliente.
+- `dinheiro` · O mercado em dinheiro: a curva de vários anos, pelas regras de "Como aparece no deck" de `recorte-do-mercado.md`.
+- `referencias` · O que está mudando: a mudança que mexe na venda ganha a tela; não fica só como linha do SWOT.
+- `empresas` · Onde estão os compradores: os compradores e o recorte por parte, com número em cada linha.
+
 Registre a camada em `tela_de_camada`. Dados que não mudam a decisão ficam no detalhe. A tabela completa de macroeconomia vai para o DOCX, e a principal 01 mantém até três fatos no cenário.
 
 ## Regras desta semana

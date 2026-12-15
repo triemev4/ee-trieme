@@ -23,6 +23,7 @@ import recorte_mercado as recorte
 
 CONFIG_CAMADAS = Path(__file__).resolve().parents[1] / 'skills/pesquisa-mercado/camadas.json'
 DETALHE_DADOS = 'Detalhe · Dados de mercado por camada'
+ARQUIVO_PREVIA = 'placar-previa.json'
 ITENS_POR_LOCAL = {'praca_comparada', 'onde_estao', 'por_regiao'}
 
 
@@ -230,7 +231,7 @@ def conferir_leitura(caminho):
     if blocos[1::2] != titulos or any(not corpo.strip() for corpo in blocos[2::2]):
         raise ValueError('a leitura precisa dos sete títulos na ordem e de texto em cada seção')
     palavras = sum(bool(re.search(r'[^\W_]', termo)) for termo in texto.split())
-    limite = 600
+    limite = 900
     if palavras > limite:
         raise ValueError(f'leitura com {palavras} palavras incluindo títulos e IDs; limite de {limite}')
     return palavras
@@ -618,6 +619,38 @@ def corpo_e_links(corpo):
 def regua_deck(caminho, conteudo, respondidos):
     texto = caminho.read_text(encoding='utf-8-sig')
     partes = re.split(r'^## Tela \d+[ \t]*(?:·[ \t]*)?([^\n]*)\n', texto, flags=re.M)
+    extraidas = [(titulo.strip(), *corpo_e_links(corpo)) for titulo, corpo in zip(partes[1::2], partes[2::2])]
+    return regua_telas(extraidas, conteudo, respondidos)
+
+
+def textos_da_tela(valor, chave=''):
+    """Textos e números de uma tela do conteúdo.json; chave com _ é nota e `fontes` é rodapé."""
+    if chave.startswith('_') or chave in ('fontes', 'eyebrow'):
+        return
+    if isinstance(valor, dict):
+        for k, v in valor.items():
+            yield from textos_da_tela(v, str(k))
+    elif isinstance(valor, list):
+        for v in valor:
+            yield from textos_da_tela(v, chave)
+    elif isinstance(valor, str):
+        yield valor
+    elif isinstance(valor, (int, float)) and not isinstance(valor, bool):
+        yield str(valor)
+
+
+def regua_previa(conteudo, respondidos):
+    """Uso no deck pelo texto das telas visíveis do conteúdo.json, antes de gerar."""
+    telas = [t for t in conteudo.get('telas', []) if isinstance(t, dict) and not t.get('so_docx')]
+    extraidas = [(str(t.get('eyebrow', '')).strip(), '\n'.join(textos_da_tela(t)), []) for t in telas]
+    resultado = regua_telas(extraidas, conteudo, respondidos)
+    resultado['previa'] = True
+    resultado['nota_previa'] = ('Prévia pelo conteudo.json, antes de gerar. Não muda o veredito: '
+                                'vale o placar rodado com --telas, pelo montador.')
+    return resultado
+
+
+def regua_telas(extraidas, conteudo, respondidos):
     telas = [t for t in conteudo.get('telas', []) if isinstance(t, dict)]
     titulos_detalhe = {t.get('eyebrow', '') for t in telas if t.get('so_docx')}
     titulos_detalhe.add(DETALHE_DADOS)
@@ -629,13 +662,12 @@ def regua_deck(caminho, conteudo, respondidos):
     textos, todas_urls, sem_fonte = [], [], []
     camadas_com_tela = []
     avisos = 0
-    for titulo, corpo in zip(partes[1::2], partes[2::2]):
-        titulo = titulo.strip()
+    for titulo, corpo, urls in extraidas:
         if any(titulo == t or titulo.startswith(t + ' · ') for t in titulos_detalhe if t):
             continue
         camadas_com_tela.extend(camada for t, camada in camadas_por_titulo.items()
                                 if titulo == t or titulo.startswith(t + ' · '))
-        corpo, urls = corpo_e_links(corpo)
+        urls = list(urls)
         urls.extend(url for campo, links in fontes_tela.items()
                     if campo and (titulo == campo or titulo.startswith(campo + ' · ')) for url in links)
         todas_urls.extend(urls)
@@ -654,7 +686,11 @@ def regua_deck(caminho, conteudo, respondidos):
                 if any(url_chave(linha.get('link')) in links_do_deck for linha in linhas
                        if linha.get('unidade') == 'texto')}
     usados = [chave for chave in respondidos if chave in por_valor or chave in por_link]
-    resultado = {'itens_no_deck': usados, 'itens_no_deck_por_link': [chave for chave in usados if chave not in por_valor],
+    fora = [{'item': chave, 'ids': list(dict.fromkeys(l.get('id') or l.get('dado') for l in linhas
+                                                      if l.get('id') or l.get('dado')))}
+            for chave, linhas in respondidos.items() if chave not in usados]
+    resultado = {'itens_no_deck': usados, 'itens_fora_do_deck': fora,
+                 'itens_no_deck_por_link': [chave for chave in usados if chave not in por_valor],
                  'uso_no_deck': len(usados) / len(respondidos) if respondidos else 0,
                  'nota_uso_no_deck': 'Para itens de texto, o link mede a presença da fonte. '
                                      'A conferência do conteúdo depende de leitura.',
@@ -874,7 +910,9 @@ def placar(args):
                                                      if h.get('resultado'))),
              'nota_consultas': 'Buscas, aberturas e coletas declaradas pelo pesquisador.'}
     respondidos = medir_itens(fonte, plano, dados, contas, saida) if plano else {}
-    if args.telas:
+    if args.previa:
+        saida['deck'] = regua_previa(ler_para_placar(args.conteudo, {}), respondidos)
+    elif args.telas:
         conteudo = ler_para_placar(args.conteudo, {}) if args.conteudo else {}
         saida['deck'] = regua_deck(args.telas, conteudo, respondidos)
     saida['motivos'].extend(motivos_leituras(fonte, plano or {}, bool(args.telas)))
@@ -886,6 +924,15 @@ def placar(args):
             saida['motivos'].append('uso no deck abaixo do mínimo')
     if plano or saida['motivos']:
         saida['veredito'] = 'erro' if saida['erros'] else 'raso' if saida['motivos'] else 'apto'
+    if args.previa:
+        gravar_json(fonte / ARQUIVO_PREVIA, saida)
+        deck = saida['deck']
+        print(f"Prévia do uso no deck: {len(deck['itens_no_deck'])} de {len(respondidos)} itens respondidos "
+              f"aparecem nas telas; {len(deck['itens_fora_do_deck'])} fora. Lista completa em {ARQUIVO_PREVIA}. "
+              'O veredito que vale é o do placar com --telas.')
+        for item in deck['itens_fora_do_deck'][:10]:
+            print(f"- {item['item']}: {', '.join(item['ids'][:6])}")
+        return
     gravar_json(fonte / 'placar-pesquisa.json', saida)
     print(f"Placar {saida['veredito']}: {len(valores)} linhas com valor, {len(saida['erros'])} erros.")
     for aviso in saida['avisos'][:14]:
@@ -1081,17 +1128,23 @@ def principal():
     m.add_argument('--contas', type=Path)
     m.add_argument('--conteudo', type=Path)
     m.add_argument('--telas', type=Path)
+    m.add_argument('--previa', action='store_true',
+                   help=f'mede o uso pelo --conteudo antes de gerar o deck e grava _fonte/{ARQUIVO_PREVIA}, '
+                        'sem mudar o veredito')
     args = ap.parse_args()
+    if args.comando == 'placar' and args.previa and (args.conteudo is None or args.telas is not None):
+        m.error('a prévia usa --conteudo, sem --telas')
     if args.comando == 'placar' and args.semana is None:
-        if args.telas is None:
+        base = args.conteudo if args.previa else args.telas
+        if base is None:
             m.error('informe --semana ou --telas')
-        pasta = args.telas.parent
+        pasta = base.parent
         args.semana = pasta.parent if pasta.name == '_fonte' else pasta
     try:
         {'planejar': planejar, 'juntar': juntar, 'leituras': leituras, 'placar': placar, 'detalhe': detalhe}[args.comando](args)
     except (ValueError, OSError, KeyError, TypeError) as erro:
         if args.comando == 'placar':
-            destino = args.semana / '_fonte/placar-pesquisa.json'
+            destino = args.semana / '_fonte' / (ARQUIVO_PREVIA if args.previa else 'placar-pesquisa.json')
             try:
                 gravar_json(destino, {'veredito': 'erro', 'erros': [str(erro)], 'motivos': []})
             except OSError as falha:
