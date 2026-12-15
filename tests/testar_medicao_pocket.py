@@ -73,6 +73,12 @@ class MedicaoPocket(unittest.TestCase):
         self.assertEqual(tempo["pocket-lp"]["situacao"], "inaplicável")
         self.assertEqual(tempo["pocket-lp"]["faltando"], [])
 
+    def test_rotulo_novo_e_antigo_da_etapa_de_lp_contam_na_mesma_etapa(self):
+        self.assertEqual(medir_uso.ETAPAS_POCKET["pocket-lp"], "Pocket · Conferência da página")
+        for rotulo in ("Pocket · Conferência da página", "Pocket · Landing page", "pocket-lp"):
+            with self.subTest(rotulo=rotulo):
+                self.assertEqual(monitor_uso.chave_da_etapa(rotulo), "pocket-lp")
+
     def test_gatilho_distingue_resumo_pocket_de_deck_e_peca_lp(self):
         pasta = self.pocket / "Pocket" / "Entregaveis"
         pasta.mkdir(parents=True)

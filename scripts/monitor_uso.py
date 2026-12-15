@@ -28,6 +28,7 @@ import re
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from etapas_pocket import ROTULOS_ANTERIORES  # noqa: E402
 import medir_uso as M  # noqa: E402
 import relatorio_uso as R  # noqa: E402
 
@@ -62,7 +63,8 @@ def chave_da_etapa(texto):
     """Etapa canônica de um rótulo do registro ('Kick-Off', 'Pós-Kickoff', 'Ensaio S2 r1', 'Retrabalho: deck')."""
     t = M.sem_acento(texto)
     for chave, rotulo in M.ETAPAS_POCKET.items():
-        if t == M.sem_acento(rotulo) or t.startswith(chave):
+        rotulos = (rotulo, *ROTULOS_ANTERIORES.get(chave, ()))
+        if any(t == M.sem_acento(r) for r in rotulos) or t.startswith(chave):
             return chave
     if t.startswith("retrabalho"):
         return "retrabalho"

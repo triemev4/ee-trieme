@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Registro de landing page da EE v1",
+  "title": "Registro da conferência da página existente na EE Pocket v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["versao", "modalidade_ee", "tipo", "status", "contrato"],
   "properties": {
     "versao": {"const": 1},
-    "modalidade_ee": {"enum": ["pocket", "normal"]},
-    "tipo": {"enum": ["conferencia", "briefing", "producao"]},
+    "modalidade_ee": {"const": "pocket"},
+    "tipo": {"const": "conferencia"},
     "status": {"enum": ["pendente", "concluida"]},
     "contrato": {"$ref": "#/$defs/texto"},
     "pagina": {"$ref": "#/$defs/pagina"},
@@ -18,21 +18,10 @@
     "cta": {"$ref": "#/$defs/texto"},
     "evidencia": {"$ref": "#/$defs/texto"},
     "primeira_correcao": {"$ref": "#/$defs/texto"},
-    "observacao": {"$ref": "#/$defs/observacao"},
-    "arquivo": {"$ref": "#/$defs/texto"},
-    "comprovante": {"$ref": "#/$defs/comprovante"}
+    "observacao": {"$ref": "#/$defs/observacao"}
   },
   "$defs": {
     "texto": {"type": "string", "pattern": "\\S"},
-    "comprovante": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["arquivo", "sha256"],
-      "properties": {
-        "arquivo": {"$ref": "#/$defs/texto"},
-        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
-      }
-    },
     "pagina": {
       "type": "object",
       "additionalProperties": false,
@@ -56,30 +45,9 @@
       }
     }
   },
-  "allOf": [
-    {
-      "if": {"properties": {"tipo": {"const": "conferencia"}}, "required": ["tipo"]},
-      "then": {
-        "if": {"properties": {"status": {"const": "concluida"}}, "required": ["status"]},
-        "then": {
-          "required": ["pagina", "data", "alcance", "oferta", "cta", "evidencia", "primeira_correcao", "observacao"]
-        },
-        "else": {"anyOf": [{"required": ["pagina"]}, {"required": ["limitacao"]}]}
-      }
-    },
-    {
-      "if": {
-        "properties": {"tipo": {"enum": ["briefing", "producao"]}, "status": {"const": "concluida"}},
-        "required": ["tipo", "status"]
-      },
-      "then": {"required": ["arquivo"]}
-    },
-    {
-      "if": {
-        "properties": {"modalidade_ee": {"const": "pocket"}, "tipo": {"const": "producao"}, "status": {"const": "concluida"}},
-        "required": ["modalidade_ee", "tipo", "status"]
-      },
-      "then": {"required": ["comprovante"]}
-    }
-  ]
+  "if": {"properties": {"status": {"const": "concluida"}}, "required": ["status"]},
+  "then": {
+    "required": ["pagina", "data", "alcance", "oferta", "cta", "evidencia", "primeira_correcao", "observacao"]
+  },
+  "else": {"anyOf": [{"required": ["pagina"]}, {"required": ["limitacao"]}]}
 }

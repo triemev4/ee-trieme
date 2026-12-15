@@ -28,7 +28,13 @@ CONCLUIDOS = {"aprovado", "inaplicavel", "pendencia-tratada"}
 PERGUNTA = "Qual é a modalidade desta EE: Pocket ou Normal?"
 MARCADOR = re.compile(r"<!-- estado-ee-pocket\n(.*?)\n-->",
                       re.DOTALL)
-FORMAS_LP = {"conferencia", "briefing", "fora-do-escopo", "producao"}
+FORMAS_LP = {"conferencia", "fora-do-escopo"}
+FORMAS_LP_ANTIGAS = {"briefing", "producao"}
+LP_DO_TIME_CRIATIVO = ("Landing page é feita pelo time criativo da agência; a Pocket só confere a página que o "
+                       "cliente já tem. Formas aceitas para lp: conferencia ou fora-do-escopo.")
+LP_FICHA_ANTIGA = ("A matriz desta ficha registra a LP como {forma}, forma que o plugin não atende mais: landing page "
+                   "é feita pelo time criativo da agência. Registre a matriz de novo com o comando contrato, usando lp "
+                   "conferencia ou fora-do-escopo, e informe resolucao se já houver revisões.")
 ROTAS = {
     "passagem-venda": "passagem-venda",
     "kick-off": KICKOFF,
@@ -67,16 +73,11 @@ CAMPOS = {
         "fonte_medida": "Onde verificar", "criterio_revisao": "Quando rever a prioridade",
     },
 }
-BRIEFING = {
-    "objetivo": "Objetivo", "publico": "Público", "oferta": "Oferta", "cta": "Ação principal",
-    "prova": "Prova", "objecao": "Objeção", "medicao": "Como acompanhar o resultado",
-    "criterio_aceite": "Critério de aceite da página",
-}
 OPCIONAIS = {
     "comite": "Comitê de compra", "pergunta": "Pergunta para verificar", "fonte_consultar": "Fonte a consultar",
     "condicao_lp": "Condição para ações dependentes da página", "limite": "Limite da evidência",
     "responsavel_leitura": "Responsável pela leitura do indicador", "periodo": "Período de medição",
-    "verba": "Condição de investimento", "marco": "Marco combinado", "briefing": "Briefing contratado",
+    "verba": "Condição de investimento", "marco": "Marco combinado",
 }
 CONFERENCIA = {
     "data": "Data da observação", "alcance": "Alcance", "oferta": "Oferta",
@@ -235,7 +236,7 @@ class Ficha:
                 if passo.startswith(prefixo):
                     return etapa
             return None
-        if not self.estado.get("contrato") or self.estado.get("divergencia"):
+        if not self.estado.get("contrato") or self.estado.get("divergencia") or self.forma_lp_antiga():
             return "passagem-venda"
         if not self.estado.get("kickoff"):
             return KICKOFF
@@ -250,6 +251,11 @@ class Ficha:
     def status_etapa(self, etapa):
         return self.etapas.get(etapa, {"status": "a-fazer", "revisao": None})
 
+    def forma_lp_antiga(self):
+        """Forma de LP gravada antes de a LP passar ao time criativo (briefing ou produção), ou None."""
+        forma = (self.estado.get("contrato") or {}).get("lp")
+        return forma if forma in FORMAS_LP_ANTIGAS else None
+
     def status(self):
         proxima = self.proxima_etapa()
         passo = primeiro_status(self.documento)
@@ -263,7 +269,7 @@ class Ficha:
             for etapa in ETAPAS:
                 item = self.status_etapa(etapa)
                 etapas[etapa] = {k: item[k] for k in ("status", "revisao", "arquivo", "revisar_motivo") if k in item}
-        return {
+        saida = {
             "cliente": self.nome, "modalidade_ee": self.modalidade,
             "formato": valor_cabecalho(self.documento, "formato"),
             "etapa": valor_cabecalho(self.documento, "etapa"),
@@ -272,6 +278,9 @@ class Ficha:
             "etapas": etapas,
             "divergencia": self.estado.get("divergencia"),
         }
+        if forma := self.forma_lp_antiga():
+            saida["orientacao"] = LP_FICHA_ANTIGA.format(forma=forma)
+        return saida
 
     def gravar(self):
         self.exigir_pocket()
@@ -445,6 +454,9 @@ def rota(ficha, comando):
         return {"acao": "confirmar-modalidade", "pergunta": PERGUNTA, **status}
     if ficha.modalidade == "normal":
         return {"acao": "normal", "etapa": comando, "modalidade_ee": "normal"}
+    if ficha.forma_lp_antiga():
+        return {"modalidade_ee": "pocket", "etapa": "passagem-venda", "acao": "registrar-matriz",
+                "orientacao": status["orientacao"], "proxima_etapa": status["proxima_etapa"]}
     etapa = comando if comando in ETAPAS_POCKET else ROTAS.get(comando, status["proxima_etapa"])
     if comando == "plano-final" and ficha.status_etapa(PLANO)["status"] in CONCLUIDOS:
         etapa = status["proxima_etapa"] or FINAL
@@ -465,6 +477,8 @@ def contrato(ficha, dados):
     campos(dados, ("modalidade_ee", "fonte", "lp", "data", "dono", "prazo"))
     data_iso(dados["data"])
     data_iso(dados["prazo"])
+    if dados["lp"] in FORMAS_LP_ANTIGAS:
+        raise ValueError(LP_DO_TIME_CRIATIVO)
     if dados["modalidade_ee"] not in {"normal", "pocket"} or dados["lp"] not in FORMAS_LP:
         raise ValueError("Informe a modalidade contratual e a modalidade de LP da matriz.")
     if type(dados.get("docx")) is not bool:
@@ -482,12 +496,8 @@ def contrato(ficha, dados):
         raise ValueError("Use um nome único por linha da matriz contratual.")
     dados = {**dados, "itens": linhas}
     anterior = ficha.estado.get("contrato")
-    if dados["modalidade_ee"] != ficha.modalidade or (
-        dados["lp"] == "producao" and not str(dados.get("resolucao", "")).strip()
-    ):
-        motivo = ("Modalidade escolhida diverge do contrato." if dados["modalidade_ee"] != ficha.modalidade
-                  else "Pedido de produção de LP precisa de instrumento que resolva o escopo.")
-        ficha.estado["divergencia"] = {**dados, "motivo": motivo}
+    if dados["modalidade_ee"] != ficha.modalidade:
+        ficha.estado["divergencia"] = {**dados, "motivo": "Modalidade escolhida diverge do contrato."}
         ficha.gravar()
         return {"acao": "consultar-closer", **ficha.status()}
     diferenca = anterior and any(dados[c] != anterior[c] for c in ("lp", "docx", "itens"))
@@ -506,7 +516,7 @@ def contrato(ficha, dados):
     matriz = [
         f"Origem: {dados['fonte']} · conferido em {data_exibida(dados['data'])}.",
         f"Forma de LP: {dados['lp']} · DOCX do resumo: {'contratado' if dados['docx'] else 'fora da matriz'}.",
-        "", "| Item do contrato | Marco do contrato | Etapa da EE | Peça ou briefing | Responsável | Revisor | Data-limite | Status |",
+        "", "| Item do contrato | Marco do contrato | Etapa da EE | Peça | Responsável | Revisor | Data-limite | Status |",
         "|---|---|---|---|---|---|---|---|",
     ]
     if not anterior or diferenca:
@@ -543,11 +553,13 @@ def contrato_ativo(ficha):
     contrato = ficha.estado.get("contrato")
     if not contrato or ficha.estado.get("divergencia"):
         raise ValueError("Conclua a passagem da venda e resolva o escopo com o closer.")
+    if forma := ficha.forma_lp_antiga():
+        raise ValueError(LP_FICHA_ANTIGA.format(forma=forma))
     return contrato
 
 
 def verificar_predecessoras(ficha, etapa):
-    contrato = contrato_ativo(ficha)
+    contrato_ativo(ficha)
     if not ficha.estado.get("kickoff"):
         raise ValueError("Registre a abertura Pocket na ficha.")
     for anterior in ETAPAS[:ETAPAS.index(etapa)]:
@@ -561,8 +573,6 @@ def verificar_predecessoras(ficha, etapa):
             if sha256(arquivo) != aceite["hash"]:
                 raise ValueError(f"A revisão aceita de {anterior} mudou ou está ausente.")
             verificar_evidencias(ficha, aceite.get("evidencias", {}))
-            if anterior == LP and contrato["lp"] == "producao" and status["status"] == "aprovado":
-                verificar_registro_lp(ficha, objeto(arquivo)["registro_lp"])
 
 
 def caminho_revisao(ficha, etapa, revisao):
@@ -637,22 +647,10 @@ def verificar_registro_lp(ficha, registro):
         raise ValueError("Registro de LP inválido: " + " | ".join(erros))
 
 
-def validar_lp(ficha, dados, revisao):
+def validar_lp(ficha, dados):
     contrato = contrato_ativo(ficha)
     tipo = contrato["lp"]
     registro = dados.get("registro_lp")
-    if tipo == "briefing" and registro is None:
-        campos(dados["cliente"], BRIEFING)
-        if dados["cliente"]["oferta"] != oferta_aprovada(ficha):
-            raise ValueError("Use a mesma oferta da revisão aprovada.")
-        briefing = ficha.fonte / LP / f"briefing-r{revisao:03}.html"
-        salvar_texto(briefing, render_html(
-            ficha.nome, "Briefing de Landing Page", [("Briefing contratado", dados["cliente"], BRIEFING)]
-        ))
-        registro = {
-            "versao": 1, "modalidade_ee": "pocket", "tipo": "briefing", "status": "concluida",
-            "contrato": contrato["fonte"], "arquivo": briefing.relative_to(ficha.projeto).as_posix(),
-        }
     if not isinstance(registro, dict) or registro.get("tipo") != tipo or registro.get("modalidade_ee") != "pocket":
         raise ValueError("Use um registro de LP Pocket correspondente à peça na matriz.")
     if registro.get("contrato") != contrato["fonte"]:
@@ -660,12 +658,8 @@ def validar_lp(ficha, dados, revisao):
     verificar_registro_lp(ficha, registro)
     if tipo == "conferencia" and registro["status"] == "concluida" and registro["oferta"] != oferta_aprovada(ficha):
         raise ValueError("Use a mesma oferta da revisão aprovada.")
-    peca = registro.get("arquivo")
     captura = registro.get("pagina", {}).get("captura")
-    evidencias = {p: sha256(evidencia_local(ficha, p)) for p in (peca, captura) if p}
-    if tipo == "producao" and registro["status"] == "concluida":
-        prova = registro["comprovante"]
-        evidencias[prova["arquivo"]] = prova["sha256"]
+    evidencias = {captura: sha256(evidencia_local(ficha, captura))} if captura else {}
     return registro, evidencias
 
 
@@ -685,7 +679,7 @@ def validar(ficha, etapa, revisao):
             campos(dados["cliente"], ("condicao_lp",))
     elif etapa == LP:
         verificar_evidencias(ficha, aceite.get("evidencias", {}) if aceite.get("revisao") == revisao else {})
-        registro, evidencias = validar_lp(ficha, dados, revisao)
+        registro, evidencias = validar_lp(ficha, dados)
     else:
         erros, _ = verificar_resumo(caminho_resumo(ficha), ficha.caminho)
         if erros:
@@ -708,10 +702,6 @@ def campos_publicos(etapa, dados, item):
         return cliente_publico(dados["cliente"], CAMPOS[etapa] | OPCIONAIS)
     if etapa == LP and item.get("validacao", {}).get("registro_lp"):
         registro = item["validacao"]["registro_lp"]
-        if registro["tipo"] == "briefing":
-            return {"briefing": dados["cliente"].get("objetivo", "Briefing aceito como peça separada.")}
-        if registro["tipo"] == "producao":
-            return {"briefing": "Página contratada revisada como peça separada."}
         publico = cliente_publico(registro, CONFERENCIA)
         pagina = registro.get("pagina", {})
         publico.update(cliente_publico(pagina, {"url", "captura", "revisao"}))
@@ -747,28 +737,16 @@ def aprovar(ficha, etapa, revisao, por, data, pendencia=None):
         validar_pendencia(ficha, pendencia)
     elif not validacao["aprovavel"]:
         raise ValueError("O registro pendente ainda não tem evidência para aceite da peça.")
-    registro_lp = validacao.get("registro_lp", {})
-    if etapa == LP and registro_lp.get("tipo") == "producao" and registro_lp["status"] == "concluida":
-        verificar_registro_lp(ficha, dados["registro_lp"])
     antigo = item.get("aceite")
     if antigo and antigo["revisao"] == revisao:
         verificar_evidencias(ficha, antigo.get("evidencias", {}))
         return ficha.status()
     evidencias = dict(validacao.get("evidencias", {}))
     verificar_evidencias(ficha, evidencias)
-    if registro_lp.get("arquivo"):
-        peca = evidencia_local(ficha, registro_lp["arquivo"])
-        if registro_lp["tipo"] == "briefing" and peca.parent == ficha.fonte / LP:
-            destino = ficha.entregaveis / f"Briefing LP Pocket - {ficha.caminho.stem}.html"
-            copiar_arquivo(peca, destino)
-            evidencias[destino.relative_to(ficha.projeto).as_posix()] = evidencias[registro_lp["arquivo"]]
-            peca = destino
     atual = campos_publicos(etapa, dados, item)
     aceite = {"revisao": revisao, "por": por, "data": data, "hash": validacao["hash"], "cliente": atual}
     if evidencias:
         aceite["evidencias"] = evidencias
-    if registro_lp.get("arquivo"):
-        aceite["peca"] = peca.relative_to(ficha.projeto).as_posix()
     if pendencia:
         aceite["pendencia"] = pendencia
     item.setdefault("historico", []).append(aceite)
@@ -871,7 +849,6 @@ def consolidar(ficha, consultor="", cargo=""):
     publicas = []
     rotulos_lp = CONFERENCIA | OBSERVACAO | {
         "url": "Página observada", "captura": "Captura observada", "revisao": "Revisão da página",
-        "briefing": "Peça contratada",
     }
     for etapa in ETAPAS[:-1]:
         item = ficha.status_etapa(etapa)
@@ -1071,16 +1048,11 @@ def vincular_envio(ficha, linha, nome_arquivo):
     elif papel == "resumo-html" or "resumo executivo" in nome_item or linha.get("etapa") == FINAL:
         esperados = [resumo]
     elif papel == "lp" or linha.get("etapa") == LP:
-        etapa_lp = ficha.status_etapa(LP)
-        peca = etapa_lp.get("aceite", {}).get("peca")
         esperados = []
-        if etapa_lp["status"] == "aprovado":
-            if peca:
-                esperados.append(evidencia_local(ficha, peca))
-            elif ficha.estado["contrato"]["lp"] == "conferencia":
-                esperados.append(resumo)
-                if ficha.estado["contrato"]["docx"]:
-                    esperados.append(resumo.with_suffix(".docx"))
+        if ficha.status_etapa(LP)["status"] == "aprovado" and ficha.estado["contrato"]["lp"] == "conferencia":
+            esperados.append(resumo)
+            if ficha.estado["contrato"]["docx"]:
+                esperados.append(resumo.with_suffix(".docx"))
     else:
         return
     hash_envio = sha256(evidencia_local(ficha, nome_arquivo))

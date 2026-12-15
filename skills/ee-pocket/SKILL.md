@@ -1,6 +1,6 @@
 ---
 name: ee-pocket
-description: Retome a etapa vigente em clientes da EE Pocket. Prepare e revise pesquisa, oferta, LP contratada, plano de acompanhamento ou resumo executivo.
+description: Retome a etapa vigente em clientes da EE Pocket. Prepare e revise pesquisa, oferta, conferência da página existente, plano de acompanhamento ou resumo executivo.
 argument-hint: "[Nome do cliente]"
 model: sonnet
 ---
@@ -21,14 +21,14 @@ Para seguir, leia o arquivo da etapa retornada e os insumos novos pertinentes. C
 | `passagem-venda`, `pocket-kickoff` | [Passagem da venda e abertura](references/abertura.md) |
 | `pocket-mercado` | [Pesquisa de mercado](references/mercado.md) |
 | `pocket-oferta` | [Oferta e posicionamento](references/oferta.md) |
-| `pocket-lp` | [Landing page](references/landing-page.md) |
+| `pocket-lp` | [Conferência da página existente](references/landing-page.md) |
 | `pocket-acompanhamento` | [Plano de acompanhamento](references/acompanhamento.md) |
 | `pocket-final`, `pocket-encerramento` | [Resumo e encerramento](references/final.md) |
 
 ## Preparar a etapa
 
 1. Organize o trabalho em JSON. `cliente` contém os campos comunicáveis da referência da etapa. `interno` guarda roteiro, checklist, perguntas e bastidores. Salve o arquivo de entrada no projeto ou em `EE/.claude/tmp/`. Ao registrar, o script copia a entrada para `Pocket/_fonte/<etapa>/rNNN.json` e registra a revisão na ficha. A área comum de Insumos conserva as fontes originais.
-2. Durante a produção, confira os fatos, o alcance da evidência e o que faria mudar a decisão. Guarde limites e perguntas junto às respectivas hipóteses e torne explícito o próximo passo que cabe nas capacidades do cliente.
+2. Durante o preparo, confira os fatos, o alcance da evidência e o que faria mudar a decisão. Guarde limites e perguntas junto às respectivas hipóteses e torne explícito o próximo passo que cabe nas capacidades do cliente.
 3. Execute `validar` para conferir os campos da revisão corrente. Mostre o rascunho e a evidência ao consultor para revisão. Após o aceite explícito da revisão, execute `aprovar`. Se houver correção, registre outra revisão e apresente de novo.
 
 ```text

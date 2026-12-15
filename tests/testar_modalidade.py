@@ -56,8 +56,8 @@ class Modalidades(unittest.TestCase):
             **extras,
         }))
 
-    def iniciar_pocket(self, lp="fora-do-escopo", docx=False, **contrato):
-        ficha = self.cadastrar("pocket", "Oficina Nuvem")
+    def iniciar_pocket(self, lp="fora-do-escopo", docx=False, nome="Oficina Nuvem", **contrato):
+        ficha = self.cadastrar("pocket", nome)
         self.contrato(ficha, lp, docx, **contrato)
         self.cli("kickoff", ficha, self.json_entrada({
             "data": DATA, "fonte": "Kickoff fictício, 02:30", "formato": "Inside Sales",
@@ -158,7 +158,7 @@ class Modalidades(unittest.TestCase):
     def test_comando_direto_rota_pocket_sem_gerar_pastas_da_normal(self):
         ficha = self.iniciar_pocket()
         for comando, fase in {
-            "/ee-trieme:landing-page": LP, "diagnostico-marketing": OFERTA, "plano-final": PLANO,
+            "landing-page": LP, "/ee-trieme:pocket-lp": LP, "diagnostico-marketing": OFERTA, "plano-final": PLANO,
             "diagnostico-comercial": PLANO, "mesa-cliente": MERCADO, "ensaio-cliente": MERCADO,
             "kick-off": "pocket-kickoff", "pesquisa-mercado": MERCADO, "encerramento": "pocket-encerramento",
         }.items():
@@ -169,14 +169,59 @@ class Modalidades(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in ficha.parent.glob("[1-5].*")), [])
         self.assertEqual(list((ficha.parent / "Pocket" / "Entregaveis").iterdir()), [])
 
-    def test_contrato_divergente_devolve_ao_closer_sem_habilitar_producao(self):
+    def test_contrato_divergente_devolve_ao_closer(self):
         ficha = self.cadastrar("pocket", "Oficina Nuvem")
-        self.assertEqual(self.contrato(ficha, modalidade="normal", lp="producao")["acao"], "consultar-closer")
+        self.assertEqual(self.contrato(ficha, modalidade="normal", lp="conferencia")["acao"], "consultar-closer")
         self.assertEqual(self.cli("status", ficha)["proxima_etapa"], "passagem-venda")
         self.assertIn("Closer", ficha.read_text(encoding="utf-8"))
-        self.assertEqual(self.contrato(ficha, lp="producao")["acao"], "consultar-closer")
-        saida = self.contrato(ficha, lp="producao", resolucao="Aditivo fictício de 30/11, linha 2")
+        saida = self.contrato(ficha, lp="conferencia")
         self.assertEqual(saida["proxima_etapa"], "pocket-kickoff")
+
+    def test_matriz_recusa_briefing_e_producao_de_lp(self):
+        ficha = self.cadastrar("pocket", "Oficina Nuvem")
+        for forma in ("briefing", "producao"):
+            with self.subTest(forma=forma):
+                antes = ficha.read_text(encoding="utf-8")
+                saida = self.cli("contrato", ficha, self.json_entrada({
+                    "modalidade_ee": "pocket", "fonte": "Contrato fictício assinado, cláusula 2",
+                    "lp": forma, "docx": False, "data": DATA, "dono": "Closer", "prazo": "2026-12-01",
+                    "itens": ["Resumo executivo"], "resolucao": "Aditivo fictício de 30/11, linha 2",
+                }), codigo=1)
+                self.assertEqual(len(saida["erros"]), 1)
+                self.assertIn("time criativo", saida["erros"][0])
+                self.assertIn("conferencia ou fora-do-escopo", saida["erros"][0])
+                self.assertEqual(ficha.read_text(encoding="utf-8"), antes)
+
+    def test_ficha_antiga_com_briefing_ou_producao_recebe_orientacao(self):
+        for forma in ("briefing", "producao"):
+            with self.subTest(forma=forma):
+                ficha = self.iniciar_pocket("conferencia", nome=f"Oficina {forma.title()}")
+                self.mercado_oferta(ficha)
+                self.aprovar(ficha, OFERTA)
+                documento = ficha.read_text(encoding="utf-8")
+                self.assertIn('"lp": "conferencia"', documento)
+                ficha.write_text(documento.replace('"lp": "conferencia"', f'"lp": "{forma}"'), encoding="utf-8")
+                status = self.cli("status", ficha)
+                self.assertEqual(status["proxima_etapa"], "passagem-venda")
+                self.assertIn("time criativo", status["orientacao"])
+                rota = self.cli("rota", ficha, "landing-page")
+                self.assertEqual(rota["acao"], "registrar-matriz")
+                self.assertIn("comando contrato", rota["orientacao"])
+                for comando in (("revisar", ficha, LP, self.json_entrada({"cliente": {}})),
+                                ("validar", ficha, OFERTA, 1), ("consolidar", ficha)):
+                    saida = self.cli(*comando, codigo=1)
+                    self.assertIn("time criativo", saida["erros"][0])
+                self.contrato(ficha, "conferencia", resolucao="Aditivo fictício: conferência da página existente")
+                self.assertEqual(self.cli("status", ficha)["proxima_etapa"], LP)
+                self.assertNotIn("orientacao", self.cli("status", ficha))
+
+    def test_guia_pocket_so_confere_a_pagina_existente(self):
+        pasta = RAIZ / "skills/ee-pocket"
+        for arquivo in [pasta / "SKILL.md", *sorted((pasta / "references").glob("*.md"))]:
+            texto = arquivo.read_text(encoding="utf-8").casefold()
+            with self.subTest(arquivo=arquivo.name):
+                for proibido in ("briefing", "produção", "producao", "protótipo", "landing-page/skill.md"):
+                    self.assertNotIn(proibido, texto)
 
     def test_plano_final_reabre_para_consolidar_depois_do_acompanhamento(self):
         ficha = self.iniciar_pocket()
@@ -232,91 +277,6 @@ class Modalidades(unittest.TestCase):
         self.revisar(ficha, LP, {}, registro_lp=registro)
         self.aprovar(ficha, LP, 2)
         self.assertEqual(self.cli("status", ficha)["etapas"][LP]["status"], "aprovado")
-
-    def test_briefing_contratado_tem_peca_e_aceite_proprios(self):
-        ficha = self.iniciar_pocket("briefing")
-        self.mercado_oferta(ficha)
-        self.aprovar(ficha, OFERTA)
-        self.revisar(ficha, LP, {
-            "objetivo": "Receber pedidos qualificados", "publico": "Oficinas independentes",
-            "oferta": "Reposição em 48 horas", "cta": "Pedir orçamento", "prova": "Lista de estoque",
-            "objecao": "Disponibilidade real", "medicao": "Pedidos com identificação da oferta",
-            "criterio_aceite": "Comprador consegue identificar preço sob consulta e pedir orçamento",
-        })
-        saida = self.aprovar(ficha, LP)
-        arquivo = ficha.parent / "Pocket/Entregaveis/Briefing LP Pocket - Oficina Nuvem.html"
-        self.assertIn("Pedir orçamento", arquivo.read_text(encoding="utf-8"))
-        self.assertIn("Comprador consegue", arquivo.read_text(encoding="utf-8"))
-        self.assertEqual(saida["etapas"][LP]["status"], "aprovado")
-        self.plano(ficha)
-        self.aprovar(ficha, PLANO)
-        arquivo.write_text("<p>Peça editada sem aceite</p>", encoding="utf-8")
-        self.cli("consolidar", ficha, codigo=1)
-
-    def preparar_producao_lp(self):
-        ficha = self.iniciar_pocket("producao", resolucao="Aditivo fictício de 30/11, linha 2")
-        self.mercado_oferta(ficha)
-        self.aprovar(ficha, OFERTA)
-        entrega = ficha.parent / "Pocket/Entregaveis"
-        html = entrega / "landing-page-oficina.html"
-        html.write_text(
-            '<html lang="pt-BR"><head><meta name="viewport" content="width=device-width">'
-            '<link rel="stylesheet" href="pagina.css"></head><body>'
-            '<h1>Reposição em 48 horas</h1><a href="#orcamento">Pedir orçamento</a>'
-            '<section id="orcamento">Consulte a disponibilidade</section></body></html>', encoding="utf-8",
-        )
-        css = entrega / "pagina.css"
-        css.write_text("body { color: #111; }", encoding="utf-8")
-        registro = {
-            "versao": 1, "modalidade_ee": "pocket", "tipo": "producao", "status": "concluida",
-            "contrato": "Contrato fictício assinado, cláusula 2",
-            "arquivo": html.relative_to(ficha.parent).as_posix(),
-        }
-        return ficha, html, css, registro
-
-    def gerar_comprovante_lp(self, ficha, html):
-        copy = self.json_entrada({
-            "versao": 1, "cta": {"texto": "Pedir orçamento", "destino": "#orcamento"},
-            "textos": [{"id": "oferta", "texto": "Reposição em 48 horas"}],
-        })
-        comprovante = ficha.parent / "Pocket/_fonte/conferencia.json"
-        copy_local = comprovante.with_name("copy.json")
-        copy_local.write_bytes(copy.read_bytes())
-        resultado = subprocess.run(
-            [sys.executable, "-B", str(RAIZ / "scripts/conferir_landing_page.py"), "verificar", str(html),
-             "--copy", str(copy_local), "--comprovante", str(comprovante)],
-            capture_output=True, text=True, encoding="utf-8", check=False,
-        )
-        self.assertEqual(resultado.returncode, 0, resultado.stdout + resultado.stderr)
-        return {"arquivo": comprovante.relative_to(ficha.parent).as_posix(),
-                "sha256": json.loads(resultado.stdout)["comprovante_sha256"]}
-
-    def test_producao_pocket_exige_comprovante_da_peca_registrada(self):
-        ficha, html, _, registro = self.preparar_producao_lp()
-        self.revisar(ficha, LP, {}, registro_lp=registro)
-        self.cli("validar", ficha, LP, 1, codigo=1)
-        outra_peca = html.with_name("outra-revisao.html")
-        outra_peca.write_bytes(html.read_bytes())
-        registro["comprovante"] = self.gerar_comprovante_lp(ficha, outra_peca)
-        self.revisar(ficha, LP, {}, registro_lp=registro)
-        self.cli("validar", ficha, LP, 2, codigo=1)
-
-    def test_producao_pocket_reconfere_recurso_da_lp_no_aceite_e_na_consolidacao(self):
-        ficha, html, css, registro = self.preparar_producao_lp()
-        registro["comprovante"] = self.gerar_comprovante_lp(ficha, html)
-        self.revisar(ficha, LP, {}, registro_lp=registro)
-        self.cli("validar", ficha, LP, 1)
-        css_original = css.read_bytes()
-        css.write_text("body { color: #333; }", encoding="utf-8")
-        self.cli("aprovar", ficha, LP, 1, "--por", "Consultor fictício", "--data", DATA, codigo=1)
-        css.write_bytes(css_original)
-        self.aprovar(ficha, LP)
-        self.plano(ficha)
-        self.aprovar(ficha, PLANO)
-        css.write_text("body { color: #333; }", encoding="utf-8")
-        self.cli("consolidar", ficha, codigo=1)
-        css.write_bytes(css_original)
-        self.cli("consolidar", ficha)
 
     def test_consolidacao_recupera_falha_e_exclui_roteiro_do_html_e_docx(self):
         ficha = self.iniciar_pocket(docx=True)
