@@ -20,12 +20,15 @@ da fonte. A lista "conferir à mão" no fim diz o que fazer: número que não ap
 sai do deck ou a fonte é trocada. Número que a tela cita da fala do cliente ou da ficha não
 está em página pública: confira na ficha e deixe o motivo registrado.
 Sites que bloqueiam robôs (403) precisam de conferência manual ou de fonte oficial equivalente.
+Redes sociais que recusam acesso automático (HOSTS_SEM_ACESSO_AUTOMATICO, com HTTP 400, 401, 403 ou 429, como a
+Biblioteca de Anúncios da Meta) não reprovam: o link vira aviso, para abrir no navegador e registrar a data.
 """
 import sys
 sys.dont_write_bytecode = True
-import argparse, io, json, re, ssl, urllib.request
+import argparse, io, json, re, ssl, urllib.error, urllib.request
 from html import unescape
 from pathlib import Path
+from urllib.parse import urlsplit
 
 for fluxo in (sys.stdout, sys.stderr):
     try:
@@ -37,6 +40,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 CTX = ssl.create_default_context(); CTX.check_hostname = False; CTX.verify_mode = ssl.CERT_NONE
 # números com milhar ou decimal (1.200, 12,5) e percentuais inteiros (40%)
 NUMERO = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+,\d+|\d+\s?%"
+# Redes que abrem no navegador mas recusam robô (a Biblioteca de Anúncios da Meta devolve 400). Vale para subdomínios.
+HOSTS_SEM_ACESSO_AUTOMATICO = ("facebook.com", "instagram.com", "linkedin.com")
+CODIGOS_DE_RECUSA = (400, 401, 403, 429)
+
+
+def recusa_acesso_automatico(url, codigo):
+    """True quando o host é de HOSTS_SEM_ACESSO_AUTOMATICO e a resposta é uma recusa (400, 401, 403 ou 429).
+    404 e 5xx nesses hosts, e qualquer código em outro host, continuam sendo link que não abre."""
+    host = (urlsplit(url).hostname or "").lower()
+    return codigo in CODIGOS_DE_RECUSA and any(host == h or host.endswith("." + h) for h in HOSTS_SEM_ACESSO_AUTOMATICO)
 
 
 def baixar(url):
@@ -186,7 +199,7 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False, numeros_f
             motivo = f"acervo congelado ausente ou ilegível: {e}"
             print("ERRO " + motivo)
             return {"status": "nao_realizada", "erros": [motivo], "avisos": limitacoes, "modo": fontes}
-    paginas, brutos, falhas, registros_api = {}, {}, {}, set()
+    paginas, brutos, falhas, registros_api, a_navegador = {}, {}, {}, set(), {}
     for u in dict.fromkeys(u for t in telas for u in t["links"]):
         reg = next((r for r in indice if isinstance(r, dict) and r.get("url")
                     and CF.mesma_url(r["url"], u) and r.get("status") == "ok"), None)
@@ -217,6 +230,10 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False, numeros_f
                 registros_api.add(u)
         except Exception as e:
             paginas.pop(u, None)
+            if isinstance(e, urllib.error.HTTPError) and recusa_acesso_automatico(u, e.code):
+                a_navegador[u] = f"HTTP {e.code}"
+                print(f"NO NAVEGADOR (o site recusa acesso automático, {a_navegador[u]})  {u[:110]}")
+                continue
             falhas[u] = f"{type(e).__name__} {str(e)[:50]}"
             print(f"NÃO ABRE ({falhas[u]})  {u[:110]}")
 
@@ -224,6 +241,12 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False, numeros_f
     for u, motivo in falhas.items():
         quem = "; ".join(t["tela"][:30] for t in telas if u in t["links"])
         a_mao.append(f"link não abre ({motivo}): {u}\n      telas: {quem}\n      trocar por fonte oficial equivalente ou conferir no navegador")
+    # Link que o site recusa a robô não reprova: abrir no navegador e registrar a data da conferência.
+    avisos_navegador = []
+    for u, motivo in a_navegador.items():
+        quem = "; ".join(t["tela"][:30] for t in telas if u in t["links"])
+        avisos_navegador.append(f"link recusa acesso automático ({motivo}): {u}\n      telas: {quem}\n"
+                                "      abrir no navegador e registrar a data da conferência")
 
     avisos_trecho = []
     if buscas_coleta:
@@ -262,7 +285,11 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False, numeros_f
             if not abertas:
                 if numeros:
                     nomes = ', '.join(n for _, n in numeros[:8])
-                    a_mao.append(f"tela '{t['tela'][:40]}': nenhuma fonte abriu, números sem conferência: {nomes}")
+                    if all(u in a_navegador for u in t["links"]):
+                        avisos_navegador.append(f"tela '{t['tela'][:40]}': a fonte só abre no navegador, números sem conferência automática: "
+                                                f"{nomes}\n      abrir no navegador, conferir e registrar a data da conferência")
+                    else:
+                        a_mao.append(f"tela '{t['tela'][:40]}': nenhuma fonte abriu, números sem conferência: {nomes}")
                 continue
             texto = " | ".join(paginas[url] if url not in registros_api else
                                " | ".join(CF.valor_api_com_unidade(m) for m in CF.OBSERVACAO_API.finditer(paginas[url]))
@@ -280,15 +307,20 @@ def conferir(arquivo, fontes="online", coleta=None, sem_numeros=False, numeros_f
                     avisos_numeros.append(aviso)
 
     n_links = len(dict.fromkeys(u for t in telas for u in t["links"]))
-    print(f"\n{n_links} links · {len(paginas)} abrem · {len(falhas)} não abrem")
+    print(f"\n{n_links} links · {len(paginas)} abrem · {len(falhas)} não abrem"
+          + (f" · {len(a_navegador)} só abrem no navegador" if a_navegador else ""))
     if a_mao:
         print("\nConferir à mão:")
         for x in a_mao:
             print("  -", x)
     else:
         print("Tudo conferido no texto salvo." if fontes == "congeladas" else "Tudo conferido.")
+    if avisos_navegador:
+        print("\nAbrir no navegador (não reprova):")
+        for x in avisos_navegador:
+            print("  -", x)
     return {"status": "reprovada" if a_mao else "aprovada", "erros": a_mao,
-            "avisos": limitacoes + avisos_trecho + avisos_numeros, "modo": fontes, "links": n_links}
+            "avisos": limitacoes + avisos_trecho + avisos_numeros + avisos_navegador, "modo": fontes, "links": n_links}
 
 
 def main():
