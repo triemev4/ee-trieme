@@ -9,13 +9,13 @@ as contas marcadas com "caminho": "recorte", que o calcular.py leva a Números-f
 import sys
 sys.dont_write_bytecode = True
 import argparse
-from decimal import ROUND_FLOOR
+from decimal import ROUND_FLOOR, Decimal, localcontext
 import json
 from pathlib import Path
 import re
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from calcular import ORIGEM_FICHA, ORIGEM_PREMISSA, ErroConta, Ficha, _un, avaliar_u, formatar, parse_valor
+from calcular import FUNCOES, ORIGEM_FICHA, ORIGEM_PREMISSA, ErroConta, Ficha, _un, avaliar_u, formatar, parse_valor
 from dados_publicos import gravar_json
 
 ORDEM = ('direto', 'compradores', 'demanda')
@@ -23,11 +23,16 @@ TIPOS = ORDEM + ('oferta',)
 PAPEIS = ('principal', 'conferencia', 'teto')
 COBRE_MERCADO = 'dinheiro.mercado_comparacao'
 COBRE_RECORTE = 'dinheiro.mercado_recorte'
+COBRE_CRESCIMENTO = 'dinheiro.crescimento'
+COBRE_POR_REGIAO = 'dinheiro.por_regiao'
 CAMINHO = 'recorte'
 PREFIXO = 'Recorte do mercado · '
 USADO_EM = 'S2 · recorte do mercado'
 ID_PREMISSA = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
-FUNCOES = {'min', 'max', 'round', 'ceil', 'soma'}
+REGRA_6 = 'regra 6 (curva de vários anos)'
+REGRA_7 = 'regra 7 (recorte por parte)'
+MAXIMO_PARTES = 8
+PONTOS_PARA_CRESCIMENTO = 3
 
 
 def _texto(valor):
@@ -46,7 +51,112 @@ def ler_json(caminho, padrao):
 def caminhos(semana):
     fonte = Path(semana) / '_fonte'
     return {'recorte': fonte / 'recorte-mercado.json', 'dados': fonte / 'dados-pesquisa.json',
-            'contas': fonte / 'contas.json', 'resultado': fonte / 'recorte-mercado.resultado.json'}
+            'contas': fonte / 'contas.json', 'resultado': fonte / 'recorte-mercado.resultado.json',
+            'plano': fonte / 'plano-pesquisa.json'}
+
+
+def ano_do_periodo(periodo):
+    achado = re.search(r'(?<!\d)(\d{4})(?!\d)', str(periodo))
+    return int(achado.group(1)) if achado else None
+
+
+def partes_da_base(base):
+    """(id, rótulo) de cada linha do numerador, ou None quando nenhuma linha traz rótulo."""
+    numerador = base.get('numerador') if isinstance(base, dict) else None
+    if not isinstance(numerador, list) or not any(isinstance(i, dict) and 'rotulo' in i for i in numerador):
+        return None
+    return [(i.get('id'), i.get('rotulo')) if isinstance(i, dict) else (i, None) for i in numerador]
+
+
+def trecho_da_curva(serie):
+    """O trecho sem quebra com mais pontos; no empate, o mais recente."""
+    quebras = {str(q.get('depois_de', '')).strip() for q in serie.get('quebras') or [] if isinstance(q, dict)}
+    trechos, atual = [], []
+    for ponto in serie['pontos']:
+        atual.append(ponto)
+        if str(ponto['periodo']).strip() in quebras:
+            trechos.append(atual)
+            atual = []
+    if atual:
+        trechos.append(atual)
+    return max(reversed(trechos), key=len)
+
+
+def conferir_curvas(series, linha_valida, erros, avisos):
+    if not isinstance(series, list):
+        erros.append(f'{REGRA_6}: series precisa ser uma lista de curvas')
+        return
+    nomes = set()
+    for serie in series:
+        ident = serie.get('id') if isinstance(serie, dict) else None
+        if not _texto(ident) or ident.strip() in nomes:
+            erros.append(f'{REGRA_6}: cada curva precisa de um id único; {ident!r} falta ou repete')
+            continue
+        nomes.add(ident.strip())
+        onde = f'{REGRA_6} · curva {ident.strip()}'
+        pontos = serie.get('pontos')
+        if (not isinstance(pontos, list) or not pontos
+                or any(not isinstance(p, dict) or not _texto(p.get('periodo')) or not isinstance(p.get('ids'), list)
+                       or not p['ids'] for p in pontos)):
+            erros.append(f'{onde}: cada ponto precisa de periodo e de uma lista de ids')
+            continue
+        antes = len(erros)
+        primeira, primeiro_ponto, ultimo_ano, periodos = None, pontos[0], None, []
+        for ponto in pontos:
+            periodo = ponto['periodo'].strip()
+            periodos.append(periodo)
+            for ident_linha in ponto['ids']:
+                linha = linha_valida(ident_linha, f'{onde}, ponto {periodo}')
+                if linha is None:
+                    continue
+                if primeira is None:
+                    primeira = linha
+                elif _un(linha.get('unidade')) != _un(primeira.get('unidade')):
+                    erros.append(f"{onde}: {ident_linha} está na unidade {linha.get('unidade')!r}, e {primeira['id']} "
+                                 f"em {primeira.get('unidade')!r}; os pontos precisam da mesma unidade")
+            if len(ponto['ids']) != len(primeiro_ponto['ids']):
+                erros.append(f"{onde}: o ponto {periodo} soma {len(ponto['ids'])} parcelas, e o ponto "
+                             f"{primeiro_ponto['periodo'].strip()} soma {len(primeiro_ponto['ids'])}; "
+                             'todos os pontos somam a mesma quantidade de parcelas')
+            ano = ano_do_periodo(periodo)
+            if ano is None:
+                erros.append(f'{onde}: o período {periodo} não traz o ano; a curva se ordena pelo ano')
+            elif ultimo_ano is not None and ano <= ultimo_ano:
+                erros.append(f'{onde}: o período {periodo} está repetido ou fora de ordem; os pontos vão do mais '
+                             'antigo ao mais recente, um por ano')
+            ultimo_ano = max(ultimo_ano or 0, ano or 0)
+        quebras = serie.get('quebras') or []
+        if not isinstance(quebras, list):
+            erros.append(f'{onde}: quebras precisa ser uma lista')
+            quebras = []
+        for quebra in quebras:
+            depois = str(quebra.get('depois_de', '')).strip() if isinstance(quebra, dict) else ''
+            if depois not in periodos:
+                erros.append(f"{onde}: a quebra depois de {depois or '(vazio)'} não é período da curva")
+            elif not _texto(quebra.get('motivo')):
+                erros.append(f'{onde}: a quebra depois de {depois} está sem motivo')
+        if len(erros) == antes and len(trecho_da_curva(serie)) < PONTOS_PARA_CRESCIMENTO:
+            avisos.append(f'{onde}: nenhum trecho sem quebra tem três pontos; a curva não gera crescimento')
+
+
+def conferir_partes(base, erros, avisos):
+    partes = partes_da_base(base)
+    if partes is None:
+        return
+    nome = nome_da_base(base)
+    if len(partes) > MAXIMO_PARTES:
+        erros.append(f'{REGRA_7} · {nome}: há {len(partes)} partes; o recorte por parte aceita até oito')
+    for ident, rotulo in partes:
+        if not _texto(rotulo):
+            erros.append(f'{REGRA_7} · {nome}: {ident} está sem rótulo; dê um rótulo a cada linha do numerador')
+    rotulos = [r.strip() for _, r in partes if _texto(r)]
+    for rotulo in dict.fromkeys(r for r in rotulos if rotulos.count(r) > 1):
+        erros.append(f'{REGRA_7} · {nome}: o rótulo {rotulo} está repetido')
+    ids = [i for i, _ in partes]
+    for ident in dict.fromkeys(i for i in ids if ids.count(i) > 1):
+        erros.append(f'{REGRA_7} · {nome}: {ident} aparece mais de uma vez no numerador')
+    if len(partes) == 1:
+        avisos.append(f'{REGRA_7} · {nome}: uma parte só não reparte o recorte; nenhuma conta por parte')
 
 
 def nome_da_base(base):
@@ -134,7 +244,8 @@ def conferir(recorte, dados):
         if any(not isinstance(lado, list) or not lado for lado in lados):
             erros.append(f'formato · {nome}: numerador e denominador precisam ser listas de ids')
             continue
-        validas = [l for l in (linha_valida(i, nome) for i in lados[0] + lados[1]) if l is not None]
+        validas = [l for l in (linha_valida(i, nome) for i in ids_da_lista(lados[0]) + ids_da_lista(lados[1]))
+                   if l is not None]
         if not validas:
             continue
         referencia = validas[0]
@@ -161,6 +272,10 @@ def conferir(recorte, dados):
             erros.append(f"regra 3 (como repartir) · {nome_da_base(principais[0])}: existe base de {ORDEM[melhor]}; "
                          f"pela ordem direto, compradores, demanda, a principal é a de {ORDEM[melhor]}, "
                          f"e não a de {principais[0]['tipo']}")
+    if len(principais) == 1:
+        conferir_partes(principais[0], erros, avisos)
+    if 'series' in recorte:
+        conferir_curvas(recorte['series'], linha_valida, erros, avisos)
 
     premissas = recorte.get('premissas_da_meta') or []
     if not isinstance(premissas, list):
@@ -227,8 +342,9 @@ def ids_da_lista(lista):
     return [item.get('id') if isinstance(item, dict) else item for item in lista]
 
 
-def montar_contas(recorte, dados, ficha=None):
-    """Contas de mercado do recorte, na ordem fixa: mercado, participação e recorte por base, premissas."""
+def montar_contas(recorte, dados, ficha=None, itens_previstos=None, avisos=None):
+    """Contas de mercado do recorte, na ordem fixa: mercado, participação e recorte por base, premissas,
+    compradores do recorte, partes do recorte e crescimento de cada curva."""
     linhas = dados_por_id(dados)
     mercado = recorte['mercado']
     parcelas = list(dict.fromkeys(ids_da_lista(mercado['parcelas'])))
@@ -245,8 +361,8 @@ def montar_contas(recorte, dados, ficha=None):
         conta_mercado['estimativa'] = {'degrau': 2, 'cobre': [COBRE_MERCADO]}
     contas.append(conta_mercado)
     for base, nome in zip(recorte['bases'], nomes_das_bases(recorte['bases'])):
-        numerador = list(dict.fromkeys(base['numerador']))
-        denominador = list(dict.fromkeys(base['denominador']))
+        numerador = list(dict.fromkeys(ids_da_lista(base['numerador'])))
+        denominador = list(dict.fromkeys(ids_da_lista(base['denominador'])))
         periodo_base = str(linhas[numerador[0]].get('periodo', '')).strip()
         entradas = {i: entrada_de_dado(linhas[i]) for i in numerador + denominador}
         decisivo = 'sim' if base['papel'] == 'principal' else 'não'
@@ -279,6 +395,49 @@ def montar_contas(recorte, dados, ficha=None):
         conta['unidade'] = entrada['unidade']
         conta['entradas'] = {ident: entrada}
         contas.append(conta)
+
+    def cobre(item):
+        if itens_previstos is None or item in itens_previstos:
+            return [item]
+        if avisos is not None and not any(item in a for a in avisos):
+            avisos.append(f'{item} não está no plano da pesquisa; as contas que o responderiam saem sem cobre')
+        return []
+
+    compradores = next((b for b in recorte['bases'] if b['tipo'] == 'compradores'), None)
+    if compradores:
+        ids = list(dict.fromkeys(ids_da_lista(compradores['numerador'])))
+        primeira = linhas[ids[0]]
+        contas.append({'dado': PREFIXO + 'compradores do recorte', 'formula': soma(ids),
+                       'unidade': str(primeira.get('unidade') or ''), 'periodo': str(primeira.get('periodo', '')).strip(),
+                       'decisivo': 'não', 'usado_em': USADO_EM, 'caminho': CAMINHO,
+                       'entradas': {i: entrada_de_dado(linhas[i]) for i in ids}})
+    principal = next(b for b in recorte['bases'] if b['papel'] == 'principal')
+    partes = partes_da_base(principal) or []
+    if 2 <= len(partes) <= MAXIMO_PARTES:
+        denominador = list(dict.fromkeys(ids_da_lista(principal['denominador'])))
+        for ident, rotulo in partes:
+            entradas = {**entradas_mercado, ident: entrada_de_dado(linhas[ident]),
+                        **{i: entrada_de_dado(linhas[i]) for i in denominador}}
+            contas.append({'dado': f'{PREFIXO}parte do recorte · {rotulo.strip()}',
+                           'formula': f'{soma(parcelas)} * {ident} / {soma(denominador)}', 'unidade': unidade,
+                           'periodo': periodo, 'decisivo': 'não', 'usado_em': USADO_EM, 'caminho': CAMINHO,
+                           'estimativa': {'degrau': 2, 'cobre': cobre(COBRE_POR_REGIAO)}, 'entradas': entradas})
+    for ordem, serie in enumerate(recorte.get('series') or []):
+        trecho = trecho_da_curva(serie)
+        if len(trecho) < PONTOS_PARA_CRESCIMENTO:
+            continue
+        inicio, fim = trecho[0], trecho[-1]
+        ids_inicio, ids_fim = list(dict.fromkeys(inicio['ids'])), list(dict.fromkeys(fim['ids']))
+        anos = ano_do_periodo(fim['periodo']) - ano_do_periodo(inicio['periodo'])
+        estimativa = {'degrau': 2}
+        if ordem == 0:
+            estimativa['cobre'] = cobre(COBRE_CRESCIMENTO)
+        contas.append({'dado': f"{PREFIXO}crescimento · {serie['id'].strip()}",
+                       'formula': f'(raiz({soma(ids_fim)} / {soma(ids_inicio)}, {anos}) - 1) * 100',
+                       'unidade': '%', 'casas': 2,
+                       'periodo': f"{inicio['periodo'].strip()} a {fim['periodo'].strip()}, ao ano",
+                       'decisivo': 'não', 'usado_em': USADO_EM, 'caminho': CAMINHO, 'estimativa': estimativa,
+                       'entradas': {i: entrada_de_dado(linhas[i]) for i in ids_inicio + ids_fim}})
     return contas
 
 
@@ -302,7 +461,7 @@ def valor_da_conta(conta):
         raise ValueError(f"{conta['dado']}: {erro}") from erro
 
 
-def resultado_do_recorte(recorte, contas, avisos):
+def resultado_do_recorte(recorte, contas, avisos, linhas=None):
     por_nome = {c['dado']: c for c in contas}
     mercado = por_nome[PREFIXO + 'mercado de comparação']
     valor_mercado = valor_da_conta(mercado)
@@ -334,7 +493,56 @@ def resultado_do_recorte(recorte, contas, avisos):
             'unidade': entrada['unidade'],
             'origem_do_centro': (premissa.get('dado_do_cliente') or '').upper() or 'ponto médio entre piso e teto',
             'fundamento': premissa['fundamento'], 'origem': premissa['origem']})
+    acrescentar_curva_e_partes(saida, recorte, por_nome, linhas or {})
     return saida
+
+
+def valor_e_texto(valor, unidade, formato=None, casas=None):
+    return {'valor': formatar(valor, formato, casas, unidade=unidade), 'valor_num': str(valor)}
+
+
+def acrescentar_curva_e_partes(saida, recorte, por_nome, linhas):
+    """Compradores do recorte, recorte por parte e curvas; só entram quando o recorte traz os dados."""
+    compradores = por_nome.get(PREFIXO + 'compradores do recorte')
+    if compradores:
+        nome = next(n for b, n in zip(recorte['bases'], nomes_das_bases(recorte['bases'])) if b['tipo'] == 'compradores')
+        saida['compradores_do_recorte'] = {
+            'base': nome, 'conta': compradores['dado'], 'unidade': compradores['unidade'],
+            'periodo': compradores['periodo'], 'numerador': list(compradores['entradas']),
+            **valor_e_texto(valor_da_conta(compradores), compradores['unidade'])}
+    principal = next(b for b in recorte['bases'] if b['papel'] == 'principal')
+    partes = [(ident, rotulo.strip(), por_nome.get(f'{PREFIXO}parte do recorte · {rotulo.strip()}'))
+              for ident, rotulo in partes_da_base(principal) or []]
+    if partes and all(conta for _, _, conta in partes):
+        saida['recorte_por_parte'] = [{'rotulo': rotulo, 'id': ident, 'conta': conta['dado'], 'unidade': conta['unidade'],
+                                       **valor_e_texto(valor_da_conta(conta), conta['unidade'])}
+                                      for ident, rotulo, conta in partes]
+    if 'series' not in recorte:
+        return
+    saida['series'] = []
+    for ordem, serie in enumerate(recorte['series']):
+        unidade = str(linhas[serie['pontos'][0]['ids'][0]].get('unidade') or '')
+        pontos = {}
+        for ponto in serie['pontos']:
+            ids = list(dict.fromkeys(ponto['ids']))
+            pontos[ponto['periodo'].strip()] = sum((parse_valor(linhas[i]['valor'])[0] for i in ids), Decimal(0))
+        trecho = trecho_da_curva(serie)
+        de, ate = trecho[0]['periodo'].strip(), trecho[-1]['periodo'].strip()
+        item = {'id': serie['id'].strip(), 'descricao': serie.get('descricao', ''), 'unidade': unidade,
+                'pontos': [{'periodo': p, **valor_e_texto(v, unidade)} for p, v in pontos.items()],
+                'quebras': serie.get('quebras') or [], 'trecho': {'de': de, 'ate': ate, 'pontos': len(trecho)}}
+        conta = por_nome.get(f"{PREFIXO}crescimento · {serie['id'].strip()}")
+        if conta:
+            with localcontext() as contexto:
+                contexto.prec = 40
+                variacao = (pontos[ate] / pontos[de] - 1) * 100
+            taxa = valor_da_conta(conta)
+            item.update({'anos': ano_do_periodo(ate) - ano_do_periodo(de), 'conta': conta['dado'],
+                         'variacao_total': formatar(variacao, 'percentual', 2), 'variacao_total_num': str(variacao),
+                         'taxa_ao_ano': formatar(taxa, 'percentual', 2), 'taxa_ao_ano_num': str(taxa)})
+            if conta['estimativa'].get('cobre'):
+                item['responde'] = conta['estimativa']['cobre']
+        saida['series'].append(item)
 
 
 def preservar_conferido(novas, antigas):
@@ -349,6 +557,18 @@ def preservar_conferido(novas, antigas):
             if (isinstance(velha, dict) and velha.get('conferido')
                     and all(str(velha.get(k)) == str(entrada.get(k)) for k in ('valor', 'origem', 'piso', 'teto'))):
                 entrada['conferido'] = velha['conferido']
+
+
+def itens_do_plano(caminho):
+    """Itens camada.item das camadas previstas no plano, ou None sem plano legível."""
+    try:
+        plano = ler_json(caminho, None)
+    except (ValueError, OSError):
+        return None
+    if not isinstance(plano, dict) or not isinstance(plano.get('camadas'), list):
+        return None
+    return {f"{c.get('id')}.{i.get('id')}" for c in plano['camadas'] if isinstance(c, dict) and c.get('estado') == 'prevista'
+            for i in c.get('itens') or [] if isinstance(i, dict)}
 
 
 def ler_recorte(arquivos):
@@ -385,8 +605,8 @@ def comando_contas(args):
         ficha = Ficha(args.ficha) if args.ficha else None
     except ErroConta as erro:
         raise ValueError(f'ficha: {erro}') from erro
-    novas = montar_contas(recorte, dados, ficha)
-    resultado = resultado_do_recorte(recorte, novas, avisos)
+    novas = montar_contas(recorte, dados, ficha, itens_do_plano(arquivos['plano']), avisos)
+    resultado = resultado_do_recorte(recorte, novas, avisos, dados_por_id(dados))
     atual = ler_json(arquivos['contas'], {'contas': []})
     lista = atual.get('contas') if isinstance(atual, dict) else atual
     if not isinstance(lista, list):

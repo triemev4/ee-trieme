@@ -38,7 +38,8 @@ def aplica(regra, entrada):
         valor = entrada.get(campo)
         return valor is True or isinstance(valor, list) and bool(valor)
     if 'quando' in regra:
-        return marca(regra['quando'])
+        varios = regra.get('ou_mais_de_um')
+        return marca(regra['quando']) or bool(varios) and len(lista_de_locais(entrada.get(varios) or [])) > 1
     return entrada['tipo_comprador'] in regra.get('tipo_comprador', []) or marca(regra.get('ou'))
 
 
@@ -251,7 +252,12 @@ def leituras(args):
     perguntas = plano.get('perguntas_de_decisao', entrada.get('perguntas_de_decisao', [])) or []
     pasta = fonte / 'leituras'
     pasta.mkdir(parents=True, exist_ok=True)
-    indice = {'especialidades': [], 'sem_dado': []}
+    locais = {campo: lista_de_locais(entrada.get(campo) or [])
+              for campo in ('locais', 'local_de_comparacao', 'locais_de_referencia')}
+    cabecalho = ' · '.join(f"{rotulo}: {', '.join(locais[campo]) or 'nenhum'}" for campo, rotulo in (
+        ('locais', 'Recorte do cliente'), ('local_de_comparacao', 'Local de comparação'),
+        ('locais_de_referencia', 'Locais de referência')))
+    indice = {**locais, 'especialidades': [], 'sem_dado': []}
 
     def curto(valor, limite):
         texto = ' '.join(str(valor if valor is not None else '').split()).replace('|', '/')
@@ -270,7 +276,7 @@ def leituras(args):
             if destino.is_file():
                 destino.unlink()
             continue
-        saida = [f"# Dados da seção: {especialidade['nome']}", '',
+        saida = [f"# Dados da seção: {especialidade['nome']}", '', cabecalho, '',
                  '| id | camada.item | papel | dado | valor | unidade | período | fonte | tipo | observação |',
                  '|---|---|---|---|---|---|---|---|---|---|']
         notas = defaultdict(list)

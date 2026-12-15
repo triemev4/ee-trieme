@@ -60,6 +60,16 @@ class ContasTest(unittest.TestCase):
     def numeros(self, resultado):
         return {linha["dado"]: linha["valor"] for linha in resultado["resultados"]}
 
+    def test_raiz_da_a_taxa_composta_e_recusa_indice_invalido(self):
+        from decimal import Decimal
+        from calcular import ErroConta, avaliar
+        valor = avaliar("(raiz(b / a, 3) - 1) * 100", {"a": Decimal(200), "b": Decimal(300)})
+        self.assertAlmostEqual(float(valor), ((300 / 200) ** (1 / 3) - 1) * 100, places=10)
+        self.assertEqual(avaliar("raiz(a, 2)", {"a": Decimal(81)}), Decimal(9))
+        for formula in ("raiz(a, 0)", "raiz(a, 1.5)", "raiz(a)", "raiz(-a, 2)", "a ** 2"):
+            with self.subTest(formula=formula), self.assertRaises(ErroConta):
+                avaliar(formula, {"a": Decimal(81)})
+
     def test_conta_de_dado_direto_publica_cobre_sem_estimativa(self):
         dados = self.json('dados-pesquisa.json', {'dados': [{'id': 'D01', 'valor': '56,72', 'unidade': 'R$'}]})
         conta = {"dado": "Medida direta", "unidade": "R$", "formula": "a",

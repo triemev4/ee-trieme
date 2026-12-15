@@ -189,6 +189,40 @@ class PesquisaCamadas(unittest.TestCase):
         indice = self.ler('leituras/indice.json')
         self.assertEqual({e['id'] for e in indice['especialidades']}, {'comprador', 'praca'})
 
+    def test_fatia_de_praca_ve_o_recorte_e_toda_fatia_diz_os_locais(self):
+        self.entrada.update(locais=['UF:PR', 'UF:SC'], locais_de_referencia=[])
+        self.json(self.fonte / 'pesquisa-entrada.json', self.entrada)
+        self.json(self.fonte / 'dados-pesquisa.json', {'dados': [
+            {'id': 'D01', 'camada': 'empresas', 'item': 'compradores_recorte', 'valor': '80', 'unidade': 'empresas'},
+            {'id': 'D02', 'camada': 'empresas', 'item': 'compradores_recorte', 'valor': '20', 'unidade': 'empresas'},
+            {'id': 'D03', 'camada': 'empresas', 'item': 'compradores_comparacao', 'valor': '1000'},
+            {'id': 'D04', 'camada': 'populacao', 'item': 'habitantes', 'valor': '5000'},
+            {'id': 'D05', 'camada': 'preco', 'item': 'precos_publicados', 'valor': '10'},
+        ]})
+        self.cli('leituras', '--semana', self.semana)
+        indice = self.ler('leituras/indice.json')
+        praca = next(e for e in indice['especialidades'] if e['id'] == 'praca')
+        self.assertEqual(praca['linhas'], 4)
+        fatia = (self.fonte / 'leituras/dados-praca.md').read_text(encoding='utf-8')
+        for ident in ('D01', 'D02', 'D03', 'D04'):
+            self.assertIn(f'| {ident} |', fatia)
+        cabecalho = 'Recorte do cliente: UF:PR, UF:SC · Local de comparação: BR · Locais de referência: nenhum'
+        for especialidade in indice['especialidades']:
+            with self.subTest(fatia=especialidade['id']):
+                linhas = Path(especialidade['caminho']).read_text(encoding='utf-8').splitlines()
+                self.assertEqual(linhas[2], cabecalho)
+        self.assertEqual((indice['locais'], indice['local_de_comparacao'], indice['locais_de_referencia']),
+                         (['UF:PR', 'UF:SC'], ['BR'], []))
+        # Um local só e nenhum de referência: a praça não tem o que comparar.
+        self.entrada.update(locais=['UF:PR'])
+        self.json(self.fonte / 'pesquisa-entrada.json', self.entrada)
+        self.cli('leituras', '--semana', self.semana)
+        self.assertNotIn('praca', [e['id'] for e in self.ler('leituras/indice.json')['especialidades']])
+        self.entrada.update(locais='UF:PR,UF:SC')
+        self.json(self.fonte / 'pesquisa-entrada.json', self.entrada)
+        self.cli('leituras', '--semana', self.semana)
+        self.assertIn('praca', [e['id'] for e in self.ler('leituras/indice.json')['especialidades']])
+
     def test_leituras_reconhecem_valor_em_branco_e_preservam_o_recorte(self):
         nota = 'A tabela reúne ' + ', '.join(f'atividade {i}' for i in range(20)) + ' e atividades auxiliares.'
         self.json(self.fonte / 'dados-pesquisa.json', {'dados': [

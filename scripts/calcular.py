@@ -15,8 +15,9 @@ O QUE O AGENTE OU O GUIA ESCREVE (contas.json):
        "populacao": {"valor": "116.725", "unidade": "habitantes", "origem": "N03"},
        "preco":     {"valor": "R$ 54,50", "unidade": "R$", "origem": "dados-pesquisa.json#D07"}}}]}
   - `id` é opcional. Sem id, a conta é reconhecida pelo texto de `dado`; conta nova ganha o próximo Nxx.
-  - `formula`: só + - * / ( ), números com PONTO decimal, os nomes das entradas e min, max, round, ceil, soma.
-    Qualquer outra coisa (potência, atributo, chamada, vírgula decimal) é recusada.
+  - `formula`: só + - * / ( ), números com PONTO decimal, os nomes das entradas e min, max, round, ceil, soma
+    e raiz(valor, n), a raiz de índice inteiro n (a taxa composta ao ano). Qualquer outra coisa (potência, atributo,
+    chamada, vírgula decimal) é recusada.
   - `valor` da entrada: número, ou texto no padrão brasileiro ("1.234,56", "R$ 54,50", "12,5%", "7,6 milhões").
     Percentual entra como número em pontos percentuais (12,5% vale 12.5): a fórmula divide por 100 quando precisar.
   - `origem` (obrigatória, uma destas):
@@ -76,7 +77,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 HOJE = datetime.now().strftime("%d/%m/%Y")
 COLUNAS_FICHA = ["id", "dado", "valor", "unidade", "periodo", "dono do numero", "fonte e data", "situacao", "decisivo", "usado em"]
-FUNCOES = {"min", "max", "round", "ceil", "soma"}
+FUNCOES = {"min", "max", "round", "ceil", "soma", "raiz"}
 ESCALAS = {"mil": (Decimal(1000), "mil"), "milhoes": (Decimal(1000000), "milhões"), "bilhoes": (Decimal(10) ** 9, "bilhões")}
 
 
@@ -270,7 +271,7 @@ def avaliar_u(formula, valores, unidades=None):
                 raise ErroConta("divisão por zero")
         if isinstance(n, ast.Call):
             if not isinstance(n.func, ast.Name) or n.func.id not in FUNCOES or n.keywords:
-                raise ErroConta("função não permitida (só min, max, round, ceil, soma)")
+                raise ErroConta("função não permitida (só min, max, round, ceil, soma, raiz)")
             if any(isinstance(x, ast.Starred) for x in n.args):
                 raise ErroConta("argumento com * não é permitido")
             pares = [no(x) for x in n.args]
@@ -289,11 +290,17 @@ def avaliar_u(formula, valores, unidades=None):
                         raise ErroConta("round: casas deve ser inteiro de 0 a 12")
                     casas = int(args[1])
                 return quantiza(args[0], casas), pares[0][1]
+            if f == "raiz":
+                if len(args) != 2 or args[1] != args[1].to_integral_value() or not (1 <= args[1] <= 100):
+                    raise ErroConta("raiz(valor, n): n é inteiro de 1 a 100")
+                if args[0] < 0:
+                    raise ErroConta("raiz de número negativo")
+                return args[0] ** (Decimal(1) / args[1]), pares[0][1]
             if not args:
                 raise ErroConta(f"{f}() sem argumentos")
             u = junta([p[1] for p in pares], "soma" if f == "soma" else f)
             return (sum(args, Decimal(0)) if f == "soma" else (min(args) if f == "min" else max(args))), u
-        raise ErroConta(f"construção não permitida na fórmula ({type(n).__name__}); só + - * / ( ), números, nomes e min, max, round, ceil, soma")
+        raise ErroConta(f"construção não permitida na fórmula ({type(n).__name__}); só + - * / ( ), números, nomes e min, max, round, ceil, soma, raiz")
 
     with localcontext() as ctx:
         ctx.prec = 40

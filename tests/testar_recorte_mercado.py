@@ -44,8 +44,25 @@ DADOS = [
     linha('D302', 'dinheiro', 'mercado_recorte', '1600', 'Mil Reais', '2023', 'PIB do recorte, ano seguinte'),
     linha('D400', 'dinheiro', 'mercado_recorte', '500', 'Toneladas', '2023', 'Produção do local de comparação'),
     linha('D401', 'dinheiro', 'mercado_recorte', '150', 'Toneladas', '2023', 'Produção do recorte'),
+    # Curva de vários anos das mesmas classes do mercado; 2024 vem de outra tabela.
+    linha('D110', 'dinheiro', 'crescimento', '140', 'Mil Reais', '2019', 'Classe A do produto'),
+    linha('D120', 'dinheiro', 'crescimento', '40', 'Mil Reais', '2019', 'Classe B do produto'),
+    linha('D111', 'dinheiro', 'crescimento', '150', 'Mil Reais', '2020', 'Classe A do produto'),
+    linha('D121', 'dinheiro', 'crescimento', '50', 'Mil Reais', '2020', 'Classe B do produto'),
+    linha('D112', 'dinheiro', 'crescimento', '170', 'Mil Reais', '2021', 'Classe A do produto'),
+    linha('D122', 'dinheiro', 'crescimento', '70', 'Mil Reais', '2021', 'Classe B do produto'),
+    linha('D113', 'dinheiro', 'crescimento', '190', 'Mil Reais', '2022', 'Classe A do produto'),
+    linha('D123', 'dinheiro', 'crescimento', '80', 'Mil Reais', '2022', 'Classe B do produto'),
+    linha('D124', 'dinheiro', 'crescimento', '120', 'Mil Reais', '2024', 'Classe B, tabela nova'),
+    linha('D204', 'empresas', 'compradores_recorte', '50', 'empresas', '2023'),
     linha('D500', 'dinheiro', 'mercado_recorte', None, 'Mil Reais', '2023', 'Linha sem valor'),
 ]
+
+# Somas da curva: 2019 180, 2020 200, 2021 240, 2022 270, 2023 300, 2024 380.
+PONTOS = [{'periodo': '2019', 'ids': ['D110', 'D120']}, {'periodo': '2020', 'ids': ['D111', 'D121']},
+          {'periodo': '2021', 'ids': ['D112', 'D122']}, {'periodo': '2022', 'ids': ['D113', 'D123']},
+          {'periodo': '2023', 'ids': ['D101', 'D102']}, {'periodo': '2024', 'ids': ['D103', 'D124']}]
+CRESCIMENTO = 'Recorte do mercado · crescimento · '
 
 RECORTE = {
     'esquema_recorte': 1,
@@ -133,7 +150,8 @@ class RecorteDoMercado(unittest.TestCase):
         self.assertIn('Aviso', saida)
 
         geradas = [c for c in self.ler('contas.json')['contas'] if c.get('caminho') == 'recorte']
-        self.assertEqual(len(geradas), 1 + 3 + 3 + 2)
+        # Mercado, 3 participações, 3 recortes, 2 premissas e, com a base de compradores, o total de compradores.
+        self.assertEqual(len(geradas), 1 + 3 + 3 + 2 + 1)
         for conta in geradas:
             for entrada in conta['entradas'].values():
                 self.assertTrue(re.fullmatch(r'dados-pesquisa\.json#D\d+|N\d+|premissa: .+', entrada['origem']),
@@ -342,12 +360,178 @@ class RecorteDoMercado(unittest.TestCase):
         motivos = self.placar([por_fora])['motivos']
         self.assertFalse(any('recorte' in m for m in motivos), motivos)
 
+    # Curva de vários anos, recorte por parte e compradores (regras 6 e 7)
+    def serie(self, ident, pontos, quebras=()):
+        self.recorte.setdefault('series', []).append(
+            {'id': ident, 'descricao': f'curva {ident}, em valores correntes', 'pontos': deepcopy(pontos),
+             'quebras': [{'depois_de': p, 'motivo': 'a fonte trocou de tabela'} for p in quebras]})
+
+    def placar_com_crescimento(self):
+        self.gravar('plano-pesquisa.json', {
+            'camadas': [{'id': 'dinheiro', 'estado': 'prevista', 'nome': 'dinheiro',
+                         'itens': [{'id': 'mercado_comparacao', 'tipo': 'moeda', 'obrigatorio': True},
+                                   {'id': 'mercado_recorte', 'tipo': 'moeda', 'obrigatorio': True},
+                                   {'id': 'crescimento', 'tipo': 'percentual', 'obrigatorio': True},
+                                   {'id': 'por_regiao', 'tipo': 'moeda', 'obrigatorio': False}]}],
+            'minimos': {'cobertura_obrigatorios': 0, 'tentativas_para_lacuna': 3, 'uso_no_deck': 0}})
+        self.cli(CAMADAS, 'placar', '--semana', self.semana)
+        return self.ler('placar-pesquisa.json')
+
+    def test_curva_de_quatro_pontos_da_a_taxa_ao_ano_e_responde_ao_crescimento(self):
+        self.serie('receita', PONTOS[1:5])
+        self.contas()
+        curva, = self.ler('recorte-mercado.resultado.json')['series']
+        self.assertEqual(curva['trecho']['de'], '2020')
+        self.assertEqual(curva['trecho']['ate'], '2023')
+        self.assertEqual([p['valor_num'] for p in curva['pontos']], ['200', '240', '270', '300'])
+        taxa = ((300 / 200) ** (1 / 3) - 1) * 100       # 3 anos entre 2020 e 2023
+        self.assertAlmostEqual(float(curva['taxa_ao_ano_num']), taxa, places=8)
+        self.assertAlmostEqual(float(curva['variacao_total_num']), 50, places=8)
+        calculada = self.calcular()[CRESCIMENTO + 'receita']
+        self.assertAlmostEqual(float(calculada['valor_num']), taxa, places=8)
+        self.assertEqual(calculada['unidade'], '%')
+        self.assertEqual(calculada['estimativa']['cobre'], ['dinheiro.crescimento'])
+        self.assertEqual(calculada['caminho'], 'recorte')
+        for entrada in calculada['entradas'].values():
+            self.assertRegex(entrada['origem'], r'^dados-pesquisa\.json#D1\d\d$')
+        item = self.placar_com_crescimento()['itens']['dinheiro.crescimento']
+        self.assertIn(item['estado'], ('dado', 'estimativa'))
+        self.assertIn(calculada['id'], item['ids'])
+
+    def test_curva_com_quebra_usa_o_trecho_mais_longo_e_mostra_o_ponto_de_fora(self):
+        self.serie('receita', PONTOS[1:], quebras=['2023'])
+        self.serie('empate', PONTOS, quebras=['2021'])   # 2019-2021 e 2022-2024: vale o mais recente
+        self.contas()
+        receita, empate = self.ler('recorte-mercado.resultado.json')['series']
+        self.assertEqual((receita['trecho']['de'], receita['trecho']['ate']), ('2020', '2023'))
+        self.assertEqual(receita['pontos'][-1], {'periodo': '2024', 'valor': '380', 'valor_num': '380'})
+        self.assertEqual(receita['quebras'], [{'depois_de': '2023', 'motivo': 'a fonte trocou de tabela'}])
+        self.assertAlmostEqual(float(receita['taxa_ao_ano_num']), ((300 / 200) ** (1 / 3) - 1) * 100, places=8)
+        self.assertEqual((empate['trecho']['de'], empate['trecho']['ate']), ('2022', '2024'))
+        self.assertAlmostEqual(float(empate['taxa_ao_ano_num']), ((380 / 270) ** (1 / 2) - 1) * 100, places=8)
+        calculadas = self.calcular()
+        self.assertEqual(calculadas[CRESCIMENTO + 'receita']['estimativa']['cobre'], ['dinheiro.crescimento'])
+        self.assertFalse(calculadas[CRESCIMENTO + 'empate']['estimativa'].get('cobre'))
+        geradas = {c['dado']: c for c in self.ler('contas.json')['contas']}
+        self.assertNotIn('D124', geradas[CRESCIMENTO + 'receita']['entradas'])
+
+    def test_curva_de_dois_pontos_avisa_e_nao_gera_crescimento(self):
+        self.serie('receita', PONTOS[3:5])
+        saida = self.contas()
+        self.assertIn('regra 6', saida)
+        resultado = self.ler('recorte-mercado.resultado.json')
+        self.assertTrue(any('regra 6' in a and 'três pontos' in a for a in resultado['avisos']), resultado['avisos'])
+        self.assertNotIn('taxa_ao_ano', resultado['series'][0])
+        self.assertFalse(any(c['dado'].startswith(CRESCIMENTO) for c in self.ler('contas.json')['contas']))
+
+    def test_cada_erro_da_curva_e_das_partes_reprova(self):
+        def com_pontos(pontos, quebras=()):
+            return lambda r: (r.setdefault('series', []).append(
+                {'id': 'receita', 'pontos': pontos, 'quebras': list(quebras)}))
+
+        def com_rotulos(*pares):
+            return lambda r: r['bases'][0].update(numerador=[{'id': i, 'rotulo': t} for i, t in pares])
+
+        casos = [
+            ('ponto com id que não existe', com_pontos([PONTOS[1], {'periodo': '2021', 'ids': ['D112', 'D998']},
+                                                        PONTOS[3]]), ['regra 6', 'D998', 'não existe']),
+            ('ponto sem valor', com_pontos([PONTOS[1], {'periodo': '2021', 'ids': ['D112', 'D500']}, PONTOS[3]]),
+             ['regra 6', 'D500', 'sem valor']),
+            ('unidades diferentes', com_pontos([PONTOS[2], PONTOS[3], {'periodo': '2023', 'ids': ['D101', 'D104']}]),
+             ['regra 6', 'D104', 'unidade']),
+            ('período repetido', com_pontos([PONTOS[1], PONTOS[2], dict(PONTOS[3], periodo='2021')]),
+             ['regra 6', '2021', 'ordem']),
+            ('período fora de ordem', com_pontos([PONTOS[2], PONTOS[1], PONTOS[3]]), ['regra 6', '2020', 'ordem']),
+            ('parcelas diferentes', com_pontos([PONTOS[1], PONTOS[2], {'periodo': '2022', 'ids': ['D113']}]),
+             ['regra 6', '2022', 'parcelas']),
+            ('quebra fora da curva', com_pontos(PONTOS[1:4], [{'depois_de': '2030', 'motivo': 'troca'}]),
+             ['regra 6', '2030', 'quebra']),
+            ('quebra sem motivo', com_pontos(PONTOS[1:4], [{'depois_de': '2021', 'motivo': ' '}]),
+             ['regra 6', '2021', 'motivo']),
+            ('rótulo repetido', com_rotulos(('D201', 'Estado A'), ('D202', 'Estado A')),
+             ['regra 7', 'Estado A', 'repetido']),
+            ('rótulo vazio', com_rotulos(('D201', 'Estado A'), ('D202', ' ')), ['regra 7', 'D202', 'rótulo']),
+            ('mais de oito partes', com_rotulos(*[('D201', f'Parte {n}') for n in range(9)]),
+             ['regra 7', 'oito']),
+        ]
+        for nome, aplicar, trechos in casos:
+            with self.subTest(erro=nome):
+                self.recorte = deepcopy(RECORTE)
+                aplicar(self.recorte)
+                self.gravar('recorte-mercado.json', self.recorte)
+                saida = self.cli(SCRIPT, 'conferir', '--semana', self.semana, codigo=1)
+                for trecho in trechos:
+                    self.assertIn(trecho, saida)
+                self.assertIn('reprovado', saida)
+
+    def test_tres_partes_somam_o_recorte_e_cobrem_por_regiao(self):
+        self.recorte['bases'][0]['numerador'] = [{'id': 'D201', 'rotulo': 'Estado A'},
+                                                 {'id': 'D202', 'rotulo': 'Estado B'},
+                                                 {'id': 'D204', 'rotulo': 'Estado C'}]
+        self.contas()
+        resultado = self.ler('recorte-mercado.resultado.json')
+        partes = resultado['recorte_por_parte']
+        self.assertEqual([p['rotulo'] for p in partes], ['Estado A', 'Estado B', 'Estado C'])
+        mercado = 300
+        esperado = [mercado * 80 / 1000, mercado * 20 / 1000, mercado * 50 / 1000]
+        for parte, valor in zip(partes, esperado):
+            self.assertAlmostEqual(float(parte['valor_num']), valor)
+        self.assertAlmostEqual(sum(float(p['valor_num']) for p in partes),
+                               float(resultado['recorte_principal']['valor_num']))
+        self.assertEqual(resultado['compradores_do_recorte']['valor_num'], '150')
+        calculadas = self.calcular()
+        for parte, valor in zip(partes, esperado):
+            conta = calculadas[parte['conta']]
+            self.assertEqual(conta['estimativa']['cobre'], ['dinheiro.por_regiao'])
+            self.assertAlmostEqual(float(conta['valor_num']), valor)
+        compradores = calculadas['Recorte do mercado · compradores do recorte']
+        self.assertEqual(compradores['valor_num'], '150')
+        self.assertNotIn('cobre', compradores)
+        self.assertNotIn('estimativa', compradores)
+        self.assertEqual(compradores['caminho'], 'recorte')
+
+    def test_parte_sem_item_no_plano_sai_sem_cobre(self):
+        self.recorte['bases'][0]['numerador'] = [{'id': 'D201', 'rotulo': 'Estado A'},
+                                                 {'id': 'D202', 'rotulo': 'Estado B'}]
+        self.gravar('plano-pesquisa.json', {'camadas': [{'id': 'dinheiro', 'estado': 'prevista', 'itens': [
+            {'id': 'mercado_comparacao', 'tipo': 'moeda', 'obrigatorio': True}]}]})
+        saida = self.contas()
+        self.assertIn('dinheiro.por_regiao', saida)
+        partes = [c for c in self.ler('contas.json')['contas'] if c['dado'].startswith('Recorte do mercado · parte')]
+        self.assertEqual(len(partes), 2)
+        self.assertFalse(any(c['estimativa'].get('cobre') for c in partes))
+
+    def test_recorte_sem_curva_sem_rotulos_e_sem_compradores_da_o_resultado_de_antes(self):
+        # Foto tirada com o recorte_mercado.py anterior à curva e às partes (mesmo recorte, mesmos dados).
+        import hashlib
+        self.recorte['bases'] = [b for b in self.recorte['bases'] if b['tipo'] != 'compradores']
+        self.recorte['bases'][0]['papel'] = 'principal'
+        self.contas(ficha=False)
+        fotos = {'contas.json': 'bc5d59f64737d29f46c37ab0a6fb0d429f103b93235926f084b3bc34b20e8273',
+                 'recorte-mercado.resultado.json': '9b832799bd357b4e9809cdb07aff359e60f080da2d3bf587df814c8c1fed3907'}
+        for nome, foto in fotos.items():
+            with self.subTest(arquivo=nome):
+                self.assertEqual(hashlib.sha256((self.fonte / nome).read_bytes()).hexdigest(), foto)
+
+    def test_curva_e_partes_duas_rodadas_dao_o_mesmo_arquivo(self):
+        self.serie('receita', PONTOS, quebras=['2023'])
+        self.recorte['bases'][0]['numerador'] = [{'id': 'D201', 'rotulo': 'Estado A'},
+                                                 {'id': 'D202', 'rotulo': 'Estado B'}]
+        self.contas()
+        antes = {n: (self.fonte / n).read_bytes() for n in ('contas.json', 'recorte-mercado.resultado.json')}
+        self.contas()
+        depois = {n: (self.fonte / n).read_bytes() for n in ('contas.json', 'recorte-mercado.resultado.json')}
+        self.assertEqual(antes, depois)
+        nomes = [c['dado'] for c in self.ler('contas.json')['contas']]
+        self.assertEqual(len(nomes), len(set(nomes)))
+
     # Guia
     def test_guia_cita_o_comando_e_a_regra_e_mantem_os_passos(self):
         texto = GUIA.read_text(encoding='utf-8')
         self.assertIn('scripts/recorte_mercado.py" contas', texto)
         self.assertIn('recorte-do-mercado.md', texto)
         self.assertIn('recorte-mercado.json', texto)
+        self.assertIn('o recorte traz a curva e os rótulos das partes', texto)
         # As contas do passo 6 moram com quem escreve o deck, quando há o arquivo de escrita.
         escrita = GUIA.parent / 'escrita-do-deck.md'
         contas = escrita.read_text(encoding='utf-8') if escrita.is_file() else texto
