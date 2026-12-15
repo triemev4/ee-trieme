@@ -98,5 +98,3 @@ Ele lê o rascunho, põe o peso da mão e decide a trava comercial. Pode manter 
 
 ## 8. Depois da reunião
 Siga `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/rotina-pos-encontro.md` com `--semana 4`. Desta semana: a Status passa à mesa com o cliente (`/ee-trieme:mesa-cliente <Nome>`) quando os entregáveis e o rascunho da Semana 5 existirem, e a mensagem sai pelo bloco da Semana 4, com a linha de status dos entregáveis. Condução: `padrao/mapa-de-pessoas.md`. O consultor decide o envio do HTML, do DOCX e da mensagem.
-
-LP no escopo: confronte oferta, ação, campos de qualificação, responsável e prazo de retorno da página com as decisões comerciais. Registre a validação na seção Landing page da ficha e retome `/ee-trieme:landing-page <Nome>` se houver produção ou ajuste pendente. Mudança material exige nova revisão antes da entrega; não mantém aprovação da versão anterior.

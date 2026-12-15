@@ -2,7 +2,7 @@
 
 Vale para as 5 semanas. Leia antes do esqueleto da semana. Quem lê o material é o dono do negócio, que não é de marketing: escreva para ele entender sem perguntar. Onde aparece "(o verificador confere)", o script acusa sozinho; o resto é com você, no B12. Comandos: no guia da etapa. Termos: `padrao/glossario.md`.
 
-Esta base organiza os encontros e seus decks. Entregáveis de criação preservam contrato, evidência e revisão humana, mas seguem o formato do próprio guia. A LP usa `skills/landing-page/`, a marca do cliente e a linguagem do comprador, sem transportar moldes, teto de telas ou PSE visível para a página.
+Esta base organiza os encontros e seus decks. Entregáveis de criação preservam contrato, evidência e revisão humana, mas seguem o formato do próprio guia. Landing page é feita pelo time criativo da agência, fora do plugin, a partir dos decks da EE.
 
 ## B0 · Insumos primeiro, pela data
 - Antes de escrever, liste `0. Inputs e Transcrições/` por data e leia o que chegou desde a última entrega.

@@ -31,7 +31,7 @@ O plugin é tratado como material de referência. Arquivos específicos de clien
 
 Para encontros e decks, a base comum define as regras transversais; o esqueleto define sequência e escopo da semana; o guia da etapa conduz a execução; os padrões definem critérios reutilizáveis. Moldes e referências visuais orientam a forma, sem fornecer conteúdo de cliente. Se documentos divergirem, aplica-se a hierarquia declarada em `skills/estruturacao-estrategica/SKILL.md`, e a divergência deve ser registrada para correção do pacote.
 
-A landing page segue a matriz contratual e seus próprios guias de evidência, copy, direção e aceite. Ela não herda automaticamente a estrutura de deck, a paleta ou os componentes visuais dos encontros.
+A landing page é feita pelo time criativo da agência, fora do plugin, a partir dos decks da EE; a matriz contratual só registra o item e o status informado. Na Pocket, o plugin confere a página que o cliente já tem ([decisão 0055](decisoes/0055-landing-page-com-o-time-criativo.md)).
 
 ## Limites
 

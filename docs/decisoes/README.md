@@ -16,7 +16,7 @@ A Semana 2 escolhe as perguntas de pesquisa pelo perfil do comprador, pelo recor
 
 ## Contrato e aceite
 
-A matriz contratual é a autoridade para escopo e entregáveis. Os fluxos de passagem de venda e encerramento registram divergências e pendências para evitar que uma referência de pacote seja tratada como promessa contratada. A landing page mantém aprovação vinculada à revisão efetivamente conferida, conforme [seu guia](../../skills/landing-page/SKILL.md).
+A matriz contratual é a autoridade para escopo e entregáveis. Os fluxos de passagem de venda e encerramento registram divergências e pendências para evitar que uma referência de pacote seja tratada como promessa contratada. A landing page é do time criativo da agência; a EE registra o item vendido e o status informado, e a Pocket confere só a página que o cliente já tem ([0055](0055-landing-page-com-o-time-criativo.md)).
 
 ## Privacidade e isolamento
 

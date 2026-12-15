@@ -62,9 +62,9 @@ claude plugin install ee-trieme@ee-trieme --scope user
 4. Depois da instalação, feche e reabra a sessão do Claude Code dentro da pasta `EE/` para carregar as instruções e permissões locais.
 5. Para abrir um projeto, execute `/ee-trieme:novo-cliente <Nome>` e confirme Pocket ou Normal. Use `/ee-trieme:estruturacao-estrategica <Nome>` para retomar o trabalho pela etapa registrada na ficha.
 
-A Normal tem cinco encontros. A Pocket trabalha mercado, oferta, LP conforme a matriz, acompanhamento e resumo executivo. A modalidade organiza o trabalho. O contrato define prazo, encontros e entregáveis em cada projeto.
+A Normal tem cinco encontros. A Pocket trabalha mercado, oferta, conferência da página que o cliente já tem (quando está na matriz), acompanhamento e resumo executivo. Landing page nova é feita pelo time criativo da agência, fora do plugin. A modalidade organiza o trabalho. O contrato define prazo, encontros e entregáveis em cada projeto.
 
-O instalador orienta a dependência Python do pacote e verifica a instalação. Recursos opcionais, como Stitch, Playwright e OCR, são configurados apenas quando o fluxo correspondente for usado.
+O instalador orienta a dependência Python do pacote e verifica a instalação. Recursos opcionais, como Playwright e OCR, são configurados apenas quando o fluxo correspondente for usado.
 
 ## O que contém
 

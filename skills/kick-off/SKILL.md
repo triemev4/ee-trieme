@@ -19,7 +19,7 @@ Sem o nome, pergunte. `<pasta>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome e
 - `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/base-de-todo-encontro.md` e `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/esqueleto/semana-1-kickoff.md`.
 - Da ficha:
   ```
-  python "${CLAUDE_PLUGIN_ROOT}/scripts/ler_ficha.py" "<pasta>/<Nome>.md" --cabecalho --secoes "Status, Contrato, Dados mínimos, Landing page"
+  python "${CLAUDE_PLUGIN_ROOT}/scripts/ler_ficha.py" "<pasta>/<Nome>.md" --cabecalho --secoes "Status, Contrato, Dados mínimos"
   ```
 - Tudo de `0. Inputs e Transcrições/`, por data, pelo `_texto/` (rode a extração se faltar ou se chegou insumo novo):
   ```
@@ -32,9 +32,6 @@ Sem o nome, pergunte. `<pasta>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome e
 
 ## 2. Perguntar uma vez
 Numa rodada só, cada pergunta com a resposta recomendada: divergência entre fontes (B0), promessa da venda a confirmar com o closer, decisor ausente. Fato, você busca. A call e a Growth Class, quando existe, já respondem parte da pauta: pergunte apenas o que falta ou o que precisa de confirmação por estar divergente ou desatualizado.
-
-Inclua a decisão sobre protótipo de LP pelo passo 1 de `/ee-trieme:landing-page <Nome>`: pergunta ao consultor, resposta na ficha e conferência com o contrato. Com LP, colete apenas materiais faltantes e prepare a conexão antes da S3; produção visual vem entre S3 e S4. Ficha antiga ganha só a seção necessária, sem migração em lote.
-
 ## 3. Produzir
 A nota de preparo (`${CLAUDE_PLUGIN_ROOT}/modelos/nota-preparo.md`) vem primeiro, porque as perguntas saem dela. Depois, `<pasta>/1. Kick-Off/_fonte/conteudo.json` (copiado de `${CLAUDE_PLUGIN_ROOT}/skills/kick-off/gerador/modelo-conteudo.json`, se ainda não existir): troque cada "PREENCHER: ..." e apague o campo que a venda não alimenta. Gere:
 ```
@@ -55,8 +52,6 @@ python "${CLAUDE_PLUGIN_ROOT}/scripts/checar_fontes.py" "<deck.html>" --sem-nume
 Ele lê o deck e a nota, confirma a triagem de formato (hipótese) e ajusta a condução.
 
 ## 6. Depois da reunião
-Se o Kickoff já ocorreu e a decisão da LP ainda não está registrada, resolva-a com o consultor pelo passo 1 de `landing-page`, sem recriar a pauta da reunião.
-
 1. **Transcrição.** Só gravação: `ffmpeg` extrai o áudio em 16 kHz mono e `faster-whisper` (modelo `small`, CPU `int8`, `language="pt"`, `vad_filter=True`) transcreve. Com o texto em mãos, siga o passo 1 de `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/rotina-pos-encontro.md` com `--semana 1`.
 2. **Ficha, seção a seção:**
    - Contrato: promessas da venda que o cliente confirmou.

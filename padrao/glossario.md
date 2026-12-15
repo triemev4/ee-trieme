@@ -4,14 +4,11 @@ Os termos do pacote e da Estruturação Estratégica, um nome por conceito. Vale
 
 ## O pacote e o trabalho (interno)
 
-**Protótipo de landing page**:
-Página navegável que apresenta uma oferta ao comprador, com texto final e comportamento demonstrável. Publicação e operação real de captura pertencem à execução quando contratadas.
-
 **Comprador da oferta**:
-Pessoa ou organização definida no ICP da Semana 2 para quem a página comunica. É distinta do contratante da EE, representado na Persona do cliente.
+Pessoa ou organização definida no ICP da Semana 2 para quem a oferta e as peças comunicam. É distinta do contratante da EE, representado na Persona do cliente.
 
-**Conferência da LP**:
-Registro técnico ligado aos arquivos exatos que foram revisados. A aprovação do consultor é uma decisão separada, registrada na ficha para aquela revisão.
+**Conferência da página**:
+Na Pocket, registro da página que o cliente já tem: percurso do comprador, fricção e primeira correção. A aprovação do consultor é uma decisão separada, registrada na ficha para aquela revisão. Landing page nova é feita pelo time criativo da agência, fora do plugin.
 
 **Pacote**:
 O conjunto de guias, modelos, scripts, casos de referência e índice de fontes instalado como plugin `ee-trieme`.

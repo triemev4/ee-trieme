@@ -1,6 +1,6 @@
 ---
 name: plano-final
-description: "Use quando o consultor pedir a Semana 5 da Estruturação Estratégica, o Planejamento Estratégico + Entregáveis de um cliente. Use quando pedir o plano final, o Mapa de Ações, a restrição principal, o Relatório Estratégico do Negócio, criativos ou manuais. Pedido específico de landing page segue ao guia landing-page."
+description: "Use quando o consultor pedir a Semana 5 da Estruturação Estratégica, o Planejamento Estratégico + Entregáveis de um cliente. Use quando pedir o plano final, o Mapa de Ações, a restrição principal, o Relatório Estratégico do Negócio, criativos ou manuais. Landing page é do time criativo da agência; este guia não a produz."
 model: sonnet
 argument-hint: "[Nome do cliente]"
 ---
@@ -17,7 +17,7 @@ Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome
 - `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/base-de-todo-encontro.md`, `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/esqueleto/semana-5-planejamento.md`, `${CLAUDE_PLUGIN_ROOT}/skills/plano-final/entregaveis.md` e `${CLAUDE_PLUGIN_ROOT}/skills/plano-final/metodo-planejamento.md`, que dá a ordem do raciocínio da semana e a fonte de cada regra.
 - Da ficha, só o que a semana usa:
   ```
-  python "${CLAUDE_PLUGIN_ROOT}/scripts/ler_ficha.py" "<cliente>/<Nome>.md" --cabecalho --secoes "Status, Contrato, Números-fonte, Meta, Direcionamento, Restrição, Pontos, Decisões por encontro, Contexto do consultor, Persona, Pendências, Landing page" --obrigatorias "Status, Números-fonte"
+  python "${CLAUDE_PLUGIN_ROOT}/scripts/ler_ficha.py" "<cliente>/<Nome>.md" --cabecalho --secoes "Status, Contrato, Números-fonte, Meta, Direcionamento, Restrição, Pontos, Decisões por encontro, Contexto do consultor, Persona, Pendências" --obrigatorias "Status, Números-fonte"
   ```
 - Os insumos novos pelo `_texto/` (rode a extração se faltar ou se chegou insumo novo):
   ```
@@ -38,7 +38,7 @@ Numa rodada só, cada pergunta com a resposta recomendada: o que falta para fech
 **Pronto quando:** cada resposta está na ficha ou virou pendência com dono e data.
 
 ## 3. Entregáveis
-Cada entregável pelo modelo de `entregaveis.md`, com o status atualizado na matriz. Criativos e manuais podem ser preparados em paralelo quando independentes. LP contratada: retome `/ee-trieme:landing-page <Nome>` e confira a revisão atual, incluindo decisões da S4. Não crie outra versão por um método separado. Texto compartilhado com criativos vem da copy reconciliada.
+Cada entregável pelo modelo de `entregaveis.md`, com o status atualizado na matriz. Criativos e manuais podem ser preparados em paralelo quando independentes. LP contratada: quem faz é o time criativo; na matriz, registre o status que ele informar.
 
 **Pronto quando:** cada item da matriz tem arquivo em `<pasta>/Entregaveis/` ou status real com o motivo.
 

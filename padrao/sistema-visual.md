@@ -14,7 +14,7 @@ Padrão único das 5 semanas: documento de scroll único, de tela cheia por seç
 
 - Os nomes das variáveis ficam como estão (`--black` é o fundo, `--white` é o texto, `--red` é o dourado): os componentes dependem deles. Aceita leve ajuste de matiz do dourado por cliente, com os demais tokens fixos.
 - Cor fixa em SVG (gradiente, rosca, ícone) usa os hex dourado, bronze e `#8B3A1A` (alerta legível sobre fundo claro).
-- A paleta vale para todo material interno. Entregável com a marca do cliente (landing page) usa a identidade dele, sem monograma.
+- A paleta vale para todo material interno. Entregável com a marca do cliente usa a identidade dele, sem monograma.
 
 **Hover vinho (todo card):** `.cell`, `.quad`, `.field-card`, `.segcard`, `.flowchain .fc`, `.gr`, `.ac`, `.fase-grid .fg`, `.frente`, `.diag-acao > div`, `.acao-card`, `.kpi-canvas`, `.auto-card`.
 - Fundo e borda `var(--vinho)` com `!important` (vence `.cell.warn` e `.fc.now`), `box-shadow:0 12px 28px var(--vinho-glow)`, `translateY(-3px)`.

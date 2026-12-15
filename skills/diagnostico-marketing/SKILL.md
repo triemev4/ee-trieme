@@ -106,5 +106,3 @@ Ele lê o rascunho, põe o peso da mão e decide a trava de marketing e a nota d
 
 ## 8. Depois da reunião
 Siga `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/rotina-pos-encontro.md` com `--semana 3`. Desta semana: a trava, o forecast em Números-fonte, e a mensagem com o achado de uma frente, a validação, o gancho com data e as pendências específicas. O consultor decide o envio do HTML, do DOCX e da mensagem.
-
-Após registrar as decisões, leia Landing page na ficha. Se confirmada no escopo, encaminhe `/ee-trieme:landing-page <Nome>` para produzir a primeira versão entre S3 e S4. Decisão ausente: o guia resolve com o consultor. Sem LP, siga à S4; falta de MCP ou ativo visual não impede o encontro.
