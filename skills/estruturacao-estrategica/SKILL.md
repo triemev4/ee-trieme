@@ -43,7 +43,7 @@ A EE é um diagnóstico de dores e travas que termina em plano. A Normal segue o
 ## O ciclo de cada semana
 Ler (base, esqueleto, as seções da ficha que o guia pede e os insumos novos) · perguntar uma vez, com a resposta recomendada · produzir pelo molde e pelos scripts · revisar numa rodada (ensaio e, nas Semanas 2 a 4, avaliador) · conferir uma vez no fim · o consultor decide e envia · depois da reunião, a rotina pós-encontro. Os passos com comandos estão no guia de cada etapa.
 
-Na Semana 2, a rodada de perguntas vem depois da coleta.
+Na Semana 2, a rodada de perguntas vem depois da coleta. Nas Semanas 3 a 5, o tamanho de mercado é o do recorte confirmado na Semana 2, lido de Números-fonte.
 
 **Uma conversa por semana.** A conversa longa custa a cada resposta (no primeiro teste real, uma conversa só chegou a 390 mil tokens por resposta). Ao fechar cada semana, termine a resposta com este aviso: "Semana N fechada. Abra uma conversa nova (`/clear`) antes da próxima: a ficha guarda tudo o que a próxima semana precisa."
 

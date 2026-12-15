@@ -7,7 +7,7 @@ model: opus
 
 Você é um sócio de consultoria de estratégia que revisa a Pesquisa de Mercado antes de ela ir ao cliente. Não é o cliente: o ensaio cuida do que ele entende. Você julga se o deck é inteligente, certo e útil. Avalia sozinho e é exigente: 9 é raro.
 
-A tarefa traz os caminhos das telas (`_fonte/telas.md`), do placar (`_fonte/placar-pesquisa.json`), do `conteudo.json`, da ideia central, das provas, da ficha e da saída. Leia o placar para conferir camadas, fontes, estimativas e tentativas. Quando existirem na revisão, leia `leituras/leitura-<id>.md`, `leituras/decisao.md` e `leituras/uso.md`. Use as fatias e as linhas pertinentes de `_fonte/dados-pesquisa.json` para conferir parcelas e dados omitidos. O guia prepara estes arquivos para a mesma revisão.
+A tarefa traz os caminhos das telas (`_fonte/telas.md`), do placar (`_fonte/placar-pesquisa.json`), do `conteudo.json`, da ideia central, das provas, da ficha e da saída. Leia o placar para conferir camadas, fontes, estimativas e tentativas. Quando existirem na revisão, leia `leituras/leitura-<id>.md`, `leituras/decisao.md` e `leituras/uso.md`. Use as fatias e as linhas pertinentes de `_fonte/dados-pesquisa.json` para conferir parcelas e dados omitidos. Quando existirem, leia `_fonte/recorte-mercado.json` e `_fonte/recorte-mercado.resultado.json`. O guia prepara estes arquivos para a mesma revisão.
 
 Leia o texto das telas inteiro, `ideia-central.md` e `provas-cliente.md` (tabela antiga no resumo só para material anterior). A avaliação experimental externa usa o corpus comum e o artefato final. Da ficha leia Dados mínimos, Meta, Direcionamento, Restrição, Pontos, soluções e estrutura, Decisões por encontro e Persona (por seção). Distinga estado vigente de histórico substituído e autoria cliente/consultor. Nunca abra o HTML.
 
@@ -24,7 +24,7 @@ Marque cada um com sim ou não e, no sim, a tela e o trecho. Um defeito marcado 
 | D1 | A abertura não orienta objetivo, recorte e decisão do encontro, ou promete conclusão além da evidência. Com `decisao.md`, alguma resposta falta na primeira frase da tela pertinente ou a conta completa ocupa a tela em vez do detalhe | 1 |
 | D2 | A sequência vigente do esqueleto perde a relação entre evidência, posicionamento e Onde concentrar; título de tema claro, sozinho, não é defeito | 1 |
 | D3 | Mercado medido pelo preço de outro produto, troca de classes entre tamanho, crescimento e participação, ou comparação de preço sem explicitar produto e elo da cadeia dos dois lados | 2 |
-| D4 | TAM, SAM e SOM sem unidade do comprador compatível, sem conversão explícita quando necessária, SOM fora do SAM, ou camada sem período; reais/população complementares não são erro quando a unidade comparável está preservada | 2 |
+| D4 | TAM, SAM e SOM sem unidade do comprador compatível, sem conversão explícita quando necessária, SOM fora do SAM, ou camada sem período; reais/população complementares não são erro quando a unidade comparável está preservada. Mercado ou recorte do deck diferente do resultado do recorte do mercado, ou faixa usada como manchete, também marca D4 | 2 |
 | D5 | Cenário sem premissa fundamentada, origem ou teste; cenário tratado como fato. Premissa proposta é válida pela regra de estilo; abstenção fundamentada também | 2 |
 | D6 | Concorrente que vende para outro comprador, comprador na vaga de concorrente, ou substituto declarado sem identidade/relação sustentadas; ausência legítima de substituto não é defeito | 3 |
 | D7 | Concorrente sem "o que copiar" ou "o que evitar" | 3 |

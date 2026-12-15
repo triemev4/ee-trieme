@@ -1,0 +1,84 @@
+# Recorte do mercado · uma definição só, do começo ao fim
+
+O tamanho do mercado depende de três escolhas: quais produtos entram, de que ano, e como repartir o mercado de comparação para chegar ao recorte do cliente. Se cada conta escolhe de novo, o número muda de uma rodada para outra e o consultor não consegue defendê-lo. Por isso a escolha é feita uma vez, depois da coleta, e fica em `<semana>/_fonte/recorte-mercado.json`. Todas as contas de mercado saem dele.
+
+## Quem faz o quê
+
+- O especialista de tamanho propõe o recorte, pelas regras abaixo.
+- O script confere o recorte e gera as contas de mercado.
+- O consultor confirma na rodada de perguntas. Até lá, o recorte vale como proposto.
+- Ninguém mais calcula o mercado por outro caminho. Quem discordar diz o motivo em "O que falta" ou nas objeções, e o consultor decide.
+
+## Regras de escolha
+
+1. **Produtos.** Entram todas as linhas coletadas que medem o que o cliente vende, no mesmo local, no mesmo ano e na mesma unidade. Linha parecida que fica de fora vai em `fora`, com o motivo. Na dúvida entre incluir e excluir uma classe que contém o produto do cliente, inclua e diga o que mais ela contém.
+2. **Ano.** O mais recente em que todas as parcelas do mercado existem na mesma tabela ou série. Um ano mais novo que veio de outra tabela entra na curva como ponto anotado, e não na soma.
+3. **Como repartir**, nesta ordem de preferência. A primeira que existir é a principal:
+   1. `direto`: o mercado do produto medido no próprio recorte;
+   2. `compradores`: as empresas ou pessoas compradoras do recorte sobre as do local de comparação;
+   3. `demanda`: PIB, população ou renda do recorte sobre o local de comparação.
+
+   A segunda que existir entra como conferência. Base de `oferta` (produção, abate, indústria do local) mede onde se fabrica, e não onde se compra: só entra como teto, com esse rótulo.
+4. **Mesmo ano na base.** Numerador e denominador de uma base são do mesmo ano e da mesma unidade. De preferência, o ano do mercado.
+5. **Premissas da conta da meta** (por exemplo, compras por ano de um cliente novo, tempo até a primeira compra, meses faturando). Cada uma traz piso, teto, fundamento e origem. O centro não se escolhe: o script usa o dado do cliente, quando houver, e, sem ele, o ponto médio entre o piso e o teto. O teto nunca vira o cenário central.
+
+## Como aparece no deck
+
+- Um número principal para o mercado de comparação e um para o recorte, com o rótulo "estimativa V4" quando houver rateio.
+- A faixa aparece uma vez, como prova de que a conclusão aguenta: "mesmo pela base de conferência, a meta é X% do recorte".
+- O teto de oferta entra rotulado como teto, ou fica no detalhe.
+- A linha de fonte diz, em palavras simples, o que entrou no mercado, o ano e a base de rateio.
+- A segunda conta, de baixo para cima (compradores vezes gasto por comprador), continua valendo quando houver parcelas, como manda o passo 6 do guia.
+
+## Formato do arquivo
+
+Os ids são os das linhas de `dados-pesquisa.json`. O exemplo é fictício.
+
+```json
+{
+  "esquema_recorte": 1,
+  "produto": "o que o cliente vende, em uma linha",
+  "mercado": {
+    "descricao": "Receita da indústria do produto no local de comparação",
+    "periodo": "2023",
+    "parcelas": [
+      {"id": "D101", "rotulo": "classe A do produto"},
+      {"id": "D102", "rotulo": "classe B do produto"}
+    ],
+    "fora": [
+      {"id": "D103", "motivo": "ano mais novo, de outra tabela; entra só como ponto anotado da curva"}
+    ]
+  },
+  "bases": [
+    {
+      "tipo": "compradores",
+      "papel": "principal",
+      "descricao": "empresas compradoras do recorte sobre as do local de comparação",
+      "periodo": "2023",
+      "numerador": ["D201", "D202"],
+      "denominador": ["D200"]
+    },
+    {
+      "tipo": "demanda",
+      "papel": "conferencia",
+      "descricao": "PIB do recorte sobre o do local de comparação",
+      "periodo": "2023",
+      "numerador": ["D301", "D302"],
+      "denominador": ["D300"]
+    }
+  ],
+  "premissas_da_meta": [
+    {
+      "id": "compras_por_ano",
+      "descricao": "compras por ano de um cliente novo",
+      "piso": "12",
+      "teto": "25",
+      "fundamento": "o piso é uma compra por mês; o teto é o que a receita atual comporta",
+      "origem": "premissa: consultoria (proposta), dd/mm/aaaa"
+    }
+  ],
+  "confirmacao": {"estado": "proposto"}
+}
+```
+
+Quando o consultor confirma, `confirmacao` vira `{"estado": "confirmado", "data": "dd/mm/aaaa"}`. Quando ele muda uma escolha, o arquivo é corrigido, o script roda de novo e a decisão dele entra em Decisões por encontro, na ficha.

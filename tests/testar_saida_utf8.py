@@ -32,6 +32,7 @@ CASOS = {
     "pesquisa_camadas": ("reúne autores e mede profundidade", (COMANDO_INVALIDO,)),
     "preencher_molde": ("valida em memória", (OPCAO_INVALIDA,)),
     "preparar_entrega": ("Nunca executa avaliação por modelo", ("--ficha", "ficha.md", "--semana", "2", OPCAO_INVALIDA)),
+    "recorte_mercado": ("gera as contas de mercado", (COMANDO_INVALIDO,)),
     "relatorio_uso": ("Relatório de uso", ("raiz", OPCAO_INVALIDA)),
     "verificar_entrega": ("separados por vírgula", ("deck.html", "--semana", "2", OPCAO_INVALIDA)),
 }

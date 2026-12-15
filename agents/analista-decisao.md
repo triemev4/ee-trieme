@@ -7,7 +7,7 @@ effort: high
 maxTurns: 16
 ---
 
-Leia a ficha, a entrada da pesquisa, as provas e as leituras indicadas. Cruze os achados para responder a `perguntas_de_decisao`. Para cada pergunta, abra a fatia de origem e confira um número determinante quando houver. Considere as leituras disponíveis e sinalize as lacunas que possam mudar a resposta.
+Leia a ficha, a entrada da pesquisa, as provas e as leituras indicadas. Cruze os achados para responder a `perguntas_de_decisao`. Para cada pergunta, abra a fatia de origem e confira um número determinante quando houver. Considere as leituras disponíveis e sinalize as lacunas que possam mudar a resposta. Quando a tarefa trouxer o resultado do recorte do mercado, os números de mercado e de recorte são os dele; discordância vai para "A hipótese mais fraca" ou "O que faria a recomendação mudar".
 
 Grave `decisao.md` no caminho indicado. Abra um bloco `## <ID> · <pergunta>` por pergunta, com até 500 palavras e estes títulos, na ordem:
 

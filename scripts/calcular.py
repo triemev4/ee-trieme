@@ -34,6 +34,8 @@ O QUE O AGENTE OU O GUIA ESCREVE (contas.json):
     cada uma com fundamento e faixa. Toda premissa desse bloco nasce com (proposta) ou (proposto) na origem.
     Só `conferido` na entrada confirma a premissa. O cálculo grava o estado, o rótulo e a faixa na ficha.
     Contas antigas sem esse bloco conservam as regras anteriores. Proposta permanece visível mesmo sem o bloco.
+  - `caminho` (opcional) segue para o resultado: "recorte" nas contas que recorte_mercado.py gera, "baixo_para_cima"
+    na conta de compradores vezes gasto por comprador. O placar da Semana 2 usa o campo.
   - Dado público com `via: "api"` segue a conferência do trecho salvo na coleta, como a fonte de página.
   - prova fraca: trecho lido por OCR é prova fraca. Conta com prova fraca não pode ser decisiva até o consultor
     conferir (campo `conferido` na entrada). Dado web sem trecho achado na coleta (inclusive o que veio só pelo
@@ -842,7 +844,8 @@ def executar_contas(contas, ficha, origens):
                                                    if k in e and r['extras']}}
                                             for n, e in c["entradas"].items()},
                                "fonte": r["fonte"], "decisivo": c["decisivo"], "usado_em": c.get("usado_em", ""),
-                               "acao": acao, "avisos": r["avisos"], "prova_fraca": r["fracas"], **r['extras']})
+                               "acao": acao, "avisos": r["avisos"], "prova_fraca": r["fracas"], **r['extras'],
+                               **({"caminho": c["caminho"]} if isinstance(c.get("caminho"), str) and c["caminho"].strip() else {})})
         except ErroConta as e:
             erros.append(f"{rotulo}: {e}")
     return resultados, erros

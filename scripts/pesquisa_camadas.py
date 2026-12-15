@@ -19,6 +19,7 @@ from urllib.parse import quote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dados_publicos import gravar_json, ler_json, local_sidra
 import coletar_fontes as coletor
+import recorte_mercado as recorte
 
 CONFIG_CAMADAS = Path(__file__).resolve().parents[1] / 'skills/pesquisa-mercado/camadas.json'
 DETALHE_DADOS = 'Detalhe · Dados de mercado por camada'
@@ -826,6 +827,34 @@ def motivos_leituras(fonte, plano, medir_deck):
     return motivos
 
 
+def motivos_recorte(fonte, dados, contas):
+    """Recorte do mercado ausente, reprovado ou contornado por conta de mercado feita por fora."""
+    if not any(d.get('camada') == 'dinheiro' and tem_valor(d) for d in dados['dados'] if isinstance(d, dict)):
+        return []
+    caminho = fonte / 'recorte-mercado.json'
+    if not caminho.is_file():
+        return ['recorte do mercado ausente']
+    try:
+        recorte_lido = json.loads(caminho.read_text(encoding='utf-8-sig'))
+        erros, _ = recorte.conferir(recorte_lido, dados)
+    except (ValueError, OSError, KeyError, TypeError, AttributeError) as erro:
+        return [f'recorte do mercado reprovado: {caminho.name} ilegível ({erro})']
+    if erros:
+        return ['recorte do mercado reprovado: ' + '; '.join(erros)]
+    nomes = set(recorte.nomes_das_contas(recorte_lido))
+    motivos = []
+    for conta in contas:
+        cobre = (conta.get('estimativa') or conta).get('cobre') or []
+        if not {recorte.COBRE_MERCADO, recorte.COBRE_RECORTE}.intersection(cobre):
+            continue
+        if conta.get('caminho') == 'baixo_para_cima':
+            continue
+        if conta.get('caminho') == recorte.CAMINHO and conta.get('dado') in nomes:
+            continue
+        motivos.append(f"conta de mercado fora do recorte: {conta.get('dado') or conta.get('id')}")
+    return motivos
+
+
 def placar(args):
     fonte = args.semana / '_fonte'
     dados = ler_para_placar(fonte / 'dados-pesquisa.json', {'dados': []})
@@ -849,6 +878,7 @@ def placar(args):
         conteudo = ler_para_placar(args.conteudo, {}) if args.conteudo else {}
         saida['deck'] = regua_deck(args.telas, conteudo, respondidos)
     saida['motivos'].extend(motivos_leituras(fonte, plano or {}, bool(args.telas)))
+    saida['motivos'].extend(motivos_recorte(fonte, dados, contas))
     if plano:
         if saida['cobertura_obrigatorios'] < plano['minimos']['cobertura_obrigatorios']:
             saida['motivos'].append('cobertura dos obrigatórios abaixo do mínimo')
