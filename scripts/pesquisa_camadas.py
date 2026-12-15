@@ -8,6 +8,8 @@ sys.dont_write_bytecode = True
 import argparse
 from collections import Counter, defaultdict
 from copy import deepcopy
+from decimal import Decimal, ROUND_HALF_UP
+from functools import lru_cache
 import hashlib
 from html import escape
 import json
@@ -612,12 +614,77 @@ def sites(urls):
     return sorted({coletor.sem_www(urlsplit(u).hostname) for u in urls if urlsplit(u).hostname})
 
 
+NAO_LETRA = rf'(?![{coletor.LETRA}])'
+PALAVRAS_DE_ESCALA = tuple((escala, rf'(?:{palavras}){NAO_LETRA}') for escala, palavras in (
+    (10 ** 3, r'mil'), (10 ** 6, r'milh(?:ão|ões|ao|oes)|mi'),
+    (10 ** 9, r'bilh(?:ão|ões|ao|oes)|bi'), (10 ** 12, r'trilh(?:ão|ões|ao|oes)|tri')))
+SINAL_DE_PERCENTUAL = rf'(?:%|por[ \u00a0]cento{NAO_LETRA}|percent{NAO_LETRA})'
+ESCALA_NA_UNIDADE = re.compile(r'(mil|milh(?:ao|oes)|bilh(?:ao|oes)|trilh(?:ao|oes))\b')
+FIM_DO_NUMERO = r'(?!\d|[.,]\d)[ \u00a0\u202f]{0,2}'
+
+
+def valor_absoluto(valor, unidade):
+    """Valor em unidades inteiras, ou None se não for número. A escala da unidade (Mil, Milhões, Bilhões)
+    multiplica o número, a menos que o próprio valor já traga a palavra de escala."""
+    alvo = coletor.alvo_numerico(str(valor))
+    if alvo is None or alvo[1]:
+        return None
+    if coletor.TERMO_NUMERO.match(str(valor))['esc']:
+        return alvo[0]
+    escala = ESCALA_NA_UNIDADE.match(coletor.sem_acento(unidade or ''))
+    return alvo[0] * (coletor.ESCALA_TXT[escala[1]] if escala else 1)
+
+
+@lru_cache(maxsize=None)
+def formas_em_outra_escala(valor, unidade):
+    """Como o deck escreve o valor numa escala maior: (número com vírgula, palavras da escala).
+    Vale cada escala em que o valor dividido por ela fica entre 1 e 999,99, com uma e com duas casas;
+    sem casa decimal só quando as duas casas são zero."""
+    absoluto = valor_absoluto(valor, unidade)
+    formas = []
+    for escala, palavras in PALAVRAS_DE_ESCALA if absoluto is not None else ():
+        quociente = absoluto / escala
+        if not Decimal(1) <= quociente <= Decimal('999.99'):
+            continue
+        duas, uma = (quociente.quantize(Decimal(casas), ROUND_HALF_UP) for casas in ('0.01', '0.1'))
+        candidatos = [f'{duas:f}', f'{uma:f}'] + ([f'{duas:.0f}'] if duas == duas.to_integral_value() else [])
+        formas.extend((candidato.replace('.', ','), palavras) for candidato in dict.fromkeys(candidatos)
+                      if Decimal(candidato) < 1000)
+    return tuple(formas)
+
+
+def arredondado_para_percentual(valor, unidade):
+    """O valor com uma casa decimal e vírgula, quando a linha ou a conta está em percentual."""
+    alvo = coletor.alvo_numerico(str(valor))
+    if alvo is None or not (alvo[1] or re.search(r'%|percent', coletor.sem_acento(unidade or ''))):
+        return None
+    return f"{alvo[0].quantize(Decimal('0.1'), ROUND_HALF_UP):f}".replace('.', ',')
+
+
+def numero_em_tela(texto, valor, unidade):
+    """O número aparece na tela como está, numa escala maior (8,9 bilhões para 8876961 em Mil Reais)
+    ou arredondado com o sinal de percentual (24,9% para 24,94)."""
+    if coletor.procurar_termo(texto, {'termo': str(valor)})['achou']:
+        return True
+    formas = list(formas_em_outra_escala(str(valor), str(unidade or '')))
+    percentual = arredondado_para_percentual(valor, unidade)
+    if percentual is not None:
+        formas.append((percentual, SINAL_DE_PERCENTUAL))
+    return any(re.search(rf'(?<![\d.,]){re.escape(forma)}{FIM_DO_NUMERO}{palavras}', texto, re.I)
+               for forma, palavras in formas)
+
+
+def valor_sem_numero(linha):
+    """Linha cujo conteúdo é texto, qualquer que seja a unidade (texto, norma ou outra): vale o link da fonte."""
+    return linha.get('unidade') == 'texto' or coletor.alvo_numerico(str(linha.get('valor'))) is None
+
+
 def valor_em_tela(linha, texto):
-    if coletor.procurar_termo(texto, {'termo': str(linha['valor'])})['achou']:
+    unidade = linha.get('unidade')
+    if numero_em_tela(texto, linha['valor'], unidade):
         return True
     faixa = linha.get('faixa')
-    return bool(faixa) and all(coletor.procurar_termo(texto, {'termo': faixa[ponta]})['achou']
-                               for ponta in ('piso', 'teto'))
+    return bool(faixa) and all(numero_em_tela(texto, faixa[ponta], unidade) for ponta in ('piso', 'teto'))
 
 
 def corpo_e_links(corpo):
@@ -707,8 +774,8 @@ def regua_telas(extraidas, conteudo, respondidos):
                  if any(valor_em_tela(linha, texto) for linha in linhas if linha.get('unidade') != 'texto'
                         for texto in textos)}
     por_link = {chave for chave, linhas in respondidos.items()
-                if any(url_chave(linha.get('link')) in links_do_deck for linha in linhas
-                       if linha.get('unidade') == 'texto')}
+                if any(url_chave(linha['link']) in links_do_deck for linha in linhas
+                       if linha.get('link') and valor_sem_numero(linha))}
     usados = [chave for chave in respondidos if chave in por_valor or chave in por_link]
     fora = [{'item': chave, 'ids': list(dict.fromkeys(l.get('id') or l.get('dado') for l in linhas
                                                       if l.get('id') or l.get('dado')))}

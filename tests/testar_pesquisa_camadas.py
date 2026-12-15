@@ -1152,6 +1152,131 @@ class PesquisaCamadas(unittest.TestCase):
         self.assertEqual(deck['sites_diferentes'], 1)
         self.assertIn('link', deck['nota_uso_no_deck'])
 
+    def uso(self, linhas, texto, link=None):
+        """Resultado da régua do deck para um item com as linhas dadas e uma tela com o texto dado."""
+        from pesquisa_camadas import regua_deck
+        rodape = f'\nRODAPÉ: [Fonte]({link})' if link else ''
+        caminho = self.telas(f'## Tela 1 · 01 · Análise\n{texto}{rodape}\n')
+        return regua_deck(caminho, {}, {'a.x': linhas})
+
+    def conta(self, linhas, texto, link=None):
+        return self.uso(linhas, texto, link)['itens_no_deck'] == ['a.x']
+
+    def test_regua_reconhece_o_numero_escrito_em_outra_escala(self):
+        mil_reais = [{'valor': '8876961', 'unidade': 'Mil Reais'}]
+        casos = (
+            (mil_reais, 'Mercado de R$ 8,9 bilhões em 2024', True),
+            (mil_reais, 'Mercado de R$ 8,88 bilhões', True),
+            (mil_reais, 'Mercado de R$ 8,9 bi', True),
+            (mil_reais, 'Mercado de R$ 8,9bilhões', True),
+            (mil_reais, 'MERCADO DE R$ 8,9 BILHÕES', True),
+            (mil_reais, 'Mercado de R$ 8,9 milhões', False),
+            (mil_reais, 'Mercado de R$ 8,9 mil', False),
+            (mil_reais, 'Cada praça tem 8,9 lojas', False),
+            (mil_reais, 'Mercado de R$ 8,9', False),
+            (mil_reais, 'Mercado de R$ 18,9 bilhões', False),
+            (mil_reais, 'Mercado de R$ 8,87 bilhões', False),
+            (mil_reais, 'Mercado de R$ 8,9 a 14,9 bilhões', False),
+            ([{'valor': '14.899.675', 'unidade': 'Mil Reais'}], 'Teto de R$ 14,9 bilhões', True),
+            ([{'valor': '14.899.675', 'unidade': 'Mil Reais'}], 'Teto de R$ 14,9 milhões', False),
+            ([{'valor': '7000000', 'unidade': 'Unidades'}], 'Cerca de 7 milhões de lojas', True),
+            ([{'valor': '7000000', 'unidade': 'Unidades'}], 'Cerca de 7,0 milhões de lojas', True),
+            ([{'valor': '7000000', 'unidade': 'Unidades'}], 'Cerca de 7,00 mi de lojas', True),
+            ([{'valor': '7000000', 'unidade': 'Unidades'}], 'Cerca de 7 mil lojas', False),
+            ([{'valor': '7000000', 'unidade': 'Unidades'}], 'Cerca de 7 bilhões de lojas', False),
+            ([{'valor': '13048', 'unidade': 'Unidades'}], 'São 13,05 mil lojas', True),
+            ([{'valor': '13048', 'unidade': 'Unidades'}], 'São 13,0 mil lojas', True),
+            ([{'valor': '13048', 'unidade': 'Unidades'}], 'São 13 mil lojas', False),
+            ([{'valor': '13048', 'unidade': 'Unidades'}], 'São 13.048 lojas', True),
+            ([{'valor': '13048', 'unidade': 'Unidades'}], 'São 13048 lojas', True),
+            ([{'valor': '2500', 'unidade': 'Milhões de reais'}], 'Fatura R$ 2,5 bilhões', True),
+            ([{'valor': '2500', 'unidade': 'Milhões de reais'}], 'Fatura R$ 2,50 bi', True),
+            ([{'valor': '2500', 'unidade': 'Milhões de reais'}], 'Fatura R$ 2,5 milhões', False),
+            ([{'valor': '2500000000000', 'unidade': 'R$'}], 'Soma R$ 2,5 trilhões', True),
+            ([{'valor': '2500000000000', 'unidade': 'R$'}], 'Soma R$ 2,5 tri', True),
+            ([{'valor': '2500000000000', 'unidade': 'R$'}], 'Soma R$ 2,5 bilhões', False),
+            ([{'valor': '140', 'unidade': 'R$'}], 'Custa R$ 1,4 mil', False),
+            ([{'valor': '140', 'unidade': 'R$'}], 'Custa R$ 0,14 mil', True),
+        )
+        for linhas, texto, esperado in casos:
+            with self.subTest(valor=linhas[0]['valor'], unidade=linhas[0]['unidade'], texto=texto):
+                self.assertEqual(self.conta(linhas, texto), esperado)
+
+    def test_regua_aplica_a_escala_a_cada_ponta_da_faixa(self):
+        faixa = [{'valor': '11.000.000', 'unidade': 'Mil Reais',
+                  'faixa': {'piso': '8.876.961', 'teto': '14.899.675'}}]
+        self.assertTrue(self.conta(faixa, 'Entre R$ 8,9 bilhões e R$ 14,9 bilhões'))
+        self.assertFalse(self.conta(faixa, 'Entre R$ 8,9 e R$ 14,9 bilhões'))
+        self.assertFalse(self.conta(faixa, 'Até R$ 14,9 bilhões'))
+        self.assertTrue(self.conta(faixa, 'Mercado de R$ 11 bilhões'))
+        percentuais = [{'valor': '20,00', 'unidade': '%', 'faixa': {'piso': '17,24', 'teto': '24,94'}}]
+        self.assertTrue(self.conta(percentuais, 'Entre 17,2% e 24,9%'))
+        self.assertFalse(self.conta(percentuais, 'Entre 17,2% e 24,9'))
+
+    def test_regua_reconhece_percentual_arredondado_com_o_sinal(self):
+        casos = (
+            ([{'valor': '24,94', 'unidade': '%'}], 'Participação de 24,9%', True),
+            ([{'valor': '24,94', 'unidade': '%'}], 'Participação de 24,9 %', True),
+            ([{'valor': '24,94', 'unidade': '%'}], 'Participação de 24,9 por cento', True),
+            ([{'valor': '24,94', 'unidade': '%'}], 'Participação de 24,94%', True),
+            ([{'valor': '24,94', 'unidade': '%'}], 'Participação de 24,9', False),
+            ([{'valor': '24,94', 'unidade': '%'}], 'Participação de 25%', False),
+            ([{'valor': '24,94', 'unidade': '%'}], 'Participação de 24,8%', False),
+            ([{'valor': '24,94', 'unidade': '%'}], 'Participação de 124,9%', False),
+            ([{'valor': '24,94%', 'unidade': '%'}], 'Participação de 24,9%', True),
+            ([{'valor': '13,25', 'unidade': '% a.a.'}], 'Juros de 13,3% ao ano', True),
+            ([{'valor': '24,94', 'unidade': 'Unidades'}], 'Participação de 24,9%', False),
+        )
+        for linhas, texto, esperado in casos:
+            with self.subTest(valor=linhas[0]['valor'], texto=texto):
+                self.assertEqual(self.conta(linhas, texto), esperado)
+
+    def test_regua_conta_pelo_link_toda_linha_cujo_valor_nao_e_numero(self):
+        url = 'https://dados.example.org/regra'
+        norma = [{'valor': 'Decreto 9.013/2017, art. 2º', 'unidade': 'norma', 'link': url}]
+        parecer = [{'valor': 'Parecer 119 do órgão', 'unidade': 'parecer jurídico', 'link': url}]
+        texto = 'Texto da tela sem a regra citada.'
+        for linhas in (norma, parecer, [{**norma[0], 'unidade': 'texto'}]):
+            with self.subTest(unidade=linhas[0]['unidade']):
+                deck = self.uso(linhas, texto, url)
+                self.assertEqual(deck['itens_no_deck'], ['a.x'])
+                self.assertEqual(deck['itens_no_deck_por_link'], ['a.x'])
+                self.assertEqual(deck['itens_fora_do_deck'], [])
+                self.assertFalse(self.conta(linhas, texto, 'https://dados.example.org/outra'))
+                self.assertFalse(self.conta(linhas, texto))
+        self.assertFalse(self.conta([{**norma[0], 'link': None}], texto, url))
+        # Número com o link no deck e o valor ausente continua fora, qualquer que seja a unidade.
+        self.assertFalse(self.conta([{'valor': '140', 'unidade': 'R$', 'link': url}], texto, url))
+        self.assertFalse(self.conta([{'valor': '140', 'unidade': 'norma', 'link': url}], texto, url))
+        # Texto que aparece na tela continua contando pelo valor, com ou sem o link.
+        deck = self.uso(norma, 'Vale o Decreto 9.013/2017, art. 2º.')
+        self.assertEqual((deck['itens_no_deck'], deck['itens_no_deck_por_link']), (['a.x'], []))
+
+    def test_regua_nova_vale_para_a_previa_e_para_o_placar_com_telas(self):
+        url = 'https://dados.example.org/regra'
+        self.plano_curto({'a': [('mercado', 'moeda'), ('regra', 'texto'), ('taxa', 'percentual'),
+                                ('fora', 'moeda')]})
+        self.autor('a', dados=[self.dado('mercado', '8876961', 'Mil Reais'),
+                               self.dado('regra', 'Decreto 9.013/2017, art. 2º', 'norma', link=url),
+                               self.dado('taxa', '24,94', '%'),
+                               self.dado('fora', '3200000', 'Mil Reais')])
+        self.juntar()
+        conteudo = self.json(self.fonte / 'conteudo.json', {'telas': [
+            {'eyebrow': '01 · Análise', 'h2': 'Um mercado de R$ 8,9 bilhões',
+             'blocos': [{'t': 'cell', 'texto': 'Participação de 24,9%'}],
+             'fontes': [['Regra', 'Decreto', url]]}]})
+        r = self.cli('placar', '--semana', self.semana, '--previa', '--conteudo', conteudo)
+        self.assertLessEqual(len(r.stdout.splitlines()), 15)
+        previa = self.ler('placar-previa.json')['deck']
+        self.assertEqual(previa['itens_no_deck'], ['a.mercado', 'a.regra', 'a.taxa'])
+        self.assertEqual([i['item'] for i in previa['itens_fora_do_deck']], ['a.fora'])
+        telas = self.telas('## Tela 1 · 01 · Análise · Um mercado de R$ 8,9 bilhões\n'
+                           f'Participação de 24,9%\nRODAPÉ: [Regra]({url})\n')
+        deck = self.placar('--telas', telas, '--conteudo', conteudo)['deck']
+        self.assertEqual(deck['itens_no_deck'], ['a.mercado', 'a.regra', 'a.taxa'])
+        self.assertEqual(deck['itens_no_deck_por_link'], ['a.regra'])
+        self.assertEqual([i['item'] for i in deck['itens_fora_do_deck']], ['a.fora'])
+
     def test_deck_usa_faixa_da_estimativa_quando_as_pontas_estao_na_mesma_tela(self):
         self.plano_curto({'a': [('x', 'moeda')]})
         contas = self.json(self.fonte / 'contas.resultado.json', {'resultados': [
