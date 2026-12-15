@@ -58,6 +58,7 @@ Direto e seco, de quem entende do negócio do cliente, como conversa entre duas 
 ## Números e formatação
 
 - Vírgula decimal e ponto de milhar: `R$ 1.500,00`. Percentual sem espaço antes do `%`.
+- Contagem de coisas inteiras não leva casa decimal: "12 distribuidores", não "12,0 distribuidores". Na conta, use `casas: 0` para contagem.
 - Faixa com "a" (`R$ 30 a 50 mil`, `6 a 12 meses`); aproximação com uma forma só ("cerca de" ou "~").
 - Estatística de mercado traz fonte e ano entre parênteses.
 - Nos documentos, cabeçalhos numerados em hierarquia (2, 2.1, 2.1.1) e tabelas comparativas em markdown.

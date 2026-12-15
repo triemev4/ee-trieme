@@ -521,6 +521,37 @@ def outros_clientes_da_pasta(html_path, cliente):
     return []
 
 
+# ---------- contagem sem casa decimal ----------
+
+# Número inteiro escrito com ",0" e seguido de palavra: "12,0 distribuidores". Contagem de coisas inteiras não leva casa decimal.
+CONTAGEM_COM_ZERO = re.compile(r"(?<![\d.,])((?:\d{1,3}(?:\.\d{3})+|\d+),0)(?!\d)[ \t ]*([^\W\d_]+|%)?")
+UNIDADES_DE_GRANDEZA = {"mil", "milhão", "milhões", "bilhão", "bilhões", "kg", "g", "t", "km", "m", "h", "s", "ms"}
+QUEBRAS_DE_BLOCO = re.compile(r"(?i)</?(?:td|th|tr|li|ul|ol|p|div|h[1-6]|br|table|section|article|header|footer|figure|"
+                              r"figcaption|blockquote|dt|dd|details|summary)\b[^>]*>")
+
+
+def avisos_de_contagem(secs):
+    """Um aviso por tela que escreve contagem com casa decimal ("12,0 distribuidores"). Fica de fora o número
+    depois de R$, o percentual e a palavra que é unidade de medida ou de grandeza (mil, milhões, kg, km, h...).
+    Blocos e células diferentes não se juntam: o "7,0" de uma célula não lê a palavra da vizinha."""
+    avisos = []
+    for sec in secs:
+        txt = unescape(re.sub(r"<[^>]+>", " ", QUEBRAS_DE_BLOCO.sub("\n", sec)))
+        achados = []
+        for m in CONTAGEM_COM_ZERO.finditer(txt):
+            palavra = m.group(2)
+            if not palavra or palavra == "%" or palavra.casefold() in UNIDADES_DE_GRANDEZA:
+                continue
+            if re.search(r"\$\s*$", txt[max(0, m.start() - 8):m.start()]):
+                continue
+            achados.append(f"{m.group(1)} {palavra}")
+        achados = list(dict.fromkeys(achados))
+        if achados:
+            avisos.append(f'contagem com casa decimal na tela "{nome_da_tela(sec)}": ' + "; ".join(f'"{x}"' for x in achados[:5])
+                          + (" e mais" if len(achados) > 5 else "") + '; escreva sem ",0" (casas: 0 nas contas)')
+    return avisos
+
+
 TEMPO_VISUAL = 25  # segundos para a conferência visual (o gatilho de gravação dá 30 s ao verificador)
 
 
@@ -640,6 +671,8 @@ def _main():
         resto = [c for c in codigos if c not in da_ficha]
         if resto:
             avisos.append("B5 · possível código interno na tela: " + ", ".join(resto) + "; o cliente não sabe o que é")
+
+    avisos += avisos_de_contagem(secs)
 
     evitados = termos_evitados_no_texto(txt)
     if evitados:
