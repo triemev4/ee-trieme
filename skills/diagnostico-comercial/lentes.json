@@ -93,5 +93,36 @@
       "pergunta": "Que estrutura mínima resolve as dores sem presumir contratação nem integração, e com que gatilho se sobe o degrau?",
       "telas": ["tela-06", "tela-08", "tela-09", "tela-10", "tela-11"]
     }
-  ]
+  ],
+  "pacote": {
+    "decisao": "{semana}/_fonte/leituras/decisao.md",
+    "ficha": {
+      "cabecalho": true,
+      "secoes": "Status, Contrato, Dados mínimos, Números-fonte, Meta, Direcionamento, Restrição, Pontos, Decisões por encontro, Contexto do consultor, Persona, Glossário",
+      "obrigatorias": "Status, Números-fonte"
+    },
+    "anteriores": [
+      {
+        "titulo": "Telas da Semana 2",
+        "pasta": "{cliente}/2. Pesquisa de Mercado",
+        "telas": ["Próximos passos", "A trava e o plano", "A trava deste encontro", "Plano de ação", "Perfil de Cliente Ideal", "Concorrentes", "Posicionamento", "PUV", "Proposta Única de Valor", "2"]
+      },
+      {
+        "titulo": "Telas da Semana 3",
+        "pasta": "{cliente}/3. Diagnóstico de Marketing",
+        "telas": ["Próximos passos", "A trava e o plano", "A trava deste encontro", "Plano de ação", "Perfil de Cliente Ideal", "Concorrentes", "Posicionamento", "PUV", "Proposta Única de Valor", "2"]
+      }
+    ],
+    "metodo": ["{plugin}/skills/diagnostico-comercial/metodo-comercial.md"],
+    "biblioteca": ["{plugin}/skills/diagnostico-comercial/biblioteca-comercial.md"],
+    "esqueleto": ["{plugin}/skills/estruturacao-estrategica/esqueleto/semana-4-diagnostico-comercial.md"],
+    "base": ["{plugin}/skills/estruturacao-estrategica/base-de-todo-encontro.md"],
+    "estilo": ["{plugin}/padrao/estilo-de-escrita.md"],
+    "insumos": [
+      "{semana}/_fonte/*.resultado.json",
+      "{plugin}/skills/diagnostico-comercial/fluxo-comercial.md",
+      "{plugin}/padrao/dores-comerciais.md"
+    ],
+    "molde": "{plugin}/moldes/semana-4.textos.json"
+  }
 }

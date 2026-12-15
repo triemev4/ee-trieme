@@ -65,7 +65,15 @@ Use o modelo definido no arquivo dos dois analistas e do avaliador. Se o orçame
 **Pronto quando:** cada lente com insumo tem leitura conferida, `decisao.md` tem um bloco por pergunta, e cada lente sem insumo virou pendência com dono ou tem o motivo registrado.
 
 ## 4. Escrever, pelo redator
-Chame `ee-trieme:redator-deck`, sem passar `model`. Passe a semana (4), `<semana>`, `<cliente>`, o nome do cliente, a ficha, `<semana>/_fonte/leituras/indice.json`, o estado do cliente oculto e `${CLAUDE_PLUGIN_ROOT}/skills/diagnostico-comercial/escrita-do-deck.md`. Ele faz as contas com fórmula própria, grava o `processo.json`, o `textos.json` inteiro, o detalhe e o `uso.md`, e devolve as lacunas e as perguntas para o consultor.
+Antes de chamar o redator, junte o que ele vai ler em poucos arquivos:
+```
+python "${CLAUDE_PLUGIN_ROOT}/scripts/leituras_semana.py" pacote --numero 4 --semana "<semana>" --ficha "<cliente>/<Nome>.md"
+```
+O script grava `pacote-redator-N.md` e `pacote-redator.json` em `<semana>/_fonte/leituras`. Leia só a linha que ele devolve; o que faltou fica em `ausentes` do índice.
+
+Chame `ee-trieme:redator-deck`, sem passar `model`. Passe a semana (4), `<semana>`, `<cliente>`, o nome do cliente, a ficha, `<semana>/_fonte/leituras/indice.json`, `<semana>/_fonte/leituras/pacote-redator.json`, o estado do cliente oculto e `${CLAUDE_PLUGIN_ROOT}/skills/diagnostico-comercial/escrita-do-deck.md`. Ele faz as contas com fórmula própria, grava o `processo.json`, o `textos.json` inteiro, o detalhe e o `uso.md`, e devolve as lacunas e as perguntas para o consultor.
+
+Nas chamadas seguintes ao redator (a lista de erros do montador, os ajustes da revisão), rode o `pacote` de novo só se a decisão, as leituras ou a ficha mudaram.
 
 **Pronto quando:** o redator devolveu os caminhos, e cada lacuna que ele apontou virou pendência com dono ou pergunta ao consultor.
 

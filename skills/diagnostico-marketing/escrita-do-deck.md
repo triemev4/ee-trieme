@@ -4,7 +4,9 @@ As seções 1 a 4 são do `redator-deck`. A seção 5 é do `montador-deck`. `<c
 
 ## 1. O que ler
 
-Leia em uma ou duas mensagens, com as chamadas em paralelo.
+A tarefa traz `<semana>/_fonte/leituras/pacote-redator.json`. Abra-o e, depois, abra numa mensagem só todas as partes que ele lista em `partes`, o molde (`molde`) e `indice.json`. O que o `ausentes` do índice lista não existe na pasta; o que `invalidas` lista não passou na conferência da leitura. Os arquivos de origem só se reabrem para conferir um trecho.
+
+A lista abaixo é o que o pacote traz, com o comando de cada leitura. Ficam fora do pacote a nota de preparo, as transcrições e os padrões lidos por Grep. Sem pacote, leia a lista em uma ou duas mensagens, com as chamadas em paralelo, e use os comandos `ler_ficha.py` e `extrair_telas.py` abaixo.
 
 - `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/base-de-todo-encontro.md`, `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/esqueleto/semana-3-diagnostico-marketing.md`, `${CLAUDE_PLUGIN_ROOT}/skills/diagnostico-marketing/metodo-marketing.md` e `${CLAUDE_PLUGIN_ROOT}/skills/diagnostico-marketing/biblioteca-marketing.md`.
 - `<semana>/_fonte/leituras/indice.json`, `decisao.md` e as leituras válidas da mesma pasta.
@@ -56,6 +58,10 @@ Origens aceitas: id de Números-fonte (`N05`), `dados-pesquisa.json#D07`, `arqui
 - Confira como autor **Resultado e destino dos canais** no `textos.json` e no detalhe que fundamenta o forecast.
 - Passe o texto por `${CLAUDE_PLUGIN_ROOT}/padrao/estilo-de-escrita.md`.
 - Confira o JSON: ele abre sem erro e tem as mesmas chaves do molde.
+- Rode o `preencher_molde.py --validar` (o mesmo da seção Montagem) e conserte o que ele apontar, para o montador não devolver erro de conteúdo:
+  ```
+  python "${CLAUDE_PLUGIN_ROOT}/scripts/preencher_molde.py" --validar "${CLAUDE_PLUGIN_ROOT}/moldes/semana-3.html" "<semana>/_fonte/textos.json"
+  ```
 - Não gere o HTML. Isso é do montador.
 
 ## 5. Montagem

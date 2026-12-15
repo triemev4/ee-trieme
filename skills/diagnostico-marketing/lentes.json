@@ -94,5 +94,31 @@
       "pergunta": "Quanto investir, quando isso se paga e o que precisa ser verdade para subir a verba?",
       "telas": ["tela-12"]
     }
-  ]
+  ],
+  "pacote": {
+    "decisao": "{semana}/_fonte/leituras/decisao.md",
+    "ficha": {
+      "cabecalho": true,
+      "secoes": "Status, Contrato, Dados mínimos, Números-fonte, Meta, Direcionamento, Restrição, Pontos, Decisões por encontro, Contexto do consultor, Persona, Glossário",
+      "obrigatorias": "Status, Números-fonte"
+    },
+    "anteriores": [
+      {
+        "titulo": "Telas da Semana 2",
+        "pasta": "{cliente}/2. Pesquisa de Mercado",
+        "telas": ["Próximos passos", "Concorrentes", "Posicionamento", "PUV", "Proposta Única de Valor", "A trava e o plano", "A trava deste encontro", "Plano de ação", "2"]
+      }
+    ],
+    "metodo": ["{plugin}/skills/diagnostico-marketing/metodo-marketing.md"],
+    "biblioteca": ["{plugin}/skills/diagnostico-marketing/biblioteca-marketing.md"],
+    "esqueleto": ["{plugin}/skills/estruturacao-estrategica/esqueleto/semana-3-diagnostico-marketing.md"],
+    "base": ["{plugin}/skills/estruturacao-estrategica/base-de-todo-encontro.md"],
+    "estilo": ["{plugin}/padrao/estilo-de-escrita.md"],
+    "insumos": [
+      "{semana}/_fonte/auditoria/auditoria.md",
+      "{semana}/_fonte/anuncios/**/meta.json",
+      "{semana}/_fonte/midia.resultado.json"
+    ],
+    "molde": "{plugin}/moldes/semana-3.textos.json"
+  }
 }

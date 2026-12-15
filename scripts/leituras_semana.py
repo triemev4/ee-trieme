@@ -1,7 +1,9 @@
 """Monta o índice das leituras por lente das Semanas 3 e 4 e confere o que voltou.
 
-Uso: python leituras_semana.py indice|conferir|estado --help
+Uso: python leituras_semana.py indice|conferir|estado|pacote --help
 As lentes, as perguntas de decisão e os limites vêm do lentes.json de cada semana.
+O comando pacote junta, em poucas partes de até 60.000 caracteres, o que o redator do deck lê; o que entra
+(caminhos, seções da ficha, telas das semanas anteriores) vem da chave pacote do lentes.json.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -12,7 +14,9 @@ from pathlib import Path
 import re
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ler_ficha
 from dados_publicos import gravar_json
+from extrair_telas import escolher, extrair, formatar
 
 PLUGIN = Path(__file__).resolve().parents[1]
 CONFIGS = {3: PLUGIN / 'skills/diagnostico-marketing/lentes.json',
@@ -82,6 +86,36 @@ def validar_config(config, numero):
     soltas = [pid for pid in ids_pergunta if pid not in citadas]
     if soltas:
         recusar('pergunta que nenhuma lente cita: ' + ', '.join(soltas))
+
+
+ARQUIVOS_DO_PACOTE = ('metodo', 'biblioteca', 'esqueleto', 'base', 'estilo', 'insumos')
+
+
+def validar_pacote(config):
+    def recusar(detalhe):
+        raise ValueError(f'lentes.json inválido: pacote {detalhe}')
+
+    pacote = config.get('pacote')
+    if not isinstance(pacote, dict):
+        recusar('precisa ser um objeto')
+    for chave in ('decisao', 'molde'):
+        if not _texto(pacote.get(chave)):
+            recusar(f'sem {chave}')
+    for chave in ARQUIVOS_DO_PACOTE:
+        padroes = pacote.get(chave)
+        if not isinstance(padroes, list) or not all(_texto(p) for p in padroes):
+            recusar(f'{chave} precisa ser lista de caminhos')
+    ficha = pacote.get('ficha')
+    if not isinstance(ficha, dict) or not _texto(ficha.get('secoes')):
+        recusar('ficha precisa de secoes')
+    anteriores = pacote.get('anteriores')
+    if not isinstance(anteriores, list):
+        recusar('anteriores precisa ser lista')
+    for anterior in anteriores:
+        if (not isinstance(anterior, dict) or not _texto(anterior.get('titulo')) or not _texto(anterior.get('pasta'))
+                or not isinstance(anterior.get('telas'), list) or not anterior['telas']
+                or not all(_texto(t) for t in anterior['telas'])):
+            recusar('anteriores precisa de titulo, pasta e telas')
 
 
 def _posix(caminho):
@@ -325,6 +359,165 @@ def cmd_estado(args):
         print(f'Motivo: {motivo}')
 
 
+LIMITE_PARTE = 60000
+
+
+def _expandir(padrao, marcadores):
+    for nome, valor in marcadores.items():
+        padrao = padrao.replace('{' + nome + '}', _posix(valor))
+    return padrao
+
+
+def _ler_texto(caminho):
+    return Path(caminho).read_text(encoding='utf-8-sig').replace('\r\n', '\n')
+
+
+def secoes_do_pacote(config, *, ficha, semana, plugin):
+    """([(título, origem, corpo)], ausentes, inválidas), na ordem em que o redator lê.
+    O que a configuração cita e não existe vira ausente, com o caminho esperado, e não erro."""
+    ficha, semana, plugin = Path(ficha).resolve(), Path(semana).resolve(), Path(plugin).resolve()
+    marcadores = {'ficha': ficha, 'semana': semana, 'cliente': semana.parent, 'plugin': plugin}
+    pacote = config['pacote']
+    itens, ausentes, invalidas, vistas = [], [], [], set()
+
+    def arquivos(papel, padroes):
+        for padrao in padroes:
+            achados = resolver(padrao, marcadores)
+            if not achados:
+                esperado = _expandir(padrao, marcadores)
+                ausentes.append({'titulo': f'{papel} ({Path(esperado).name})', 'esperado': esperado})
+            for caminho in achados:
+                if caminho not in vistas:
+                    vistas.add(caminho)
+                    itens.append((f'{papel} ({Path(caminho).name})', caminho, _ler_texto(caminho)))
+
+    arquivos('Decisão', [pacote['decisao']])
+    caminho_indice = semana / '_fonte/leituras/indice.json'
+    indice = (json.loads(_ler_texto(caminho_indice)) if caminho_indice.is_file()
+              else montar_indice(config, ficha=ficha, semana=semana, plugin=plugin))
+    for lente in indice['lentes']:
+        leitura = Path(lente['saida'])
+        titulo = f'Leitura ({leitura.name})'
+        if not leitura.is_file():
+            ausentes.append({'titulo': titulo, 'esperado': _posix(leitura)})
+            continue
+        try:
+            conferir_leitura(leitura, config)
+        except (OSError, ValueError) as erro:
+            invalidas.append({'origem': _posix(leitura.resolve()), 'motivo': str(erro)})
+            continue
+        itens.append((titulo, _posix(leitura.resolve()), _ler_texto(leitura)))
+    configuracao = pacote['ficha']
+    linhas = _ler_texto(ficha).splitlines()
+    todas = ler_ficha.secoes(linhas)
+    pedidos = [p.strip() for p in configuracao['secoes'].split(',') if p.strip()]
+    obrigatorias = [p.strip() for p in configuracao.get('obrigatorias', '').split(',') if p.strip()]
+    resolvidas, _ = ler_ficha.resolver_obrigatorias(todas, pedidos, obrigatorias)
+    texto, faltam = ler_ficha.selecionar(linhas, todas, pedidos, resolvidas, configuracao.get('cabecalho', False))
+    if texto.strip():
+        itens.append((f'Ficha ({ficha.name})', _posix(ficha), texto))
+        vistas.add(_posix(ficha))
+    ausentes += [{'titulo': f'Ficha (seção {nome})', 'esperado': _posix(ficha)} for nome in faltam]
+    for anterior in pacote['anteriores']:
+        pasta = Path(_expandir(anterior['pasta'], marcadores))
+        decks = sorted((p for p in pasta.iterdir() if p.is_file() and p.suffix.lower() == '.html'
+                        and not p.name.startswith('_') and 'detalhe' not in p.name.lower()),
+                       key=lambda p: (p.stat().st_mtime, p.name)) if pasta.is_dir() else []
+        if not decks:
+            ausentes.append({'titulo': anterior['titulo'], 'esperado': f'{_posix(pasta)}/*.html'})
+            continue
+        deck = decks[-1]
+        telas = extrair(deck.read_text(encoding='utf-8', errors='replace'))
+        posicoes, _ = escolher(telas, anterior['telas'])
+        if not posicoes:
+            ausentes.append({'titulo': anterior['titulo'], 'esperado': _posix(deck.resolve()),
+                             'motivo': 'nenhuma das telas pedidas está no deck'})
+            continue
+        itens.append((f'{anterior["titulo"]} ({deck.name})', _posix(deck.resolve()), formatar(telas, posicoes)))
+    arquivos('Método', pacote['metodo'])
+    arquivos('Biblioteca', pacote['biblioteca'])
+    arquivos('Esqueleto', pacote['esqueleto'])
+    arquivos('Base', pacote['base'])
+    arquivos('Estilo', pacote['estilo'])
+    arquivos('Insumo', pacote['insumos'])
+    return itens, ausentes, invalidas
+
+
+def _cabecalho(titulo, origem, continuacao=False):
+    return f'# {titulo}{" (continuação)" if continuacao else ""} · origem: {origem}'
+
+
+def _textos_da_secao(titulo, origem, corpo, limite):
+    """O texto da seção, inteiro. Só se ela sozinha passar do limite, vira pedaços de linhas inteiras,
+    cada um com o mesmo título e "(continuação)". Devolve [(título, texto)]."""
+    corpo = corpo.strip('\n')
+    inteira = f'{_cabecalho(titulo, origem)}\n\n{corpo}\n\n'
+    if len(inteira) <= limite:
+        return [(titulo, inteira)]
+    capacidade = limite - len(_cabecalho(titulo, origem, True)) - 4
+    pedacos, atual, tamanho = [], [], 0
+    for linha in corpo.split('\n'):
+        while len(linha) + 1 > capacidade:
+            if atual:
+                pedacos.append('\n'.join(atual))
+                atual, tamanho = [], 0
+            pedacos.append(linha[:capacidade - 1])
+            linha = linha[capacidade - 1:]
+        if atual and tamanho + len(linha) + 1 > capacidade:
+            pedacos.append('\n'.join(atual))
+            atual, tamanho = [], 0
+        atual.append(linha)
+        tamanho += len(linha) + 1
+    if atual:
+        pedacos.append('\n'.join(atual))
+    return [(titulo + (' (continuação)' if i else ''), f'{_cabecalho(titulo, origem, i > 0)}\n\n{pedaco}\n\n')
+            for i, pedaco in enumerate(pedacos)]
+
+
+def montar_partes(itens, limite=LIMITE_PARTE):
+    """(textos das partes, onde ficou cada seção). Uma parte nunca passa do limite; a seção não é cortada."""
+    partes, lugares, tamanho = [[]], [], 0
+    for titulo, origem, corpo in itens:
+        for titulo_do_trecho, texto in _textos_da_secao(titulo, origem, corpo, limite):
+            if partes[-1] and tamanho + len(texto) > limite:
+                partes.append([])
+                tamanho = 0
+            partes[-1].append(texto)
+            tamanho += len(texto)
+            lugares.append({'titulo': titulo_do_trecho, 'origem': origem, 'parte': len(partes)})
+    return [''.join(parte) for parte in partes if parte], lugares
+
+
+def cmd_pacote(args):
+    config = carregar(args)
+    validar_pacote(config)
+    ficha, semana = Path(args.ficha).resolve(), Path(args.semana).resolve()
+    if not ficha.is_file():
+        raise ValueError(f'ficha não encontrada: {ficha}')
+    itens, ausentes, invalidas = secoes_do_pacote(config, ficha=ficha, semana=semana, plugin=PLUGIN)
+    textos, lugares = montar_partes(itens)
+    molde = _expandir(config['pacote']['molde'], {'ficha': ficha, 'semana': semana, 'cliente': semana.parent,
+                                                  'plugin': PLUGIN.resolve()})
+    if not Path(molde).is_file():
+        ausentes.append({'titulo': f'Molde ({Path(molde).name})', 'esperado': molde})
+    pasta = semana / '_fonte/leituras'
+    pasta.mkdir(parents=True, exist_ok=True)
+    for antiga in pasta.glob('pacote-redator-*.md'):
+        antiga.unlink()
+    caminhos = []
+    for numero, texto in enumerate(textos, 1):
+        caminho = pasta / f'pacote-redator-{numero}.md'
+        with open(caminho, 'w', encoding='utf-8', newline='\n') as arquivo:
+            arquivo.write(texto)
+        caminhos.append(_posix(caminho))
+    gravar_json(pasta / 'pacote-redator.json',
+                {'semana': config['semana'], 'limite_caracteres': LIMITE_PARTE, 'partes': caminhos,
+                 'caracteres': [len(t) for t in textos], 'secoes': lugares, 'ausentes': ausentes,
+                 'invalidas': invalidas, 'molde': molde})
+    print(f'Pacote do redator da Semana {args.numero}: {len(caminhos)} partes, {len(lugares)} seções, '
+          f'{len(ausentes)} ausentes.')
+
+
 def carregar(args):
     config = ler_config(args.numero, args.config)
     validar_config(config, args.numero)
@@ -354,8 +547,13 @@ def principal():
     e.add_argument('--deck', action='store_true')
     e.add_argument('--avaliacao', type=Path)
     e.add_argument('--config', type=Path)
+    p = comandos.add_parser('pacote', help='junta em poucas partes o que o redator do deck lê')
+    p.add_argument('--numero', type=int, choices=(3, 4), required=True)
+    p.add_argument('--semana', type=Path, required=True)
+    p.add_argument('--ficha', type=Path, required=True)
+    p.add_argument('--config', type=Path)
     args = ap.parse_args()
-    acoes = {'indice': cmd_indice, 'conferir': cmd_conferir, 'estado': cmd_estado}
+    acoes = {'indice': cmd_indice, 'conferir': cmd_conferir, 'estado': cmd_estado, 'pacote': cmd_pacote}
     try:
         return acoes[args.comando](args) or 0
     except (ValueError, OSError, KeyError, TypeError) as erro:

@@ -408,6 +408,227 @@ class Estado(ComArvore):
         self.assertEqual(dados['leituras_validas'], ['meta'])
 
 
+TELA_DO_DECK = ('<section><div class="eyebrow">{eyebrow}</div><h2>{titulo}</h2><p>{texto}</p></section>')
+
+
+class Pacote(ComArvore):
+    """O pacote que o redator abre numa mensagem só: seções juntas, em poucas partes."""
+
+    def setUp(self):
+        super().setUp()
+        self.indice(3)
+
+    def pacote(self, numero=3, codigo=0):
+        saida, erro = self.cli('pacote', '--numero', numero, '--semana', self.semana(numero),
+                               '--ficha', self.ficha, codigo=codigo)
+        arquivo = self.leituras(numero) / 'pacote-redator.json'
+        if codigo:
+            return saida, erro
+        return saida, json.loads(arquivo.read_text(encoding='utf-8'))
+
+    def partes(self, dados):
+        return [Path(p).read_text(encoding='utf-8') for p in dados['partes']]
+
+    def cabecalhos(self, dados):
+        """(título, origem) de cada seção, na ordem das partes, lidos das linhas de abertura."""
+        achados = []
+        for texto in self.partes(dados):
+            for linha in texto.splitlines():
+                m = re.fullmatch(r'# (.+) · origem: ((?:[A-Za-z]:)?/\S.*)', linha)
+                if m:
+                    achados.append((m.group(1), m.group(2)))
+        return achados
+
+    def gravar_arquivo(self, caminho, texto):
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text(texto, encoding='utf-8')
+        return caminho
+
+    def montar_semana_3(self):
+        """Decisão, uma leitura válida (meta) e uma inválida (comprador), auditoria, ficha e deck da Semana 2."""
+        auditoria = self.gravar_arquivo(self.s3 / '_fonte/auditoria/auditoria.md', '# Auditoria\nTexto da auditoria.\n')
+        self.indice(3)
+        meta = self.gravar_arquivo(self.leituras(3) / 'leitura-meta.md', texto_leitura())
+        self.gravar_arquivo(self.leituras(3) / 'leitura-comprador.md', 'texto solto, sem os sete títulos\n')
+        decisao = self.gravar_arquivo(self.leituras(3) / 'decisao.md', '# Decisão\n\n## M1 · Pergunta?\nResposta.\n')
+        self.ficha.write_text('---\ncliente: Cliente Exemplo\n---\n\n## Status\n- [x] Semana 2\n\n'
+                              '## Meta\nMeta de exemplo.\n\n## Anotação sem uso\nNão entra no pacote.\n', encoding='utf-8')
+        deck = self.gravar_arquivo(self.cliente / '2. Pesquisa de Mercado/V4_Cliente_Pesquisa.html', '<html><body>'
+                                   + TELA_DO_DECK.format(eyebrow='Próximos passos', titulo='Trava', texto='Texto da trava.')
+                                   + TELA_DO_DECK.format(eyebrow='Segunda tela', titulo='Posição 2', texto='Entra pela posição.')
+                                   + TELA_DO_DECK.format(eyebrow='Outro assunto', titulo='Fora', texto='Fica de fora.')
+                                   + '</body></html>')
+        return auditoria, meta, decisao, deck
+
+    def test_pacote_junta_as_secoes_na_ordem(self):
+        auditoria, meta, decisao, deck = self.montar_semana_3()
+        saida, dados = self.pacote()
+        origens = [o for _, o in self.cabecalhos(dados)]
+        raiz = RAIZ.as_posix()
+        self.assertEqual(origens, [
+            decisao.resolve().as_posix(), meta.resolve().as_posix(), self.ficha.resolve().as_posix(),
+            deck.resolve().as_posix(),
+            f'{raiz}/skills/diagnostico-marketing/metodo-marketing.md',
+            f'{raiz}/skills/diagnostico-marketing/biblioteca-marketing.md',
+            f'{raiz}/skills/estruturacao-estrategica/esqueleto/semana-3-diagnostico-marketing.md',
+            f'{raiz}/skills/estruturacao-estrategica/base-de-todo-encontro.md',
+            f'{raiz}/padrao/estilo-de-escrita.md',
+            auditoria.resolve().as_posix()])
+        self.assertEqual([s['origem'] for s in dados['secoes']], origens)
+        self.assertNotIn('leitura-comprador', ' '.join(self.partes(dados)))
+        texto = '\n'.join(self.partes(dados))
+        self.assertIn('Meta de exemplo.', texto)
+        self.assertIn('Texto da trava.', texto)
+        self.assertIn('Entra pela posição.', texto)
+        self.assertNotIn('Fica de fora.', texto)
+        self.assertNotIn('Não entra no pacote.', texto)
+        self.assertEqual(len(dados['invalidas']), 1)
+        self.assertIn('sete títulos', dados['invalidas'][0]['motivo'])
+        self.assertTrue(dados['invalidas'][0]['origem'].endswith('leitura-comprador.md'))
+
+    def test_pacote_respeita_o_limite_por_parte(self):
+        self.montar_semana_3()
+        grande = ''.join(f'linha {n:05d} da ficha grande, com texto de enchimento para passar do limite.\n'
+                         for n in range(1, 2001))
+        self.ficha.write_text('---\ncliente: Cliente Exemplo\n---\n\n## Status\n- [x] Semana 2\n\n## Meta\n' + grande,
+                              encoding='utf-8')
+        for n in range(1, 5):
+            self.gravar_arquivo(self.s3 / f'_fonte/anuncios/c/{n}/meta.json', f'{{"n": {n}, "texto": "' + 'x' * 25000 + '"}')
+        _, dados = self.pacote()
+        textos = self.partes(dados)
+        self.assertGreater(len(textos), 3)
+        self.assertEqual(dados['caracteres'], [len(t) for t in textos])
+        for texto in textos:
+            self.assertLessEqual(len(texto), 60000)
+        cabecalhos = self.cabecalhos(dados)
+        sem_continuacao = [o for t, o in cabecalhos if '(continuação)' not in t]
+        self.assertEqual(len(sem_continuacao), len(set(sem_continuacao)))
+        self.assertEqual(set(sem_continuacao), {o for _, o in cabecalhos})
+        ficha = [t for t, o in cabecalhos if o == self.ficha.resolve().as_posix()]
+        self.assertGreater(len(ficha), 1)
+        self.assertEqual(sum('(continuação)' in t for t in ficha), len(ficha) - 1)
+        junto = '\n'.join(textos)
+        for n in range(1, 2001):
+            self.assertEqual(junto.count(f'linha {n:05d} da ficha grande'), 1, n)
+        # seção que cabe no limite não é cortada: cada meta.json está inteiro numa parte só
+        for n in range(1, 5):
+            conteudo = (self.s3 / f'_fonte/anuncios/c/{n}/meta.json').read_text(encoding='utf-8')
+            self.assertEqual(sum(conteudo in t for t in textos), 1, n)
+        self.assertEqual([s['parte'] for s in dados['secoes']], sorted(s['parte'] for s in dados['secoes']))
+
+    def test_pacote_lista_o_que_falta_sem_erro(self):
+        self.gravar_arquivo(self.leituras(3) / 'decisao.md', '# Decisão\n')
+        saida, dados = self.pacote()
+        esperados = [a['esperado'] for a in dados['ausentes']]
+        self.assertTrue(any(e.endswith('_fonte/auditoria/auditoria.md') for e in esperados), esperados)
+        self.assertTrue(any('2. Pesquisa de Mercado' in e for e in esperados), esperados)
+        for ausente in dados['ausentes']:
+            self.assertTrue(ausente['titulo'])
+        self.assertEqual(saida.strip(), f'Pacote do redator da Semana 3: {len(dados["partes"])} partes, '
+                         f'{len(dados["secoes"])} seções, {len(dados["ausentes"])} ausentes.')
+        self.assertRegex(saida.strip(), r'^Pacote do redator da Semana 3: \d+ partes, \d+ seções, \d+ ausentes\.$')
+
+    def test_pacote_exige_a_ficha(self):
+        _, erro = self.cli('pacote', '--numero', 3, '--semana', self.s3, '--ficha', self.cliente / 'Outra.md', codigo=1)
+        self.assertIn('ficha não encontrada', erro)
+
+    def test_pacote_nao_inclui_o_molde(self):
+        self.montar_semana_3()
+        molde = RAIZ / 'moldes/semana-3.textos.json'
+        dados_molde = json.loads(molde.read_text(encoding='utf-8'))
+        marca = dados_molde['tela-14']['titulo']
+        self.assertGreater(len(marca), 30)
+        _, dados = self.pacote()
+        for texto in self.partes(dados):
+            self.assertNotIn(marca, texto)
+            self.assertNotIn('"tela-14"', texto)
+        self.assertEqual(dados['molde'], molde.resolve().as_posix())
+        self.assertTrue(Path(dados['molde']).is_file())
+        self.assertNotIn(dados['molde'], [s['origem'] for s in dados['secoes']])
+
+    def test_pacote_e_o_mesmo_em_duas_rodadas(self):
+        self.montar_semana_3()
+        _, primeira = self.pacote()
+        bytes1 = [Path(p).read_bytes() for p in primeira['partes']]
+        indice1 = (self.leituras(3) / 'pacote-redator.json').read_bytes()
+        _, segunda = self.pacote()
+        self.assertEqual(segunda, primeira)
+        self.assertEqual([Path(p).read_bytes() for p in segunda['partes']], bytes1)
+        self.assertEqual((self.leituras(3) / 'pacote-redator.json').read_bytes(), indice1)
+
+    def test_pacote_apaga_as_partes_da_rodada_anterior(self):
+        self.montar_semana_3()
+        velha = self.gravar_arquivo(self.leituras(3) / 'pacote-redator-9.md', 'sobra de outra rodada\n')
+        _, dados = self.pacote()
+        self.assertFalse(velha.exists())
+        self.assertEqual(sorted(p.name for p in self.leituras(3).glob('pacote-redator-*.md')),
+                         sorted(Path(p).name for p in dados['partes']))
+
+    def test_pacote_da_semana_4_traz_as_telas_das_semanas_anteriores(self):
+        self.indice(4)
+        for pasta, eyebrow in (('2. Pesquisa de Mercado', 'Concorrentes'), ('3. Diagnóstico de Marketing', 'Próximos passos')):
+            raiz = self.cliente / pasta
+            self.gravar_arquivo(raiz / 'V4_Cliente.html', '<html><body>' + TELA_DO_DECK.format(
+                eyebrow=eyebrow, titulo='Título', texto=f'Texto de {pasta}.') + '</body></html>')
+            self.gravar_arquivo(raiz / 'detalhe-cliente.html', '<html><body>' + TELA_DO_DECK.format(
+                eyebrow=eyebrow, titulo='Detalhe', texto=f'Detalhe de {pasta}.') + '</body></html>')
+            self.gravar_arquivo(raiz / '_rascunho.html', '<html><body>' + TELA_DO_DECK.format(
+                eyebrow=eyebrow, titulo='Rascunho', texto=f'Rascunho de {pasta}.') + '</body></html>')
+        _, dados = self.pacote(4)
+        texto = '\n'.join(self.partes(dados))
+        for pasta in ('2. Pesquisa de Mercado', '3. Diagnóstico de Marketing'):
+            self.assertIn(f'Texto de {pasta}.', texto)
+            self.assertNotIn(f'Detalhe de {pasta}.', texto)
+            self.assertNotIn(f'Rascunho de {pasta}.', texto)
+        raiz = RAIZ.as_posix()
+        origens = [o for _, o in self.cabecalhos(dados)]
+        self.assertIn(f'{raiz}/skills/diagnostico-comercial/metodo-comercial.md', origens)
+        self.assertIn(f'{raiz}/skills/diagnostico-comercial/biblioteca-comercial.md', origens)
+        self.assertIn(f'{raiz}/skills/estruturacao-estrategica/esqueleto/semana-4-diagnostico-comercial.md', origens)
+        self.assertIn(f'{raiz}/skills/diagnostico-comercial/fluxo-comercial.md', origens)
+        self.assertIn(f'{raiz}/padrao/dores-comerciais.md', origens)
+        self.assertEqual(dados['molde'], (RAIZ / 'moldes/semana-4.textos.json').resolve().as_posix())
+
+    def test_pacote_das_duas_semanas_esta_configurado(self):
+        for numero in (3, 4):
+            config = config_bruta(numero)
+            with self.subTest(semana=numero):
+                self.assertIn('pacote', config)
+                ls.validar_config(config, numero)
+                ls.validar_pacote(config)
+                pacote = config['pacote']
+                padroes = [pacote['decisao'], pacote['molde']]
+                for chave in ('metodo', 'biblioteca', 'esqueleto', 'base', 'estilo', 'insumos'):
+                    padroes += pacote[chave]
+                do_plugin = [p for p in padroes if p.startswith('{plugin}/')]
+                self.assertGreaterEqual(len(do_plugin), 6)
+                for padrao in padroes:
+                    if '{plugin}' in padrao:
+                        self.assertTrue((RAIZ / padrao[len('{plugin}/'):]).is_file(), padrao)
+                for anterior in pacote['anteriores']:
+                    self.assertTrue(anterior['titulo'] and anterior['pasta'] and anterior['telas'])
+
+    def test_configuracao_de_pacote_invalida_e_recusada(self):
+        def sem_pacote(c):
+            del c['pacote']
+
+        def sem_molde(c):
+            c['pacote']['molde'] = ''
+
+        def metodo_solto(c):
+            c['pacote']['metodo'] = 'metodo.md'
+
+        def anterior_sem_telas(c):
+            c['pacote']['anteriores'][0]['telas'] = []
+
+        for mudar in (sem_pacote, sem_molde, metodo_solto, anterior_sem_telas):
+            with self.subTest(caso=mudar.__name__):
+                config = deepcopy(config_bruta(3))
+                mudar(config)
+                with self.assertRaisesRegex(ValueError, 'lentes.json inválido'):
+                    ls.validar_pacote(config)
+
+
 AGENTES_NOVOS = ('analista-diagnostico', 'analista-estrategia', 'avaliador-marketing', 'avaliador-comercial')
 
 
@@ -460,7 +681,8 @@ class ContratoDosGuias(unittest.TestCase):
         self.assertGreater(texto.find(antes), -1)
         self.assertGreater(texto.find(depois), -1)
         self.assertLess(passo, texto.find(depois))
-        for comando in (f'leituras_semana.py" indice --numero {numero}', f'conferir --numero {numero}'):
+        for comando in (f'leituras_semana.py" indice --numero {numero}', f'conferir --numero {numero}',
+                        f'pacote --numero {numero}'):
             self.assertIn(comando, texto)
         for agente in ('ee-trieme:analista-diagnostico', 'ee-trieme:analista-estrategia', f'ee-trieme:{avaliador}'):
             self.assertIn(agente, texto)
@@ -469,6 +691,7 @@ class ContratoDosGuias(unittest.TestCase):
             self.assertIn(citado, texto)
         escrita = (RAIZ / guia).parent / 'escrita-do-deck.md'
         self.assertIn(f'estado --numero {numero}', escrita.read_text(encoding='utf-8'))
+        self.assertIn('pacote-redator.json', escrita.read_text(encoding='utf-8'))
 
     def test_guia_da_semana_3_chama_a_camada_de_leitura(self):
         self.conferir_guia('skills/diagnostico-marketing/SKILL.md', 3, '## 3. Coletar',

@@ -46,6 +46,46 @@ def cabecalho(linhas):
     return []
 
 
+def resolver_obrigatorias(todas, pedidos, obrigatorias):
+    """({nome pedido normalizado: seção}, erros): cada obrigatória precisa existir uma vez e estar entre as solicitadas."""
+    resolvidas = {}
+    erros = []
+    for pedido in obrigatorias:
+        exatas = [s for s in todas if chave(s[0]) == chave(pedido)]
+        candidatas = exatas or [s for s in todas if chave(s[0]).startswith(chave(pedido))]
+        if not candidatas:
+            erros.append(f"seção obrigatória não encontrada: {pedido}")
+            continue
+        if len(candidatas) != 1:
+            erros.append(f"seção obrigatória ambígua: {pedido} ({', '.join(s[0] for s in candidatas)})")
+            continue
+        secao = candidatas[0]
+        if not any(chave(secao[0]).startswith(chave(p)) for p in pedidos):
+            erros.append(f"seção obrigatória fora das solicitadas em --secoes: {pedido}")
+        resolvidas[chave(pedido)] = secao
+    return resolvidas, erros
+
+
+def selecionar(linhas, todas, pedidos, resolvidas=None, com_cabecalho=False):
+    """(texto, faltam): as seções pedidas, na ordem do pedido, e os pedidos que a ficha não tem."""
+    resolvidas = resolvidas or {}
+    partes = []
+    if com_cabecalho:
+        partes.append("\n".join(cabecalho(linhas)))
+    faltam = []
+    for pedido in pedidos:
+        if chave(pedido) in resolvidas:
+            achou = [resolvidas[chave(pedido)]]
+        else:
+            achou = [s for s in todas if chave(s[0]).startswith(chave(pedido))]
+        if not achou:
+            faltam.append(pedido)
+            continue
+        for titulo, i, fim in achou:
+            partes.append("\n".join(linhas[i:fim]).rstrip())
+    return "\n\n".join(p for p in partes if p), faltam
+
+
 def main():
     ap = argparse.ArgumentParser(description="Mostra só as seções pedidas da ficha.")
     ap.add_argument("ficha")
@@ -64,21 +104,7 @@ def main():
     todas = secoes(linhas)
     pedidos = [p.strip() for p in a.secoes.split(",") if p.strip()]
     obrigatorias = [p.strip() for p in a.obrigatorias.split(",") if p.strip()]
-    resolvidas = {}
-    erros = []
-    for pedido in obrigatorias:
-        exatas = [s for s in todas if chave(s[0]) == chave(pedido)]
-        candidatas = exatas or [s for s in todas if chave(s[0]).startswith(chave(pedido))]
-        if not candidatas:
-            erros.append(f"seção obrigatória não encontrada: {pedido}")
-            continue
-        if len(candidatas) != 1:
-            erros.append(f"seção obrigatória ambígua: {pedido} ({', '.join(s[0] for s in candidatas)})")
-            continue
-        secao = candidatas[0]
-        if not any(chave(secao[0]).startswith(chave(p)) for p in pedidos):
-            erros.append(f"seção obrigatória fora das solicitadas em --secoes: {pedido}")
-        resolvidas[chave(pedido)] = secao
+    resolvidas, erros = resolver_obrigatorias(todas, pedidos, obrigatorias)
     if erros:
         for erro in erros:
             print(f"[erro] {erro}")
@@ -88,21 +114,8 @@ def main():
             print(f"## {titulo} ({fim - i} linhas)")
         return 0
 
-    partes = []
-    if a.cabecalho:
-        partes.append("\n".join(cabecalho(linhas)))
-    faltam = []
-    for pedido in pedidos:
-        if chave(pedido) in resolvidas:
-            achou = [resolvidas[chave(pedido)]]
-        else:
-            achou = [s for s in todas if chave(s[0]).startswith(chave(pedido))]
-        if not achou:
-            faltam.append(pedido)
-            continue
-        for titulo, i, fim in achou:
-            partes.append("\n".join(linhas[i:fim]).rstrip())
-    print("\n\n".join(p for p in partes if p))
+    texto, faltam = selecionar(linhas, todas, pedidos, resolvidas, a.cabecalho)
+    print(texto)
     if faltam:
         nomes = ", ".join(t for t, _, _ in todas)
         print(f"\n[aviso] seção não encontrada: {', '.join(faltam)}. Seções da ficha: {nomes}")

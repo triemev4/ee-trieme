@@ -12,7 +12,7 @@ A raiz do plugin é `${CLAUDE_PLUGIN_ROOT}`. Onde um arquivo de apoio escrever e
 Abra primeiro `escrita-do-deck.md` e siga as seções do redator, na ordem. Ele diz o que ler, como fazer as contas e o que gravar.
 
 Como trabalhar, para a conta ficar baixa:
-- Leia tudo o que precisa em uma ou duas mensagens, com as chamadas em paralelo.
+- Leia tudo o que precisa em uma ou duas mensagens, com as chamadas em paralelo. Quando a tarefa trouxer o pacote (`pacote-redator.json`), abra as partes e o molde numa mensagem só; os arquivos de origem só se reabrem para conferir um trecho.
 - Grave cada arquivo inteiro, numa chamada de Write. Use Edit só nos ajustes da revisão.
 - Use o Bash só para os scripts que `escrita-do-deck.md` manda rodar. Não escreva script auxiliar.
 - Não gere o HTML nem o DOCX. Isso é do montador.
