@@ -24,7 +24,7 @@ Base: `../base-de-todo-encontro.md` vale antes deste esqueleto. Operação: `/ee
 - **Linha "pendente" na matriz** vale só com as três condições juntas: a pendência é do cliente; há 2 pedidos por escrito, cada um com data; o entregável foi enviado em versão limitada, e a limitação foi dita ao cliente, com a data registrada na ficha. A linha traz o dono do lado do cliente, as datas dos 2 pedidos e o que a versão limitada não cobre. Pendência do consultor nunca vale: o item fica "em produção" e a EE não fecha.
 - **O forecast não bloqueia o encerramento.** Sem verba do cliente, ele já saiu na Semana 3 em hipótese marcada, e a verba fica em Pendências.
 - A conversão para o Executar é lida da ficha no dia 31 após a Semana 5 e não condiciona o fechamento. Proposta em negociação é "em aberto".
-- A retrospectiva é uma pergunta na ficha ("o que muda no padrão?"), enviada ao curador junto com a tabela de Calibração da Medição (`padrao/rubrica-cliente.md`).
+- A retrospectiva é uma pergunta na ficha ("o que muda no padrão?"), enviada ao curador junto com a tabela de Calibração da Medição (`padrao/rubrica-cliente.md`) e as linhas de Aprendizados do método, como regra e sem nome.
 - Dado de cliente fica fora do pacote; o que serve ao padrão vai ao curador como regra, sem nome.
 
 ## Pronto quando

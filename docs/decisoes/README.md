@@ -8,7 +8,7 @@ O guia de [Estruturação Estratégica](../../skills/estruturacao-estrategica/SK
 
 ## Evidência e decisões
 
-As regras transversais em [base-de-todo-encontro.md](../../skills/estruturacao-estrategica/base-de-todo-encontro.md) e o [método PSE](../../padrao/metodo-pse.md) mantêm a trilha entre fonte, achado, decisão e execução. Fato, estimativa e premissa são rotulados conforme seu estado; lacunas ficam visíveis até uma verificação resolver a incerteza.
+As regras transversais em [base-de-todo-encontro.md](../../skills/estruturacao-estrategica/base-de-todo-encontro.md) e o [método PSE](../../padrao/metodo-pse.md) mantêm a trilha entre fonte, achado, decisão e execução. Fato, estimativa e premissa são rotulados conforme seu estado; lacunas ficam visíveis até uma verificação resolver a incerteza. O que o campo ensinou entra por regra única: o que o cliente não sabia em cada tela, uma ideia por casa, fonte que não vale e o que já foi combinado ([0056](0056-o-que-vem-do-campo.md)).
 
 ## Pesquisa em camadas
 

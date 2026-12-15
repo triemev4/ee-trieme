@@ -10,6 +10,7 @@ Esta base organiza os encontros e seus decks. Entregáveis de criação preserva
 - **Comparabilidade antes da contradição.** Confira entidade/objeto e contexto das duas fontes; quando aplicáveis, métrica, unidade e período. Lista parcial não define o universo inteiro; papéis citados separadamente não provam pessoas adicionais. Se o vínculo não está demonstrado, preserve valores e origens como contextos não conciliados e registre o que verificar. Diferença literal pode ser registrada; contradição exige incompatibilidade em base comparável.
 - Fontes que divergem viram pergunta ao cliente e linha em Pendências, com dono e data. Até a resposta vale, nesta ordem: contrato e documentos oficiais, a fala do cliente nas reuniões, o handoff da venda.
 - Valuation, rodada e participação societária ficam fora da tela.
+- Pergunte ao consultor o que já combinou com o cliente fora dos insumos (verba, prazo, escopo, quem faz). Grave em Decisões por encontro: autor, data, origem "relato do consultor".
 
 ## B1 · Nada de presumir
 Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Cenários e propostas seguem **Fato, cenário e proposta** de `padrao/estilo-de-escrita.md`: premissa da consultoria marcada, justificada e testável, sem inventar fato ou aceite.
@@ -27,7 +28,7 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 ## B3 · Amarrado ao cliente (Semanas 2 a 5)
 - Toda tela de conteúdo tem a faixa `.amarra` logo abaixo do título: **Pilar do escopo** (o nome do escopo da semana) · **Dor que trata** (a fala do cliente entre aspas, com a reunião) · **Para [cliente]** (o que a tela significa para ele, com nomes próprios).
 - Concorrente sempre pelo nome. Célula sem fonte: "não informado"; critério que não cabe: "não se aplica".
-- **O que o cliente não sabia (Semanas 2 a 4).** Toda tela de conteúdo traz o que ele não trouxe: dado de mercado, concorrente, canal ou conta com os números dele. A fala dele é ponto de partida e prova, nunca a tela inteira. Teste: uma frase diz o que ela ensina? Sem resposta: B4, ou diga uma vez o que falta levantar. Fora: Ponte, Capa e Próximos passos.
+- **O que o cliente não sabia (Semanas 2 a 4).** Toda tela traz o que ele não trouxe: dado de mercado, concorrente, canal ou conta com os números dele. A fala dele é ponto de partida e prova, nunca a tela inteira. Teste: uma frase diz o que ela ensina? Sem resposta: B4, ou diga uma vez o que falta levantar. Fora: Ponte, Capa e Próximos passos.
 
 ## B4 · O esqueleto é o teto
 - A sequência do esqueleto fixa a ordem e o máximo de telas principais e, na Semana 2, permite até seis telas de camada de pesquisa a mais, nas seções e com os campos que o esqueleto define para elas, com dado de fora que muda uma decisão. As telas principais têm nome fixo. Tela "(opcional)" entra quando o caso pede. Uma nova tela principal entra no lugar de outra, indicando qual sai. (o verificador confere)

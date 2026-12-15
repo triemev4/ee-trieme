@@ -1,7 +1,7 @@
 # Registro interno · {{NOME}}
 
 <!--
-Registro interno do cliente: medição e ensaios com o cliente simulado. Uso interno, nunca vai ao cliente, nunca vai para a base de conhecimento.
+Registro interno do cliente: medição e ensaios com o cliente simulado. Uso interno, nunca vai ao cliente. Não vai para a base de conhecimento, com uma exceção: a tabela Aprendizados do método, só como regra sem nome.
 Fica em `_ensaios-internos/registro.md`, fora da ficha, para a ficha ser lida sem este peso. A medição de uso grava aqui sozinha (scripts/medir_uso.py).
 -->
 
@@ -41,6 +41,14 @@ Calibração do cliente simulado (preenchida na rotina pós-encontro; decisão d
 | Planejamento Estratégico + Entregáveis | | | | | | |
 
 - Ajustes da mesa aplicados: __ de __ (quais e por que os demais ficaram de fora)
+
+Aprendizados do método (preenchidos na rotina pós-encontro, até três linhas por encontro, só as que o consultor aceitar):
+
+<!-- Perfil e regra, sem nome, número nem fala do cliente. É o que segue ao curador no encerramento. -->
+
+| Encontro | Perfil (formato, porte, quem vende) | Funcionou | Não funcionou | O que muda no padrão | Vale para |
+|---|---|---|---|---|---|
+| | | | | | |
 
 Uso do plano, uma linha por sessão de trabalho (o `/cost` entra só como volume, marcado "estimativa"):
 

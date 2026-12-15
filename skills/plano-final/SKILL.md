@@ -33,7 +33,7 @@ Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome
 **Pronto quando:** você tem meta e efeitos, a memória vigente e suas decisões, os próximos passos e planos das Semanas 2 a 4, os números decisivos, limites e entregáveis de contrato.
 
 ## 2. Perguntar uma vez
-Numa rodada só, cada pergunta com a resposta recomendada: o que falta para fechar a matriz (aprovação de briefing, dado que nenhuma semana levantou).
+Numa rodada só, cada pergunta com a resposta recomendada: o que falta para fechar a matriz (aprovação de briefing, dado que nenhuma semana levantou). A rodada inclui a pergunta da B0 sobre o que já foi combinado com o cliente fora dos insumos.
 
 **Pronto quando:** cada resposta está na ficha ou virou pendência com dono e data.
 

@@ -345,15 +345,20 @@ TITULOS_DO_ESTILO = ['# Estilo de escrita', '## Princípio: simplicidade sofisti
 TITULOS_DO_PESQUISADOR = []
 
 
-def item_numerado(texto, numero, titulo):
-    achadas = [l for l in texto.splitlines() if l.startswith(f'{numero}. **{titulo}')]
-    assert len(achadas) == 1, f'item {numero} {titulo}: {len(achadas)} linhas'
-    return achadas[0]
+def bloco_do_item(texto, inicio):
+    """A linha que começa com `inicio` e as linhas de continuação (recuadas) que vêm logo depois."""
+    linhas = texto.splitlines()
+    achadas = [n for n, l in enumerate(linhas) if l.startswith(inicio)]
+    assert len(achadas) == 1, f'{inicio}: {len(achadas)} linhas'
+    fim = achadas[0] + 1
+    while fim < len(linhas) and linhas[fim][:1] in (' ', '\t') and linhas[fim].strip():
+        fim += 1
+    return '\n'.join(linhas[achadas[0]:fim])
 
 
 class ParteCFonteQueNaoVale(unittest.TestCase):
     def test_o_item_6_da_regra_mae_traz_a_ordem_e_o_que_nao_vale(self):
-        item = item_numerado(secao(ler(ESTILO), 'Regra-mãe de fonte'), 6, 'Dado de mercado')
+        item = bloco_do_item(secao(ler(ESTILO), 'Regra-mãe de fonte'), '6. **Dado de mercado**')
         ordem = ('base pública oficial', 'associação ou órgão do setor', 'consultoria reconhecida',
                  'imprensa econômica com dado nacional', 'estimativa V4 com a conta à vista')
         posicoes = [item.index(trecho) for trecho in ordem]
@@ -367,7 +372,7 @@ class ParteCFonteQueNaoVale(unittest.TestCase):
 
     def test_instituicao_desconhecida_diz_o_que_e_na_primeira_vez(self):
         regras = secao(ler(ESTILO), 'Regras de estilo')
-        item = next(l for l in regras.splitlines() if l.startswith('- Termo técnico ou sigla'))
+        item = bloco_do_item(regras, '- Termo técnico ou sigla')
         self.assertIn('primeira', item)
         self.assertIn('"a <nome>, <o que é>"', item)
         self.assertRegex(item, r'[Ii]nstituição ou fonte')
@@ -407,6 +412,144 @@ class ParteCFonteQueNaoVale(unittest.TestCase):
             validas = pc.tentativas_validas(fonte, [tentativa], ['dinheiro'])
         self.assertEqual(list(validas), ['dinheiro.mercado_recorte'])
         self.assertEqual(validas['dinheiro.mercado_recorte'][0]['detalhe'], 'fonte recusada: blog sem autor')
+
+
+GUIAS_QUE_PERGUNTAM = ('skills/pesquisa-mercado/SKILL.md', 'skills/diagnostico-marketing/SKILL.md',
+                       'skills/diagnostico-comercial/SKILL.md', 'skills/plano-final/SKILL.md')
+REGISTRO_INTERNO = 'modelos/registro-interno.md'
+ROTINA = 'skills/estruturacao-estrategica/rotina-pos-encontro.md'
+ENCERRAMENTO_GUIA = 'skills/encerramento/SKILL.md'
+ENCERRAMENTO_ESQUELETO = 'skills/estruturacao-estrategica/esqueleto/encerramento.md'
+DECISAO = 'docs/decisoes/0056-o-que-vem-do-campo.md'
+COLUNAS_DOS_APRENDIZADOS = ['Encontro', 'Perfil (formato, porte, quem vende)', 'Funcionou', 'Não funcionou',
+                            'O que muda no padrão', 'Vale para']
+TITULOS_DO_REGISTRO = ['# Registro interno · {{NOME}}', '## Medição', '## Ensaios e mesa', '### Ensaios', '### Mesa']
+TITULOS_DO_ENCERRAMENTO = ['# Esqueleto · Encerramento', '## As duas saídas', '## O que a pasta tem', '## Regras',
+                           '## Pronto quando']
+TITULOS_DA_ROTINA = ['# Rotina pós-encontro']
+sys.path.insert(0, str(RAIZ / 'tests'))
+from testar_distribuicao import IDENTIFICADORES_PRIVADOS  # noqa: E402  (só as impressões digitais, sem redistribuir nomes)
+import hashlib  # noqa: E402
+import medir_uso as mu  # noqa: E402
+import monitor_uso as mo  # noqa: E402
+
+
+def linha_da_tabela(texto, primeira_celula):
+    achadas = [l for l in texto.splitlines() if l.startswith(f'| {primeira_celula} |')]
+    assert len(achadas) == 1, f'{primeira_celula}: {len(achadas)} linhas'
+    return [c.strip() for c in achadas[0].strip().strip('|').split('|')]
+
+
+class ParteDJaCombinadoEAprendizado(unittest.TestCase):
+    def test_a_b0_traz_a_pergunta_do_que_ja_foi_combinado(self):
+        b0 = secao(ler(BASE), 'B0')
+        for trecho in ('combinou com o cliente', 'fora dos insumos', 'verba, prazo, escopo', 'Decisões por encontro',
+                       'autor, data', '"relato do consultor"'):
+            with self.subTest(trecho=trecho):
+                self.assertIn(trecho, b0)
+
+    def test_os_quatro_guias_citam_a_pergunta_no_passo_perguntar_uma_vez(self):
+        for guia in GUIAS_QUE_PERGUNTAM:
+            with self.subTest(guia=guia):
+                passo = secao(ler(guia), r'\d\. Perguntar uma vez')
+                self.assertIn('B0', passo)
+                self.assertIn('combinado', passo)
+                self.assertIn('fora dos insumos', passo)
+
+    def test_o_modelo_do_registro_traz_a_tabela_com_as_seis_colunas_depois_da_calibracao(self):
+        texto = ler(REGISTRO_INTERNO)
+        cabecalho = '| ' + ' | '.join(COLUNAS_DOS_APRENDIZADOS) + ' |'
+        self.assertEqual(texto.count(cabecalho), 1)
+        self.assertGreaterEqual(texto.count('Aprendizados do método'), 2)  # comentário do topo e título da tabela
+        posicao = texto.index(cabecalho)
+        self.assertLess(texto.index('Calibração do cliente simulado'), posicao)
+        self.assertLess(posicao, texto.index('Uso do plano, uma linha por sessão'))
+        # a tabela vem com o separador e uma linha em branco, como as outras do modelo
+        depois = texto[posicao:].splitlines()[1:3]
+        self.assertEqual(depois[0], '|---|---|---|---|---|---|')
+        self.assertEqual(depois[1], '| | | | | | |')
+        antes = texto[:posicao].splitlines()
+        comentario = next(l for l in reversed(antes) if l.startswith('<!--'))
+        for trecho in ('sem nome', 'número', 'fala do cliente', 'curador'):
+            with self.subTest(trecho=trecho):
+                self.assertIn(trecho, comentario)
+
+    def test_o_comentario_do_topo_do_registro_abre_a_excecao(self):
+        topo = ler(REGISTRO_INTERNO).split('-->', 1)[0]
+        self.assertIn('nunca vai ao cliente', topo)
+        self.assertIn('Aprendizados do método', topo)
+        self.assertIn('exceção', topo)
+        self.assertIn('regra sem nome', topo)
+
+    def test_a_rotina_e_o_encerramento_citam_os_aprendizados_do_metodo(self):
+        rotina = ler(ROTINA)
+        passo5 = bloco_do_item(rotina, '5. **Registro interno**')
+        for trecho in ('Aprendizados do método', 'índice da transcrição', 'telas puladas ou corridas', 'três linhas',
+                       'nada a registrar', 'Medição'):
+            with self.subTest(trecho=trecho):
+                self.assertIn(trecho, passo5)
+        passo = next(l for l in ler(ENCERRAMENTO_GUIA).splitlines() if l.startswith('5. **Retrospectiva.**'))
+        self.assertIn('Aprendizados do método', passo)
+        self.assertIn('sem nome', passo)
+        regra = next(l for l in ler(ENCERRAMENTO_ESQUELETO).splitlines() if l.startswith('- A retrospectiva'))
+        self.assertIn('Aprendizados do método', regra)
+        self.assertIn('Calibração', regra)
+
+    def test_titulos_dos_arquivos_tocados_na_parte_d_nao_mudaram(self):
+        self.assertEqual(titulos(REGISTRO_INTERNO), TITULOS_DO_REGISTRO)
+        self.assertEqual(titulos(ENCERRAMENTO_ESQUELETO), TITULOS_DO_ENCERRAMENTO)
+        self.assertEqual(titulos(ROTINA), TITULOS_DA_ROTINA)
+        self.assertEqual(titulos(BASE), TITULOS_DA_BASE)
+
+    def test_a_medicao_de_uso_continua_achando_e_gravando_a_tabela_dela(self):
+        modelo = mu.texto_do_modelo(Path('Clientes/1. Cliente Exemplo'))
+        self.assertIsNotNone(modelo)
+        self.assertIn('Aprendizados do método', modelo)
+        bloco = re.search(r'\nAprendizados do método.*?\|\n\n', modelo, re.S).group(0)
+        antigo = modelo.replace(bloco, '\n')
+        self.assertNotIn('| Encontro | Perfil (formato', antigo)
+        celulas = ['abcd1234', '15/12/2026', 'Pesquisa de Mercado', 'sonnet', '10', '20', '30', '40', '5,0', '4,0', 'Write 1', '']
+        linha = '| ' + ' | '.join(celulas) + ' |'
+        for rotulo, texto in (('registro novo', modelo), ('registro antigo, sem a tabela', antigo)):
+            with self.subTest(registro=rotulo):
+                gravado = mu.aplicar_linha(texto, 'abcd1234-teste', linha)
+                self.assertIsNotNone(gravado)
+                lidas = mu.ler_linhas_uso(gravado)
+                self.assertEqual([l['Sessão'] for l in lidas], ['abcd1234'])
+                self.assertEqual(lidas[0]['Etapa'], 'Pesquisa de Mercado')
+                atualizada = linha.replace('| 10 |', '| 11 |')
+                regravado = mu.aplicar_linha(gravado, 'abcd1234-teste', atualizada)
+                self.assertEqual([l['Entrada'] for l in mu.ler_linhas_uso(regravado)], ['11'])
+                if rotulo == 'registro novo':
+                    self.assertEqual(regravado.count('| Encontro | Perfil (formato, porte, quem vende) |'), 1)
+
+    def test_o_monitor_de_uso_ignora_a_tabela_nova(self):
+        modelo = mu.texto_do_modelo(Path('Clientes/1. Cliente Exemplo'))
+        bloco = re.search(r'\nAprendizados do método.*?\|\n\n', modelo, re.S).group(0)
+        antigo = modelo.replace(bloco, '\n')
+        com_linha = modelo.replace('| | | | | | |\n', '| Pesquisa de Mercado | B2B, porte médio | a | b | c | d |\n', 1)
+        self.assertNotEqual(com_linha, modelo)
+        esperado, handoff = mo.horas_registradas(antigo)
+        obtido, handoff_novo = mo.horas_registradas(com_linha)
+        self.assertEqual(dict(obtido), dict(esperado))
+        self.assertEqual(handoff_novo, handoff)
+
+    def test_a_decisao_0056_registra_as_quatro_partes_sem_nomes(self):
+        texto = ler(DECISAO)
+        self.assertLessEqual(len(texto.splitlines()), 30)
+        self.assertTrue(texto.startswith('# 0056 · '))
+        for trecho in ('novo-para-o-cliente.md', 'conferir_visual.py', '70', 'estilo-de-escrita.md',
+                       'Aprendizados do método', 'B0', 'Duração real', 'três encontros', 'ficou de fora',
+                       'não está provado', 'reabrir'):
+            with self.subTest(trecho=trecho):
+                self.assertIn(trecho.lower(), texto.lower())
+        tokens = re.findall(r'[^\W_]+', texto.lower(), re.UNICODE)
+        self.assertFalse(any(hashlib.sha256(t.encode()).hexdigest() in IDENTIFICADORES_PRIVADOS for t in tokens))
+
+    def test_o_indice_das_decisoes_aponta_para_a_0056(self):
+        indice = ler('docs/decisoes/README.md')
+        self.assertIn('(0056-o-que-vem-do-campo.md)', indice)
+        self.assertTrue((RAIZ / DECISAO).is_file())
 
 
 if __name__ == '__main__':

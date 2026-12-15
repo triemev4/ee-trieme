@@ -30,7 +30,7 @@ Você rege a semana. Siga `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica
 **Pronto quando:** você conhece o status, a trava, a verba disponível (ou a ausência textual), os acessos e o endereço do site.
 
 ## 2. Perguntar uma vez
-Numa rodada só, cada pergunta com a resposta recomendada: o que a ficha não traz (quem cuida das contas, histórico de anúncios, canal que o cliente já decidiu não usar). Teste os acessos às contas antes de perguntar.
+Numa rodada só, cada pergunta com a resposta recomendada: o que a ficha não traz (quem cuida das contas, histórico de anúncios, canal que o cliente já decidiu não usar). Teste os acessos às contas antes de perguntar. A rodada inclui a pergunta da B0 sobre o que já foi combinado com o cliente fora dos insumos.
 
 **Pronto quando:** cada resposta está na ficha ou virou pendência com dono e data.
 

@@ -30,7 +30,7 @@ Você rege a semana. Siga `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica
 **Pronto quando:** você conhece o status, a trava da semana, o estado do cliente oculto e os arquivos do cliente que existem (CRM, planilhas).
 
 ## 2. Perguntar uma vez
-Numa rodada só, cada pergunta com a resposta recomendada: o que os arquivos não trazem (etapas reais do funil, quem toca em cada uma, ferramentas em uso).
+Numa rodada só, cada pergunta com a resposta recomendada: o que os arquivos não trazem (etapas reais do funil, quem toca em cada uma, ferramentas em uso). A rodada inclui a pergunta da B0 sobre o que já foi combinado com o cliente fora dos insumos.
 
 **Pronto quando:** cada resposta está na ficha ou virou pendência com dono e data.
 
