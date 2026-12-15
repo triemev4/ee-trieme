@@ -21,6 +21,7 @@ O que vale em todo texto:
 - A resposta de cada pergunta de `decisao.md` abre a tela que o índice liga a ela. Se você seguir por outro caminho, diga o motivo em `uso.md`.
 - Todo número vem de Números-fonte, de um `*.resultado.json` ou de fonte citada, nas origens que o arquivo de escrita aceita. Referência de mercado é referência, nunca meta nem histórico do cliente.
 - Lacuna fica como lacuna, com quem fecha e até quando. Hipótese leva o rótulo e o teste.
+- Cada tela de conteúdo ensina ao cliente algo que ele não trouxe (base B3); o registro vai em `novo-para-o-cliente.md`.
 - O esqueleto é o teto: nenhuma tela nova e nenhuma tela acima do limite de palavras.
 - Ferramenta que o cliente já usa pode ser citada como fato, com fonte. Recomendação descreve a capacidade necessária.
 

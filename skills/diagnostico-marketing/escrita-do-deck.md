@@ -52,10 +52,12 @@ Origens aceitas: id de Números-fonte (`N05`), `dados-pesquisa.json#D07`, `arqui
 - Deixe os campos de print e de imagem como o molde traz. O montador põe os caminhos.
 - O que a tela não comporta (autor e método do LIFT, derivação do forecast, fontes, notas da auditoria) vai para `<semana>/detalhe-<slug>.html`, em até 1.500 palavras. Abra o detalhe com `<section class="abertura">` antes do corpo: contexto, meta, decisões vigentes, limites e plano. Use linguagem natural e omita IDs e códigos internos.
 - Com leituras válidas, grave `<semana>/_fonte/leituras/uso.md` com as colunas `Item | Lente | Destino | Motivo`. Ponha uma linha para cada item `[<lente>-<n>]` de "O que não pode ficar de fora": a tela ("tela 08"), "DOCX" ou "fora", com o motivo. Atualize os destinos junto com as correções.
+- Grave sempre, inteiro a cada escrita, `<semana>/_fonte/leituras/novo-para-o-cliente.md`, com ou sem leituras válidas. Tabela `Tela | O que o cliente não sabia | De onde veio`, uma linha por tela de conteúdo da apresentação, sem Ponte, Capa e Próximos passos. "De onde veio": ID do dado ou da conta, ou fonte. Tela sem novidade leva `nada novo`; antes de devolver, traga dado coletado sobre o assunto, condense pela B4 ou mantenha a tela e escreva o motivo na célula (ex.: "tela de validação: confirma a leitura").
 
 ## 4. Antes de devolver
 
 - Confira como autor **Resultado e destino dos canais** no `textos.json` e no detalhe que fundamenta o forecast.
+- Releia `novo-para-o-cliente.md`: nenhuma linha `nada novo` sem motivo.
 - Passe o texto por `${CLAUDE_PLUGIN_ROOT}/padrao/estilo-de-escrita.md`.
 - Confira o JSON: ele abre sem erro e tem as mesmas chaves do molde.
 - Rode o `preencher_molde.py --validar` (o mesmo da seção Montagem) e conserte o que ele apontar, para o montador não devolver erro de conteúdo:

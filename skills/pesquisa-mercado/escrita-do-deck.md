@@ -81,6 +81,7 @@ Grave `<semana>/_fonte/ideia-central.md` com **400 a 700 palavras no total**: id
 - Preencha as seções aplicáveis do [índice do DOCX](indice-docx.md) com dados das respectivas camadas. Se a camada não trouxe dado, retire a seção do modelo. O montador roda `detalhe` (seção 6) para montar as tabelas, as hipóteses e a comparação por local. Em dado comparável apurado pelo pesquisador, use `localidade` e `indicador` quando o trecho não vier do SIDRA. A tabela completa de macroeconomia fica no detalhe.
 - Preencha o Destino de cada prova em `provas-cliente.md`: a tela ("tela 08"), "DOCX" ou "fora: motivo".
 - Quando houver leituras válidas, grave `<semana>/_fonte/leituras/uso.md` com as colunas `ID do dado | Especialidade | Destino | Motivo`. Registre cada ID listado em “Dado que não pode ficar de fora” com a especialidade e a tela, o DOCX ou “fora”, com o motivo. Faça o mesmo para cada dado das leituras que sustente um achado usado no deck ou no detalhe, inclusive os que chegaram via `decisao.md`. Quando duas especialidades contribuírem com o mesmo ID, preserve uma linha por especialidade. Atualize os destinos junto com as correções.
+- Grave sempre, inteiro a cada escrita, `<semana>/_fonte/leituras/novo-para-o-cliente.md`, com ou sem leituras válidas. Tabela `Tela | O que o cliente não sabia | De onde veio`, uma linha por tela de conteúdo da apresentação, sem Ponte, Capa e Próximos passos nem, na Semana 2, as telas `so_docx`. "De onde veio": ID do dado ou da conta, ou fonte. Tela sem novidade leva `nada novo`; antes de devolver, traga dado coletado sobre o assunto, condense pela B4 ou mantenha a tela e escreva o motivo na célula (ex.: "tela de validação: confirma a leitura").
 
 O fecho usa um bloco `proximos_passos` com `trava`, `acoes`, `pausa` e `gancho`. Há de uma a cinco ações pertinentes, cada uma com `acao`, um `dono`, `prazo` e `comece_aqui` booleano. Exatamente a primeira é prioritária, cabe em sete dias e respeita dependências e responsável proposto/confirmado. O plano por horizontes será consolidado na S5; a S2 termina com compromisso concreto e pergunta real para a S3.
 
@@ -99,6 +100,7 @@ Inclua iniciar o cliente oculto após a Pesquisa, com dono/data: cliente e dois 
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/pesquisa_camadas.py" placar --semana "<semana>" --previa --conteudo "<semana>/_fonte/conteudo.json" --contas "<semana>/_fonte/contas.resultado.json"
   ```
+- Releia `novo-para-o-cliente.md`: nenhuma linha `nada novo` sem motivo.
 - Passe o texto por `${CLAUDE_PLUGIN_ROOT}/padrao/estilo-de-escrita.md`.
 - Valide os dados sem criar saída (o mesmo comando da seção Montagem) e conserte o que ele apontar, para o montador não devolver erro de conteúdo:
   ```

@@ -53,10 +53,12 @@ Origens aceitas: id de Números-fonte (`N21`), `dados-pesquisa.json#D07`, `arqui
 - Na composição de CRM e implantação, aplique **Operação dos dados do CRM**, usando stack, automações, apoio e dependências existentes.
 - O que o esqueleto manda para o DOCX vai em `<semana>/detalhe-<slug>.html`, em até 1.500 palavras. Comece por `<section class="abertura">` antes do corpo, com contexto, meta, decisões vigentes, limites e plano. Escreva sem IDs/códigos internos.
 - Com leituras válidas, grave `<semana>/_fonte/leituras/uso.md` com as colunas `Item | Lente | Destino | Motivo`. Ponha uma linha para cada item `[<lente>-<n>]` de "O que não pode ficar de fora": a tela ("tela 05"), "DOCX" ou "fora", com o motivo. Atualize os destinos junto com as correções.
+- Grave sempre, inteiro a cada escrita, `<semana>/_fonte/leituras/novo-para-o-cliente.md`, com ou sem leituras válidas. Tabela `Tela | O que o cliente não sabia | De onde veio`, uma linha por tela de conteúdo da apresentação, sem Ponte, Capa e Próximos passos. "De onde veio": ID do dado ou da conta, ou fonte. Tela sem novidade leva `nada novo`; antes de devolver, traga dado coletado sobre o assunto, condense pela B4 ou mantenha a tela e escreva o motivo na célula (ex.: "tela de validação: confirma a leitura").
 
 ## 4. Antes de devolver
 
 - Confira como autor **Operação dos dados do CRM** no `textos.json` e no detalhe pertinente.
+- Releia `novo-para-o-cliente.md`: nenhuma linha `nada novo` sem motivo.
 - Passe o texto por `${CLAUDE_PLUGIN_ROOT}/padrao/estilo-de-escrita.md`.
 - Confira os dois JSON: abrem sem erro, e o `textos.json` tem as mesmas chaves do molde.
 - Rode o `preencher_molde.py --validar` (o mesmo da seção Montagem) e conserte o que ele apontar, para o montador não devolver erro de conteúdo:
