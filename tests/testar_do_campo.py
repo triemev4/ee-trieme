@@ -402,7 +402,7 @@ class ParteCFonteQueNaoVale(unittest.TestCase):
 
     def test_a_tentativa_de_fonte_recusada_passa_pela_regua_do_placar(self):
         import pesquisa_camadas as pc
-        url = 'https://blog.example.org/mercado-de-defumados'
+        url = 'https://blog.example.org/mercado-de-embalagens'
         with TemporaryDirectory() as pasta:
             fonte = Path(pasta)
             (fonte / 'coleta/dinheiro').mkdir(parents=True)
