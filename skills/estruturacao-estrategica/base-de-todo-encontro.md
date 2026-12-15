@@ -36,6 +36,7 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 
 ## B5 · Uma ideia por tela, para quem não é de marketing
 - Uma ideia por tela: no máximo um número grande e uma leitura; uma pergunta "Anotando" por tópico.
+- **Uma ideia, uma casa.** Cada ideia se explica numa tela; nas outras, uma linha aponta para ela. Decisão pendente: numa tela e no fechamento. Número repetido como lembrete pode; explicação, não.
 - **Teste do leigo:** o dono do negócio entende a tela sem perguntar? Use a palavra dele e a do mercado ("diferencial", "como os concorrentes se posicionam") no lugar do jargão interno.
 - Escreva já curto: frase de até 20 palavras, até 3 itens por bloco. Por tela, até 350 palavras na Semana 2 e até 400 nas Semanas 3 a 5. (o verificador avisa acima disso) O resto vai para o DOCX.
 - Termo técnico ou sigla (funil, Pixel, GA4, PUV, H1) ganha, na primeira vez, uma frase em palavras do cliente (`.explicador`, sem autor; o autor vai para o DOCX). Tela que ensina ferramenta fica fora.

@@ -3,6 +3,8 @@
 Parte A: toda tela diz o que o cliente não sabia. Cada parte nova acrescenta suas classes neste arquivo.
 Os testes leem só os arquivos do pacote; nada de rede, de modelo ou de dado de cliente.
 """
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -11,6 +13,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 RAIZ = Path(__file__).resolve().parents[1]
 BASE = 'skills/estruturacao-estrategica/base-de-todo-encontro.md'
@@ -203,6 +206,135 @@ class ParteAArquivoNovoNaPastaDeLeituras(unittest.TestCase):
                     resultados.append([t.replace(Path(area).resolve().as_posix(), '<area>').replace('\\', '/')
                                        for t in [*saidas, *gerados.values(), *partes]])
                 self.assertEqual(resultados[0], resultados[1])
+
+
+class ParteBUmaIdeiaUmaCasa(unittest.TestCase):
+    def test_a_base_traz_a_regra_dentro_de_b5(self):
+        b5 = secao(ler(BASE), 'B5')
+        self.assertIn('Uma ideia, uma casa', b5)
+        for trecho in ('numa tela', 'linha', 'Decisão pendente', 'fechamento', 'Número repetido', 'explicação'):
+            with self.subTest(trecho=trecho):
+                self.assertIn(trecho, b5)
+
+    def test_so_o_avaliador_da_pesquisa_cobra_a_explicacao_repetida(self):
+        d2 = linha_do_defeito(ler(AVALIADORES[2][0]), 'D2')
+        self.assertIn('mesma explicação', d2)
+        self.assertIn('três telas ou mais', d2)
+        self.assertIn('B5', d2)
+        for semana in (3, 4):
+            with self.subTest(semana=semana):
+                self.assertNotIn('mesma explicação', ler(AVALIADORES[semana][0]))
+
+
+sys.path.insert(0, str(RAIZ / 'scripts'))
+import conferir_visual as cv  # noqa: E402  (só biblioteca padrão; o navegador só abre dentro de medir)
+
+
+def tela(i, palavras, nome=None, altura=720, pequenas=(), estouros=()):
+    return {'i': i, 'nome': nome if nome is not None else f'Tela {i}', 'topo': (i - 1) * altura, 'altura': altura,
+            'palavras': palavras, 'pequenas': list(pequenas), 'estouros': list(estouros)}
+
+
+def deck(*palavras_por_tela):
+    return {'secoes': [tela(i, n) for i, n in enumerate(palavras_por_tela, 1)], 'larguraDoc': 1280,
+            'alturaDoc': 720 * len(palavras_por_tela)}
+
+
+def avisos_do_deck(achados):
+    return [a for a in achados if a[1] is None and a[2].startswith('deck com')]
+
+
+class ParteBSomaDoDeck(unittest.TestCase):
+    def test_a_constante_e_o_comentario_de_campo(self):
+        self.assertEqual(cv.PALAVRAS_POR_MINUTO, 70)
+        fonte = (RAIZ / 'scripts/conferir_visual.py').read_text(encoding='utf-8')
+        linha = next(l for l in fonte.splitlines() if l.startswith('PALAVRAS_POR_MINUTO'))
+        self.assertIn('uma gravação só', linha)
+        self.assertIn('Duração real', linha)
+
+    def test_deck_abaixo_do_limite_nao_avisa(self):
+        self.assertEqual(avisos_do_deck(cv.achados(deck(*[300] * 10))), [])
+        self.assertEqual(avisos_do_deck(cv.achados(deck(*[300] * 21))), [])  # 6300 palavras: 90 min, no limite
+
+    def test_deck_acima_do_limite_avisa_com_n_m_e_d(self):
+        achados = cv.achados(deck(*[350] * 20))
+        self.assertEqual(achados, [('AVISO', None,
+                                    'deck com 7000 palavras, cerca de 100 min de reunião para 90 min de encontro '
+                                    '(estimativa: 70 palavras de tela por minuto); leve detalhe para o DOCX ou corte tela')])
+
+    def test_o_minuto_e_arredondado_e_so_o_arredondado_passa_do_limite(self):
+        self.assertEqual(avisos_do_deck(cv.achados(deck(6334))), [])  # 90,49 min: arredonda para 90
+        aviso = avisos_do_deck(cv.achados(deck(6335)))                 # 90,5 min: arredonda para 91
+        self.assertEqual(len(aviso), 1)
+        self.assertIn('cerca de 91 min', aviso[0][2])
+
+    def test_a_duracao_do_encontro_muda_o_limite(self):
+        dados = deck(*[300] * 15)  # 4500 palavras, 64 min
+        self.assertEqual(avisos_do_deck(cv.achados(dados)), [])
+        self.assertEqual(avisos_do_deck(cv.achados(dados, duracao_min=64)), [])
+        aviso = avisos_do_deck(cv.achados(dados, duracao_min=60))
+        self.assertEqual(len(aviso), 1)
+        self.assertIn('deck com 4500 palavras, cerca de 64 min de reunião para 60 min de encontro', aviso[0][2])
+
+    def test_a_opcao_duracao_min_vale_90_por_padrao(self):
+        self.assertEqual(cv.montar_parser().parse_args(['deck.html']).duracao_min, 90)
+        self.assertEqual(cv.montar_parser().parse_args(['deck.html', '--duracao-min', '60']).duracao_min, 60)
+
+    def test_o_aviso_do_deck_nao_altera_os_avisos_por_tela(self):
+        pequenas = [{'tipo': 'texto', 'px': 12, 'erro': 11.5, 'n': 2, 'ex': 'nota', 'onde': 'p.nota'}]
+        dados = {'secoes': [tela(1, 351, pequenas=pequenas), tela(2, 100, altura=1300), *[tela(i, 350) for i in range(3, 22)]],
+                 'larguraDoc': 1280, 'alturaDoc': 15000}
+        completo = cv.achados(dados)
+        so_telas = cv.achados(dados, duracao_min=10 ** 6)
+        self.assertEqual(len(avisos_do_deck(completo)), 1)
+        self.assertEqual([a for a in completo if a not in avisos_do_deck(completo)], so_telas)
+        self.assertEqual(sorted({a[1] for a in so_telas if a[1] is not None}), [1, 2])
+        self.assertTrue(any('texto demais, 351 palavras' in a[2] for a in so_telas))
+        self.assertTrue(any('tela alta, 1300 px' in a[2] for a in so_telas))
+        self.assertTrue(any('texto corrido abaixo de 14 px' in a[2] for a in so_telas))
+
+    def executar(self, dados, *opcoes):
+        class Falso:
+            def close(self): pass
+            def stop(self): pass
+            def screenshot(self, **_): pass
+        with TemporaryDirectory() as pasta:
+            html = Path(pasta) / 'deck.html'
+            html.write_text('<html></html>', encoding='utf-8')
+            saida = io.StringIO()
+            with mock.patch.object(cv, 'medir', lambda *a, **k: (dados, Falso(), Falso(), Falso())), \
+                    mock.patch.object(sys, 'argv', ['conferir_visual.py', str(html), '--saida', str(Path(pasta) / 'png'), *opcoes]), \
+                    contextlib.redirect_stdout(saida):
+                codigo = cv.main()
+        return codigo, saida.getvalue()
+
+    def test_o_aviso_do_deck_nao_vira_erro_nem_muda_o_codigo_de_saida(self):
+        codigo, saida = self.executar(deck(*[350] * 20))
+        self.assertEqual(codigo, 0)
+        self.assertIn('  AVISO  deck com 7000 palavras, cerca de 100 min', saida)
+        self.assertNotIn('ERRO', saida)
+        codigo, saida = self.executar(deck(*[350] * 20), '--duracao-min', '120')
+        self.assertEqual(codigo, 0)
+        self.assertNotIn('deck com', saida)
+        com_erro = deck(*[350] * 20)
+        com_erro['secoes'][0]['estouros'] = [{'tipo': 'tela', 'onde': 'p', 'texto': 'x', 'dx': 9}]
+        codigo, saida = self.executar(com_erro)
+        self.assertEqual(codigo, 1)
+        self.assertIn('deck com 7000 palavras', saida)
+
+    def test_medidas_traz_a_linha_total_depois_das_telas(self):
+        _, saida = self.executar(deck(300, 250, 200), '--medidas')
+        linhas = saida.splitlines()
+        indices = [n for n, l in enumerate(linhas) if l.strip().startswith('TOTAL')]
+        self.assertEqual(len(indices), 1)
+        telas = [n for n, l in enumerate(linhas) if l.strip().startswith('tela ')]
+        self.assertTrue(telas and max(telas) < indices[0])
+        total = linhas[indices[0]]
+        for trecho in ('3 telas', '750 palavras', '11 min', 'estimativa'):
+            with self.subTest(trecho=trecho):
+                self.assertIn(trecho, total)
+        _, sem_medidas = self.executar(deck(300, 250, 200))
+        self.assertNotIn('TOTAL', sem_medidas)
 
 
 if __name__ == '__main__':

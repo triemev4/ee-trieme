@@ -3,6 +3,7 @@ verificador de texto não vê.
 
 Uso:
     python conferir_visual.py <deck.html> [--saida <pasta dos PNG>] [--navegador msedge,chrome] [--medidas]
+                              [--duracao-min 90]
 
 Acusa, tela por tela:
   ERRO   texto estourando a tela ou o próprio cartão (o conteúdo passa da largura ou da altura do elemento, ou
@@ -15,6 +16,10 @@ Acusa, tela por tela:
   AVISO  tela com texto demais: mais de 350 palavras visíveis (mockup não conta).
   AVISO  tela alta: altura acima de 1,6 vezes os 720 px (1152 px) em tela que não é de continuação (eyebrow sem a
          palavra "continuação"). Tela alta pede continuação ou corte.
+  AVISO  deck que não cabe na reunião: a soma das palavras de todas as telas, dividida por 70 palavras de tela por
+         minuto e arredondada, passa da duração do encontro (--duracao-min, padrão 90). Aviso do deck inteiro, sem
+         número de tela; como os outros avisos, não vira erro e não muda o código de saída. Com --medidas, a linha
+         TOTAL traz telas, palavras e minutos estimados.
 
 Os limites ficam em LIMITES, no topo do código, calibrados no deck bom (uma Pesquisa de Mercado aprovada) e nos moldes da Trieme
 preenchidos com os textos de exemplo.
@@ -50,6 +55,8 @@ LIMITES = {
     "altura_aviso_vezes": 1.6,  # altura da tela / 720, fora as telas de continuação
     "tolerancia_px": 2,         # folga das medidas (arredondamento de linha e de borda)
 }
+PALAVRAS_POR_MINUTO = 70  # medida de campo de uma gravação só; rever com a "Duração real" do registro interno
+DURACAO_PADRAO_MIN = 90   # duração do encontro, em minutos (opção --duracao-min)
 # Semanas 3 a 5 (moldes do deck de referência, telas que rolam): as telas rolam, então a altura tem folga maior.
 # O texto ficou em 400 palavras por tela, com os exemplos dos moldes encurtados para caber (decisões 0044 e 0046).
 LIMITES_MOLDE = {"palavras_aviso": 400, "altura_aviso_vezes": 2.25}
@@ -237,8 +244,21 @@ def nome_da_tela(e):
     return e["nome"] or ("capa" if e["i"] == 1 else "sem eyebrow")
 
 
-def achados(dados):
-    """Devolve [(gravidade, indice da tela, mensagem)] a partir das medidas."""
+def total_do_deck(dados):
+    """(telas, palavras, minutos estimados) do deck inteiro. O minuto é arredondado: meio minuto sobe."""
+    palavras = sum(e["palavras"] for e in dados["secoes"])
+    return len(dados["secoes"]), palavras, int(palavras / PALAVRAS_POR_MINUTO + 0.5)
+
+
+def linha_total(dados):
+    telas, palavras, minutos = total_do_deck(dados)
+    return (f"  TOTAL  {telas} telas · {palavras} palavras · cerca de {minutos} min de reunião "
+            f"(estimativa: {PALAVRAS_POR_MINUTO} palavras de tela por minuto)")
+
+
+def achados(dados, duracao_min=DURACAO_PADRAO_MIN):
+    """Devolve [(gravidade, indice da tela, mensagem)] a partir das medidas. O aviso do deck inteiro, quando a
+    estimativa passa da duração do encontro, vem por último e sem índice de tela."""
     out = []
     fontes_avisadas = {}
     for e in dados["secoes"]:
@@ -277,6 +297,11 @@ def achados(dados):
         out.append(("AVISO", None, f'texto corrido abaixo de {"%g" % LIMITES["fonte_texto_aviso_px"]} px em {len(fontes_avisadas)} '
                                    f'tela(s) ({telas}): {", ".join("%g" % t for t in tamanhos)} px; o menor, "{menor["ex"]}"; '
                                    "texto que o cliente lê vai a 14 px ou mais"))
+    _, palavras, minutos = total_do_deck(dados)
+    if minutos > duracao_min:
+        out.append(("AVISO", None, f"deck com {palavras} palavras, cerca de {minutos} min de reunião para {duracao_min} min "
+                                   f"de encontro (estimativa: {PALAVRAS_POR_MINUTO} palavras de tela por minuto); "
+                                   "leve detalhe para o DOCX ou corte tela"))
     return out
 
 
@@ -298,7 +323,7 @@ def salva_pngs(pg, dados, telas, pasta):
     return caminhos
 
 
-def main():
+def montar_parser():
     ap = argparse.ArgumentParser(description="Conferência visual do deck: estouro, fonte pequena e texto demais.")
     ap.add_argument("arquivo")
     ap.add_argument("--saida", help="pasta dos PNG das telas com problema (padrão: pasta temporária)")
@@ -306,7 +331,16 @@ def main():
     ap.add_argument("--medidas", action="store_true", help="imprime as medidas de cada tela (para calibrar os limites)")
     ap.add_argument("--semana", type=int, help="3 a 5: limites de texto e altura do deck de referência (telas que rolam)")
     ap.add_argument("--sem-rede", action="store_true", help="bloqueia rede, WebSocket e service workers; permite arquivos locais/data")
+    ap.add_argument("--duracao-min", type=int, default=DURACAO_PADRAO_MIN,
+                    help=f"duração do encontro em minutos, para o aviso de deck que não cabe (padrão {DURACAO_PADRAO_MIN})")
+    return ap
+
+
+def main():
+    ap = montar_parser()
     a = ap.parse_args()
+    if a.duracao_min < 1:
+        ap.error("--duracao-min precisa ser um número de minutos maior que zero")
     if a.semana and a.semana >= 3:
         LIMITES.update(LIMITES_MOLDE)
 
@@ -323,11 +357,12 @@ def main():
         aviso_pulo(f"o navegador não abriu o deck ({type(e).__name__}: {str(e).splitlines()[0][:80]})")
         return 0
     try:
-        lista = achados(dados)
+        lista = achados(dados, a.duracao_min)
         if a.medidas:
             for e in dados["secoes"]:
                 print(f"  tela {e['i']:>2} {nome_da_tela(e)[:34]:<34} altura {e['altura']:>5} palavras {e['palavras']:>4} "
                       f"pequenas {[(p['tipo'], p['px'], p['n'], p['onde']) for p in e['pequenas']]} estouros {len(e['estouros'])}")
+            print(linha_total(dados))
         com_problema = {i for _, i, _ in lista if i is not None}
         pasta = Path(a.saida) if a.saida else Path(tempfile.gettempdir()) / "ee-conferencia-visual" / Path(a.arquivo).stem
         pngs = salva_pngs(pg, dados, com_problema, pasta) if com_problema else {}

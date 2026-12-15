@@ -22,7 +22,7 @@ Marque cada um com sim ou não e, no sim, a tela e o trecho. Um defeito marcado 
 | # | Defeito | Critério |
 |---|---|---|
 | D1 | A abertura não orienta objetivo, recorte e decisão do encontro, ou promete conclusão além da evidência. Com `decisao.md`, alguma resposta falta na primeira frase da tela pertinente ou a conta completa ocupa a tela em vez do detalhe | 1 |
-| D2 | A sequência vigente do esqueleto perde a relação entre evidência, posicionamento e Onde concentrar; título de tema claro, sozinho, não é defeito | 1 |
+| D2 | A sequência vigente do esqueleto perde a relação entre evidência, posicionamento e Onde concentrar; título de tema claro, sozinho, não é defeito. Marque também quando a mesma explicação ocupa três telas ou mais (B5) | 1 |
 | D3 | Mercado medido pelo preço de outro produto, troca de classes entre tamanho, crescimento e participação, ou comparação de preço sem explicitar produto e elo da cadeia dos dois lados | 2 |
 | D4 | TAM, SAM e SOM sem unidade do comprador compatível, sem conversão explícita quando necessária, SOM fora do SAM, ou camada sem período; reais/população complementares não são erro quando a unidade comparável está preservada. Mercado ou recorte do deck diferente do resultado do recorte do mercado, ou faixa usada como manchete, também marca D4 | 2 |
 | D5 | Cenário sem premissa fundamentada, origem ou teste; cenário tratado como fato. Premissa proposta é válida pela regra de estilo; abstenção fundamentada também | 2 |
