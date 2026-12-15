@@ -337,5 +337,77 @@ class ParteBSomaDoDeck(unittest.TestCase):
         self.assertNotIn('TOTAL', sem_medidas)
 
 
+ESTILO = 'padrao/estilo-de-escrita.md'
+PESQUISADOR = 'agents/pesquisador-mercado.md'
+TITULOS_DO_ESTILO = ['# Estilo de escrita', '## Princípio: simplicidade sofisticada', '## Regra-mãe de fonte',
+                     '## Regras de estilo', '## Textos que evitar', '## Tom', '## Números e formatação',
+                     '## Revisão final']
+TITULOS_DO_PESQUISADOR = []
+
+
+def item_numerado(texto, numero, titulo):
+    achadas = [l for l in texto.splitlines() if l.startswith(f'{numero}. **{titulo}')]
+    assert len(achadas) == 1, f'item {numero} {titulo}: {len(achadas)} linhas'
+    return achadas[0]
+
+
+class ParteCFonteQueNaoVale(unittest.TestCase):
+    def test_o_item_6_da_regra_mae_traz_a_ordem_e_o_que_nao_vale(self):
+        item = item_numerado(secao(ler(ESTILO), 'Regra-mãe de fonte'), 6, 'Dado de mercado')
+        ordem = ('base pública oficial', 'associação ou órgão do setor', 'consultoria reconhecida',
+                 'imprensa econômica com dado nacional', 'estimativa V4 com a conta à vista')
+        posicoes = [item.index(trecho) for trecho in ordem]
+        self.assertEqual(posicoes, sorted(posicoes))
+        for trecho in ('blog sem autor', 'resumo de busca', 'resposta de IA', 'página que não abre',
+                       'repete o número de outra sem dizer de onde tirou'):
+            with self.subTest(trecho=trecho):
+                self.assertIn(trecho, item)
+        self.assertRegex(item, r'cita outra: a fonte é a original')
+        self.assertRegex(item, r'abr[ae] e confira')
+
+    def test_instituicao_desconhecida_diz_o_que_e_na_primeira_vez(self):
+        regras = secao(ler(ESTILO), 'Regras de estilo')
+        item = next(l for l in regras.splitlines() if l.startswith('- Termo técnico ou sigla'))
+        self.assertIn('primeira', item)
+        self.assertIn('"a <nome>, <o que é>"', item)
+        self.assertRegex(item, r'[Ii]nstituição ou fonte')
+
+    def test_os_titulos_do_estilo_e_do_pesquisador_nao_mudaram(self):
+        self.assertEqual(titulos(ESTILO), TITULOS_DO_ESTILO)
+        self.assertEqual(titulos(PESQUISADOR), TITULOS_DO_PESQUISADOR)
+
+    def test_o_pesquisador_registra_a_fonte_recusada_com_um_tipo_que_ja_existe(self):
+        texto = ler(PESQUISADOR)
+        self.assertIn('fonte recusada', texto)
+        self.assertIn('estilo-de-escrita.md', texto)
+        frase = next(l for l in texto.splitlines() if 'fonte recusada' in l)
+        self.assertIn('`pagina`', frase)
+        self.assertIn('`sem dado`', frase)
+        self.assertIn('origem do número', frase)
+        tipos = re.search(r'Tipos de tentativa: (.*?)\. Resultados:', texto, re.S).group(1)
+        self.assertIn('`pagina`', tipos)
+
+    def test_o_criterio_6_do_avaliador_cita_a_regra_mae_na_nota_7(self):
+        texto = ler(AVALIADORES[2][0])
+        criterio = re.search(r'\*\*6\. Profundidade\.\*\*(.*?)O que é fixo', texto, re.S).group(1)
+        nota7 = next(l for l in criterio.splitlines() if l.startswith('- 7:'))
+        self.assertIn('regra-mãe', nota7)
+        self.assertIn('recusa', nota7)
+        self.assertIn('número principal', nota7)
+
+    def test_a_tentativa_de_fonte_recusada_passa_pela_regua_do_placar(self):
+        import pesquisa_camadas as pc
+        url = 'https://blog.example.org/mercado-de-defumados'
+        with TemporaryDirectory() as pasta:
+            fonte = Path(pasta)
+            (fonte / 'coleta/dinheiro').mkdir(parents=True)
+            (fonte / 'coleta/dinheiro/indice.json').write_text(json.dumps([{'url': url, 'achou': False}]), encoding='utf-8')
+            tentativa = {'camada': 'dinheiro', 'item': 'mercado_recorte', 'tipo': 'pagina', 'o_que': url,
+                         'resultado': 'sem dado', 'detalhe': 'fonte recusada: blog sem autor'}
+            validas = pc.tentativas_validas(fonte, [tentativa], ['dinheiro'])
+        self.assertEqual(list(validas), ['dinheiro.mercado_recorte'])
+        self.assertEqual(validas['dinheiro.mercado_recorte'][0]['detalhe'], 'fonte recusada: blog sem autor')
+
+
 if __name__ == '__main__':
     unittest.main()

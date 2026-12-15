@@ -73,7 +73,7 @@ Quando a base usar classes de produto, confira se tamanho, crescimento e partici
 **6. Profundidade.** As camadas trazem informação suficiente para a decisão?
 Com leituras, confira em `uso.md` se cada ID de “Dado que não pode ficar de fora” tem tela, DOCX ou motivo de descarte. Confronte as contas do deck com “A conta que vale fazer” e confira a justificativa quando o guia seguir por outro caminho.
 - 9: toda camada prevista tem dado externo ou estimativa rotulada. Dado de camada que muda a decisão chega a uma tela, respeitando o teto. Os principais números têm duas fontes e o mercado em R$ tem duas contas, ou o limite está explícito. O dado confronta as afirmações do cliente. Concorrentes têm porte, presença digital, reputação e preço publicado, ou tentativas registradas. As lacunas são poucas e cada uma diz o que foi tentado e o que destrava.
-- 7: uma camada depende só do Kickoff, havia parcelas para estimar ou um dado público ficou para a visita.
+- 7: uma camada depende só do Kickoff, havia parcelas para estimar, um dado público ficou para a visita ou um número principal se apoia só em fonte que a regra-mãe de `padrao/estilo-de-escrita.md` recusa.
 - 5: o deck reconta o Kickoff com poucos dados de fora.
 
 O que é fixo e não conta contra o deck:
