@@ -348,7 +348,11 @@ class RecorteDoMercado(unittest.TestCase):
         self.assertIn('scripts/recorte_mercado.py" contas', texto)
         self.assertIn('recorte-do-mercado.md', texto)
         self.assertIn('recorte-mercado.json', texto)
-        self.assertIn('baixo_para_cima', texto)
+        # As contas do passo 6 moram com quem escreve o deck, quando há o arquivo de escrita.
+        escrita = GUIA.parent / 'escrita-do-deck.md'
+        contas = escrita.read_text(encoding='utf-8') if escrita.is_file() else texto
+        self.assertIn('baixo_para_cima', contas)
+        self.assertIn('Como aparece no deck', contas)
         passos = re.findall(r'^## (\d+b?)\. ', texto, flags=re.M)
         self.assertEqual(passos, ['1', '2', '3', '4', '4b', '5', '6', '7', '8', '9', '10', '11'])
         self.assertTrue((RAIZ / 'skills/pesquisa-mercado/recorte-do-mercado.md').is_file())

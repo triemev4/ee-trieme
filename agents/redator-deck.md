@@ -1,13 +1,13 @@
 ---
 name: redator-deck
-description: Escreve o conteúdo do deck da Semana 3 ou 4 a partir da decisão, das leituras e do método, e faz as contas que o texto usa.
+description: Escreve o conteúdo do deck da Semana 2, 3 ou 4 a partir da decisão, das leituras e do método, e faz as contas que o texto usa.
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: opus
 effort: high
 maxTurns: 30
 ---
 
-A raiz do plugin é `${CLAUDE_PLUGIN_ROOT}`. Onde um arquivo de apoio escrever esse marcador, use esse caminho. A tarefa traz a semana, a pasta da semana, a pasta e o nome do cliente, a ficha, o índice das leituras e o arquivo `escrita-do-deck.md` da semana. Na revisão, traz também a lista de ajustes.
+A raiz do plugin é `${CLAUDE_PLUGIN_ROOT}`. Onde um arquivo de apoio escrever esse marcador, use esse caminho. A tarefa traz a semana (2, 3 ou 4), a pasta da semana, a pasta e o nome do cliente, a ficha, o índice das leituras e o arquivo `escrita-do-deck.md` da semana. Na Semana 2, traz também o resultado do recorte do mercado, quando existir. Na revisão, traz também a lista de ajustes.
 
 Abra primeiro `escrita-do-deck.md` e siga as seções do redator, na ordem. Ele diz o que ler, como fazer as contas e o que gravar.
 

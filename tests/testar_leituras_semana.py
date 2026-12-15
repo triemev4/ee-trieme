@@ -796,5 +796,81 @@ class FluxoEnxuto(ComArvore):
                     self.assertIn(variavel, guia)
 
 
+class FluxoEnxutoSemana2(unittest.TestCase):
+    """A Pesquisa de Mercado separa quem escreve de quem monta, como as Semanas 3 e 4."""
+    PASTA = RAIZ / 'skills/pesquisa-mercado'
+
+    def guia(self):
+        return (self.PASTA / 'SKILL.md').read_text(encoding='utf-8')
+
+    def escrita(self):
+        return (self.PASTA / 'escrita-do-deck.md').read_text(encoding='utf-8')
+
+    def test_guia_cita_redator_montador_e_os_tres_degraus(self):
+        guia = self.guia()
+        for citado in ('ee-trieme:redator-deck', 'ee-trieme:montador-deck', 'tres-degraus.md', 'escrita-do-deck.md',
+                       '## Quem faz o quê'):
+            self.assertIn(citado, guia)
+        chamados = set(re.findall(r'`ee-trieme:([a-z-]+)`', guia))
+        self.assertTrue({'analista-mercado', 'analista-decisao', 'avaliador-pesquisa', 'redator-deck',
+                         'montador-deck'} <= chamados, chamados)
+        for agente in chamados - {'pesquisador-mercado'}:
+            with self.subTest(agente=agente):
+                self.assertTrue(any(f'ee-trieme:{agente}' in paragrafo and 'sem passar `model`' in paragrafo
+                                    for paragrafo in re.split(r'\n\s*\n|\n(?=\d+\. )', guia)), agente)
+
+    def test_passos_mantem_numero_e_titulo(self):
+        guia = self.guia()
+        passos = re.findall(r'^## (\d+b?)\. (.+)$', guia, flags=re.M)
+        self.assertEqual([n for n, _ in passos], ['1', '2', '3', '4', '4b', '5', '6', '7', '8', '9', '10', '11'])
+        titulos = dict(passos)
+        self.assertEqual(titulos['6'], 'Contas e escada da estimativa')
+        self.assertEqual(titulos['7'], 'Ideia central e títulos')
+        self.assertEqual(titulos['8'], 'Escrever o deck')
+        for numero in ('6', '7', '8'):
+            corpo = guia.split(f'## {numero}. ', 1)[1].split('\n## ', 1)[0]
+            with self.subTest(passo=numero):
+                self.assertIn('redator-deck', corpo)
+                self.assertIn('**Pronto quando:**', corpo)
+                self.assertIn('escrita-do-deck.md', corpo)
+        nove = guia.split('## 9. ', 1)[1].split('\n## ', 1)[0]
+        self.assertIn('ee-trieme:montador-deck', nove)
+        self.assertIn('ee-trieme:redator-deck', nove)
+
+    def test_escrita_da_semana_2_tem_as_seis_secoes_e_os_comandos(self):
+        escrita = self.escrita()
+        secoes = re.findall(r'^## (.+)$', escrita, flags=re.M)
+        self.assertEqual(secoes, ['1. O que ler', '2. Contas e escada da estimativa', '3. Ideia central e títulos',
+                                  '4. Escrever o conteúdo', '5. Antes de devolver', '6. Montagem'])
+        montagem = escrita.split('## 6. Montagem', 1)[1]
+        for comando in ('gerar_pesquisa.py" "<semana>/_fonte/conteudo.json" --validar',
+                        'preparar_entrega.py" "<semana>/_fonte/conteudo.json"', '--modo rascunho',
+                        'pesquisa_camadas.py" placar', 'pesquisa_camadas.py" detalhe'):
+            self.assertIn(comando, montagem)
+        for linha in escrita.splitlines():
+            if 'preparar_entrega.py' in linha:
+                self.assertIn('--consultor "<consultor>" --cargo "<cargo>"', linha)
+        self.assertNotIn('${user_config', escrita)
+        self.assertNotIn('campo a campo', escrita)
+        guia = self.guia()
+        for variavel in ('${user_config.consultor_nome}', '${user_config.consultor_cargo}'):
+            self.assertIn(variavel, guia.split('## 9. ', 1)[1])
+        for fora in ('modelo-pesquisa.json', 'gerar_pesquisa.py', 'dados-<id>.md'):
+            self.assertNotIn(fora, guia)
+
+    def test_redator_e_montador_valem_para_a_semana_2(self):
+        for nome in ('redator-deck', 'montador-deck'):
+            with self.subTest(agente=nome):
+                campos, corpo = cabecalho_e_corpo(RAIZ / f'agents/{nome}.md')
+                self.assertIn('Semana 2', campos.get('description', ''))
+                self.assertIn('2, 3 ou 4', corpo)
+        _, corpo = cabecalho_e_corpo(RAIZ / 'agents/montador-deck.md')
+        self.assertIn('`conteudo.json` na Semana 2', corpo)
+        degraus = (RAIZ / 'skills/estruturacao-estrategica/tres-degraus.md').read_text(encoding='utf-8')
+        self.assertIn('Semanas 2, 3 e 4', degraus)
+        maestro = (RAIZ / 'skills/estruturacao-estrategica/SKILL.md').read_text(encoding='utf-8')
+        self.assertIn('Nas Semanas 2, 3 e 4, a conversa principal rege', maestro)
+
+
 if __name__ == '__main__':
     unittest.main()

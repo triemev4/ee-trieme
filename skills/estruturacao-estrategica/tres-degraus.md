@@ -19,4 +19,4 @@ Vale para qualquer modelo que esteja regendo a conversa. A conversa principal re
 
 ## Onde vale
 
-Nas Semanas 3 e 4, os guias já separam quem escreve (`redator-deck`) de quem monta (`montador-deck`). As Semanas 2 e 5 seguem o próprio guia até ganharem a mesma separação.
+Nas Semanas 2, 3 e 4, os guias separam quem escreve (`redator-deck`) de quem monta (`montador-deck`). A Semana 5 segue o próprio guia.
