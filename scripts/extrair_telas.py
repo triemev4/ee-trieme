@@ -4,8 +4,10 @@ Uso: python extrair_telas.py <deck.html> [--saida arquivo.md] [--tela <nome ou n
 
 Saída em Markdown: "## Tela N · eyebrow · título" e as linhas da tela, incluindo as notas de rodapé
 de fonte. Sem HTML, CSS, script nem comentário. Fica de fora o texto marcado como interno do consultor
-(classe interno, so-consultor, nota-consultor, ou atributo data-interno). A pausa (.pausa) é pergunta
-ao cliente e fica. Serve de entrada ao ensaio com o cliente simulado. Só biblioteca padrão.
+(classe interno, so-consultor, nota-consultor, ou atributo data-interno). O selo "Comece aqui" (.badge) de uma
+ação (.ac) só sai quando a ação é a prioritária (.ac.prio): nas outras o molde o esconde com CSS e o texto não
+pode mostrá-lo. A pausa (.pausa) é pergunta ao cliente e fica. Serve de entrada ao ensaio com o cliente
+simulado. Só biblioteca padrão.
 
 --tela devolve só as telas pedidas (repetível; com várias, sai a união, na ordem do deck). O texto dado precisa abrir
 o nome da tela, sem diferenciar maiúscula nem acento. Nome da tela: o eyebrow (de "01 · Rastreamento" vale também
@@ -38,6 +40,7 @@ class Extrator(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.telas = []
         self.pilha = []          # (tag, papel, é rodapé de fonte) dos elementos abertos
+        self.acoes = []          # (posição na pilha, é prioritária) das ações .ac abertas
         self.com_links = links
         self.tela = None
         self.fundo_secao = 0
@@ -60,7 +63,8 @@ class Extrator(HTMLParser):
             if tag not in VAZIOS:
                 self.ignorar += 1
             return
-        interno = bool(classes & CLASSES_INTERNAS) or "data-interno" in d
+        selo_escondido = "badge" in classes and bool(self.acoes) and not self.acoes[-1][1]
+        interno = bool(classes & CLASSES_INTERNAS) or "data-interno" in d or selo_escondido
         if tag in IGNORAR or interno:
             if tag not in VAZIOS:
                 self.ignorar = 1
@@ -100,6 +104,8 @@ class Extrator(HTMLParser):
             if papel:
                 self.papel_ativo = papel
                 self.buf_papel = []
+        if "ac" in classes:
+            self.acoes.append((len(self.pilha), "prio" in classes))
         self.pilha.append((tag, papel, rodape))
 
     def handle_endtag(self, tag):
@@ -115,6 +121,7 @@ class Extrator(HTMLParser):
             if self.fundo_secao == 0:
                 self.tela = None
                 self.pilha = []
+                self.acoes = []
             return
         if tag in VAZIOS:
             return
@@ -123,6 +130,8 @@ class Extrator(HTMLParser):
             if self.pilha[i][0] == tag:
                 papel = self.pilha[i][1]
                 del self.pilha[i:]
+                while self.acoes and self.acoes[-1][0] >= i:
+                    self.acoes.pop()
                 if papel and papel == self.papel_ativo:
                     self.tela[papel] = limpar("".join(self.buf_papel))
                     self.papel_ativo = None
