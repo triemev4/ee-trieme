@@ -495,6 +495,11 @@ def ler_texto(caminho):
 def montar(molde, textos):
     html = ler_texto(molde)
     soup = BeautifulSoup(html, "html.parser")
+    for s in soup.find_all("section"):
+        campo = s.select_one('[data-t^="tela-"], [data-lista^="tela-"]')
+        if campo:
+            s["data-tela-ee"] = (campo.get("data-t") or campo["data-lista"]).split(".")[0]
+
     try:
         raiz = json.loads(ler_texto(textos))
     except json.JSONDecodeError as e:
@@ -534,13 +539,22 @@ def montar(molde, textos):
         for nome in ops:
             if not str(nome).startswith("_") and nome not in secoes:
                 avisos.append(f"opcionais.{nome}: o molde não tem essa tela opcional")
-    for f in folhas({k: v for k, v in raiz.items() if k != "opcionais"}, ""):
+    for f in folhas({k: v for k, v in raiz.items() if k not in ("opcionais", "figuras")}, ""):
         if f and f not in usados:
             avisos.append(f"{f}: chave sem espaço no molde (sobrando)")
-    return str(soup), avisos
+    from visual_ee_v4 import aplicar_visual
+    try:
+        return aplicar_visual(str(soup), raiz.get('figuras')), avisos
+    except ValueError as e:
+        raise Falha(str(e)) from e
 
 
 def main():
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     class Parser(argparse.ArgumentParser):
         def error(self, message):
             sys.stderr.write(f"ERRO: {message}\n")
@@ -552,11 +566,6 @@ def main():
     modos.add_argument("--listar", action="store_true", help="imprime os caminhos que o molde espera (um só argumento: o molde)")
     modos.add_argument("--validar", action="store_true", help="valida em memória <molde.html> <textos.json>, sem gravar arquivos")
     a = ap.parse_args()
-    for s in (sys.stdout, sys.stderr):
-        try:
-            s.reconfigure(encoding="utf-8")
-        except Exception:
-            pass
 
     try:
         if a.listar:

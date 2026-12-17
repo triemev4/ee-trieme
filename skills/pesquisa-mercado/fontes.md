@@ -1,8 +1,16 @@
 # Fontes por nicho
 
-Toda estatística leva fonte e ano. Sem fonte, o número vira "estimativa V4" com o método à vista, ou pergunta ao cliente. O índice de fontes públicas já abertas por setor fica em `base/<setor>/fontes.md`; esta lista é o ponto de partida da pesquisa.
+Toda estatística leva fonte e ano. Quando a busca não trouxer fonte suficiente para o número, siga a escada da estimativa do passo 6 do guia da pesquisa. Comece pelo índice de fontes públicas já abertas por setor em `base/<setor>/fontes.md` e pela lista abaixo.
 
 ## Nível 1 · Fontes oficiais brasileiras (transversais)
+
+### Consultar por Python
+
+Use `python "${CLAUDE_PLUGIN_ROOT}/scripts/dados_publicos.py" <receita> --help`. `localidade --buscar`, `cnae --buscar` e `tabelas --buscar` resolvem códigos sem gastar busca na internet. `populacao`, `idade`, `renda`, `pib` e `empresas` consultam o IBGE. `macro` traz preços, atividade e expectativas do Banco Central. `sidra` e `sgs` aceitam outros códigos públicos.
+
+Receitas de dado recebem `--local` (BR, REGIAO:S, UF:SC ou MUN com código IBGE), `--coleta`, `--saida`, `--camada` e `--item`. `empresas` recebe também `--cnae`. Grave a saída própria do script em `_fonte/camadas/<id>.script.json` e a coleta em `_fonte/coleta/<id>/`. O comando acrescenta dados e tentativas sem duplicar linhas. O texto e o índice servem de prova ao calcular.
+
+As receitas mantêm os dígitos e as unidades da base. PIB municipal vem em mil reais. A renda média e mediana usa o Censo 2022, tabela 10295, que atende municípios e estados. O Focus usa a base 0, com respostas válidas nos últimos 30 dias, marcada como expectativa. Falha de base vira tentativa registrada. Use a reserva da camada para buscar o que faltou. Cache fica fora do plugin, em `--cache`, em `EE_CACHE_DADOS` ou na coleta. Nas buscas de códigos sem coleta, o padrão é a pasta temporária do sistema.
 
 - **IBGE:** PNAD Contínua, POF, Censo, PIA (indústria), PMS (serviços), PMC e PAC (comércio), Pesquisa Agrícola Municipal, LSPA
 - **Banco Central:** Focus, Boletim Regional, SGS (séries temporais)
@@ -55,7 +63,10 @@ Toda estatística leva fonte e ano. Sem fonte, o número vira "estimativa V4" co
 
 ## Nível 3 · Estimativas V4
 
-Marcar sempre como "estimativa V4" ou "projeção V4" com o método à vista: "X × Y, onde X vem da fonte A (ano) e Y é premissa fundamentada em Z". A estimativa precisa de fonte nas duas premissas, quem compra e por quanto (B1). Apresentar como estimativa, com o método.
+1. Comece pelo dado direto, com fonte, recorte e período.
+2. Sem dado direto, componha parcelas com fonte em `calcular.py`, no degrau 2.
+3. Se faltar uma parcela, use até duas premissas propostas, cada uma com fundamento e faixa, no degrau 3. Mostre o método, o teste, o dado que substitui a conta e o rótulo "estimativa V4".
+4. Quando a escada não sustentar uma conta, registre a lacuna, as tentativas e o que a destrava.
 
 ## Fontes para mapear concorrentes
 

@@ -4,7 +4,7 @@ Critério de aceite e modelo mínimo de cada entregável do contrato. Pelo contr
 
 ## Regras gerais
 
-- **Criação em `Entregaveis/`**, com as horas de cada item em Medição, no registro interno (`_ensaios-internos/registro.md`). LP começa entre S3 e S4 e é validada comercialmente na S4; os demais itens seguem entre S4 e S5. A entrega consolidada ocorre na S5.
+- **Criação em `Entregaveis/`**, com as horas de cada item em Medição, no registro interno (`_ensaios-internos/registro.md`). Os itens seguem entre S4 e S5. A entrega consolidada ocorre na S5.
 - **Peça ou briefing:** o padrão é a peça final, feita com ferramenta de design. Briefing só se o cliente aceitou por escrito antes da Semana 2; a matriz registra qual vale para cada item.
 - **Status na matriz:** a fazer · em produção · revisado · enviado em dd/mm · aprovado em dd/mm · pendente (só pendência do cliente, nas condições de `../estruturacao-estrategica/esqueleto/encerramento.md`).
 - **Correção pedida por revisor ou cliente:** entra na ficha como retrabalho, com o motivo.
@@ -16,7 +16,7 @@ Critério de aceite e modelo mínimo de cada entregável do contrato. Pelo contr
 |---|---|---|---|---|
 | Relatório Estratégico do Negócio | DOCX da Semana 5 consolidando as Semanas 2 a 5: fontes, contas, restrição, plano | Peça | Mesa com o cliente na cabeceira | Mensagem pós-encontro da Semana 5 com o arquivo, data na ficha |
 | Criativos para anúncios, na quantidade contratada | Referência EE padrão: 3 peças finais, cada uma em 1080×1080 e 1080×1920, com copy, CTA e ângulo distinto. Contrato com 4 ou outra quantidade preserva essa obrigação | Peça. Briefings somente conforme aceite da matriz | Gestor; o cliente aprova por escrito | Arquivos em `Entregaveis/`, mensagem com os links, aprovação do cliente na ficha |
-| Landing Page (se contratada): protótipo ou briefing, conforme o contrato | HTML navegável com copy final, direção visual própria (a marca do cliente, quando houver), ação coerente e uso conferido em celular/computador; aceite detalhado em `skills/landing-page/references/stitch-e-aceite.md` | Peça; briefing somente se aceito por escrito | Consultor e revisor da matriz | Arquivo em `Entregaveis/`, revisão identificada e link na tela de Entregáveis |
+| Landing Page (se contratada) | Feita pelo time criativo da agência, que parte dos decks da EE. A EE não produz protótipo nem briefing | Item do time criativo | Time criativo | Status informado pelo time criativo, registrado na matriz |
 | Manual de Copy | DOCX ou MD com PUV, 3 mensagens por público, tom, termos a usar e evitar, 10 frases prontas | Peça | Mesa com o cliente na cabeceira | Arquivo em `Entregaveis/`, mensagem |
 | Manual de Identidade Visual | Com identidade existente: registro dela. Sem identidade: criação, só se o contrato cobrir | Peça (registro) ou criação; a matriz diz qual | Gestor; o cliente aprova | Arquivo em `Entregaveis/`, aprovação na ficha |
 | Plano de Ação | Mapa com responsável, prazo, etiqueta e origem por ação, conferido por Viabilidade do Mapa do esqueleto S5; pendência explícita não equivale a execução liberada | Peça | Mesa com o cliente na cabeceira | No HTML e no DOCX da Semana 5 |
@@ -44,9 +44,7 @@ Referência visual: <só no briefing>
 
 ## Landing page
 
-Produção, retomada, estrutura e aceite têm uma casa: `/ee-trieme:landing-page <Nome>`. O guia escolhe a organização pela oferta, comprador e ação, incorpora as referências do nicho e usa o Stitch por MCP. Na S5, retome o material produzido e confira a revisão atual. A identidade vem do cliente; o molde e a régua de telas dos decks não se aplicam à página.
-
-O briefing preserva o critério de adequação usado no Mapa. Se houver classes A/B/C, copie o significado e a origem, sem inventar porte ou faturamento. O formulário informa destino e prazo de retorno de cada classe; quando esse acordo faltar, registre em **Pendências para validar**, com dono e decisão necessária. Em **Por que esses campos**, ligue cada pergunta à qualificação e ao atendimento real. E-mail pode ser opcional quando WhatsApp é o canal de retorno, preservando o necessário ao contrato e à operação. Um público secundário pode ter seção própria, com promessa, prova e ação coerentes, sem disputar a prioridade da página. Posicionamento e oferta precisam estar fundamentados antes da LP, mesmo sem Manual de Copy contratado.
+Landing page: quem faz é o time criativo da agência. A EE não produz protótipo nem briefing; o time criativo parte dos decks da EE. Na matriz, o item fica com responsável Time criativo e a EE só acompanha o status que ele informar. As regras de coerência entre criativo e página, neste arquivo, valem para a página que o time criativo fizer.
 
 ## Modelo · Manual de Copy
 
@@ -95,3 +93,5 @@ Sem contrato ou aditivo, os dois viram recomendação no encerramento, ou no Han
 - Nome de produto, cidade, marca e termo técnico escritos como o cliente escreve; número e unidade no mesmo formato do início ao fim.
 - Um registro só (formal ou informal), sem travessão e sem palavra esvaziada (`padrao/estilo-de-escrita.md`).
 - Nenhum campo vazio ou com placeholder. Pendência vira pergunta ao cliente, nunca dado inventado.
+
+Para cada regra de operação, compare público, gatilho, etapa, prazo e revisão vigente entre planejamento, fluxo e playbook. Preserve prazos diferentes para etapas distintas. Conflito na mesma etapa requer conciliação do consultor antes de aprovar. Uma proposta de melhoria só substitui regra em uso depois do aceite.

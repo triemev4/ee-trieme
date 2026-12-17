@@ -1,6 +1,6 @@
 ---
 name: plano-final
-description: "Use quando o consultor pedir a Semana 5 da Estruturação Estratégica, o Planejamento Estratégico + Entregáveis de um cliente. Use quando pedir o plano final, o Mapa de Ações, a restrição principal, o Relatório Estratégico do Negócio, criativos ou manuais. Pedido específico de landing page segue ao guia landing-page."
+description: "Use quando o consultor pedir a Semana 5 da Estruturação Estratégica, o Planejamento Estratégico + Entregáveis de um cliente. Use quando pedir o plano final, o Mapa de Ações, a restrição principal, o Relatório Estratégico do Negócio, criativos ou manuais. Landing page é do time criativo da agência; este guia não a produz."
 model: sonnet
 argument-hint: "[Nome do cliente]"
 ---
@@ -13,31 +13,34 @@ Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<slug>` = o nome
 
 **Entrega:** leitura da restrição sustentada ou hipótese de trabalho com teste decisivo, Mapa executável, conta econômica e itens contratados. Incorpore insumo novo: ficha primeiro, conta pelo `calcular.py`. Fato ausente permanece ausente; cenário e proposta seguem a regra de estilo.
 
+**Ajuste de revisão** · Antes de repetir a etapa, siga [o escopo de correção](../../padrao/revisao-local.md). Ao comparar indicadores ou projetar receita, aplique [as bases e a prova da meta](../../padrao/projecoes.md). Para montar gráficos, use o campo figuras de [sistema visual](../../padrao/sistema-visual.md).
+
 ## 1. Ler
-- `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/base-de-todo-encontro.md`, `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/esqueleto/semana-5-planejamento.md` e `${CLAUDE_PLUGIN_ROOT}/skills/plano-final/entregaveis.md`.
+- `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/base-de-todo-encontro.md`, `${CLAUDE_PLUGIN_ROOT}/skills/estruturacao-estrategica/esqueleto/semana-5-planejamento.md`, `${CLAUDE_PLUGIN_ROOT}/skills/plano-final/entregaveis.md` e `${CLAUDE_PLUGIN_ROOT}/skills/plano-final/metodo-planejamento.md`, que dá a ordem do raciocínio da semana e a fonte de cada regra.
 - Da ficha, só o que a semana usa:
   ```
-  python "${CLAUDE_PLUGIN_ROOT}/scripts/ler_ficha.py" "<cliente>/<Nome>.md" --cabecalho --secoes "Status, Contrato, Números-fonte, Meta, Direcionamento, Restrição, Pontos, Decisões por encontro, Contexto do consultor, Persona, Pendências, Landing page" --obrigatorias "Status, Números-fonte"
+  python "${CLAUDE_PLUGIN_ROOT}/scripts/ler_ficha.py" "<cliente>/<Nome>.md" --cabecalho --secoes "Status, Contrato, Números-fonte, Meta, Direcionamento, Restrição, Pontos, Decisões por encontro, Contexto do consultor, Persona, Pendências" --obrigatorias "Status, Números-fonte"
   ```
 - Os insumos novos pelo `_texto/` (rode a extração se faltar ou se chegou insumo novo):
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/extrair_insumos.py" "<cliente>/0. Inputs e Transcrições"
   ```
-- Das Semanas 2 a 4, só a capa, "Próximos passos" e "A trava e o plano" de cada deck (`pesquisa-mercado-`, `diagnostico-marketing-` e `diagnostico-comercial-<slug>.html`). Da S2 leia também Posicionamento (PUV em decks anteriores); os números saem de Números-fonte:
+- Das Semanas 2 a 4, só a capa, "Próximos passos" e "A trava e o plano". Na pasta de cada semana, abra o HTML de entrega, cujo nome não começa com `_` nem contém "detalhe". Da S2 leia também Posicionamento (PUV em decks anteriores). Os números saem de Números-fonte.
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/extrair_telas.py" "<deck.html>" --tela "Próximos passos" --tela "A trava e o plano" --tela "A trava deste encontro" --tela "Plano de ação" --tela "Concorrentes" --tela "Posicionamento" --tela "PUV" --tela "Proposta Única de Valor" --tela 2
   ```
+- Quando existirem, leia `<cliente>/3. Diagnóstico de Marketing/_fonte/leituras/decisao.md` e `<cliente>/4. Diagnóstico Comercial/_fonte/leituras/decisao.md`. De cada bloco, leia "Resposta", "A hipótese mais fraca" e "O que faria a recomendação mudar". O Planejamento consolida essas respostas com o que o cliente decidiu depois de cada encontro. Não as refaz.
 - Liste os entregáveis da matriz do Contrato, com peça ou briefing e status. A matriz é o limite do que se entrega.
 
 **Pronto quando:** você tem meta e efeitos, a memória vigente e suas decisões, os próximos passos e planos das Semanas 2 a 4, os números decisivos, limites e entregáveis de contrato.
 
 ## 2. Perguntar uma vez
-Numa rodada só, cada pergunta com a resposta recomendada: o que falta para fechar a matriz (aprovação de briefing, dado que nenhuma semana levantou).
+Numa rodada só, cada pergunta com a resposta recomendada: o que falta para fechar a matriz (aprovação de briefing, dado que nenhuma semana levantou). A rodada inclui a pergunta da B0 sobre o que já foi combinado com o cliente fora dos insumos.
 
 **Pronto quando:** cada resposta está na ficha ou virou pendência com dono e data.
 
 ## 3. Entregáveis
-Cada entregável pelo modelo de `entregaveis.md`, com o status atualizado na matriz. Criativos e manuais podem ser preparados em paralelo quando independentes. LP contratada: retome `/ee-trieme:landing-page <Nome>` e confira a revisão atual, incluindo decisões da S4. Não crie outra versão por um método separado. Texto compartilhado com criativos vem da copy reconciliada.
+Cada entregável pelo modelo de `entregaveis.md`, com o status atualizado na matriz. Criativos e manuais podem ser preparados em paralelo quando independentes. LP contratada: quem faz é o time criativo; na matriz, registre o status que ele informar.
 
 **Pronto quando:** cada item da matriz tem arquivo em `<pasta>/Entregaveis/` ou status real com o motivo.
 
@@ -65,6 +68,12 @@ Se o plano propuser aumento de verba, aplique [Teto de aquisição e pedidos nec
 
 **Pronto quando:** números, unidades, períodos, fontes e premissas estão em Números-fonte; a tese proporcional à evidência tem estado, alternativa, ação inicial e revisão/teste, ou explicita o que falta para decidir.
 
+Leia ${CLAUDE_PLUGIN_ROOT}/padrao/investigacao.md. Use a conferência da meta para projeção de recorrência uniforme. Registre a escolha consolidada em <pasta>/_fonte/leituras/decisao.md, bloco “## P1 · Qual prioridade cabe no plano?”, com subtítulos de nível 3 “Resposta”, “O que sustenta”, “A conta”, “A hipótese mais fraca”, “O que faria a recomendação mudar”, “Onde as leituras discordam” e “Para o deck”. Neste último, inclua as linhas do padrão. Reuse os consensos das semanas anteriores e teste só a restrição que pode mudar a prioridade. Reproduza o destaque na abertura da tela com prova, limite e critério de revisão.
+
+Antes de redigir, atualize a decisão com a evidência e as contas vigentes. Confira e corrija só os blocos apontados. Se faltar evidência, formule um teste com dono e prazo conforme ${CLAUDE_PLUGIN_ROOT}/padrao/investigacao.md. O destaque deve aparecer literalmente na tela decisiva.
+
+    python "${CLAUDE_PLUGIN_ROOT}/scripts/conferir_decisao.py" --semana "<pasta>" --numero 5 --ficha "<cliente>/<Nome>.md"
+
 ## 5. Escrever o deck
 - Copie `${CLAUDE_PLUGIN_ROOT}/moldes/semana-5.textos.json` para `<pasta>/_fonte/textos.json` com `shutil.copyfile` e troque os textos de exemplo pelos do cliente. Edite campo a campo, com a ferramenta Edit. O exemplo orienta a forma; preserve verbo, objeto, responsável, condição e conclusão observável. Reduza palavras somente sem perder significado.
 - Aplique **Viabilidade do Mapa** nos campos existentes: até três frentes H1, sem mínimo de ações, primeira ação prioritária, data ou condição, responsável proposto/confirmado, capacidade e liberação. Inclua a decisão e condição de revisão; restante no detalhe, com condensação pelo B4.
@@ -72,7 +81,7 @@ Se o plano propuser aumento de verba, aplique [Teto de aquisição e pedidos nec
 - Gere o HTML (o HTML sai sempre do molde; `--listar` mostra os caminhos que ele espera):
   ```
   python "${CLAUDE_PLUGIN_ROOT}/scripts/preencher_molde.py" --validar "${CLAUDE_PLUGIN_ROOT}/moldes/semana-5.html" "<pasta>/_fonte/textos.json"
-  python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<pasta>/_fonte/textos.json" "<pasta>/plano-final-<slug>.html" --semana 5 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo rascunho --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
+  python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<pasta>/_fonte/textos.json" "<pasta>" --semana 5 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo rascunho --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
   ```
 - O preparador atualiza `_fonte/telas.md` e o manifesto. O gatilho reconhece a conferência básica pelos hashes; corrija erros e prepare novamente.
 
@@ -83,7 +92,7 @@ Se o plano propuser aumento de verba, aplique [Teto de aquisição e pedidos nec
 2. Junte numa lista os ajustes e os cortes. Em conflito, vale o que tem prova e respeita o esqueleto; condensação segue B4, com cobertura no detalhe; aprovação segue com o consultor. Aplique tudo de uma vez (a ficha primeiro, se mexer em número; depois o `textos.json`), reconcilie a revisão corrigida por **Viabilidade do Mapa** e prepare a revisão final no próximo passo.
 3. Conferência final, uma vez só, com a passada por `padrao/estilo-de-escrita.md`. Abra os links da tela de Entregáveis um a um.
    ```
-   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<pasta>/_fonte/textos.json" "<pasta>/plano-final-<slug>.html" --semana 5 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --fontes online --detalhe "<pasta>/detalhe-<slug>.html" --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
+   python "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_entrega.py" "<pasta>/_fonte/textos.json" "<pasta>" --semana 5 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md" --modo final --exigir-decisao --fontes online --detalhe "<pasta>/detalhe-<slug>.html" --consultor "${user_config.consultor_nome}" --cargo "${user_config.consultor_cargo}"
    ```
    Sem detalhe, omita `--detalhe`. Em acervo congelado, use `--fontes congeladas --coleta "<pasta>/_fonte/coleta"`; não pesquise fora dele. Depois da última correção, prepare novamente a revisão final, inclusive sua extração; avaliação experimental usa os hashes finais. Erro ou etapa obrigatória não realizada impede conclusão técnica. A aprovação do consultor continua separada. Erro se corrige; aviso se lê e se corrige quando é real. Número calculado que o `checar_fontes.py` não acha na página é esperado: a fonte dele é a conta.
 4. No registro interno (`<cliente>/_ensaios-internos/registro.md`), em "Ensaios e mesa", a linha do ensaio, com a decisão do consultor sobre cada corte. Segunda rodada, só a pedido do consultor.

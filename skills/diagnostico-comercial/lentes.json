@@ -1,0 +1,128 @@
+{
+  "esquema_lentes": 1,
+  "semana": 4,
+  "limite_palavras": 900,
+  "titulos": [
+    "Achados",
+    "Evidência principal",
+    "Confronto com o cliente",
+    "A conta que vale fazer",
+    "O que não pode ficar de fora",
+    "E daí",
+    "O que falta"
+  ],
+  "secao_itens": "O que não pode ficar de fora",
+  "comuns": [
+    "{ficha}",
+    "{cliente}/0. Inputs e Transcrições/_texto/indice.md",
+    "{cliente}/2. Pesquisa de Mercado/_fonte/telas.md",
+    "{cliente}/3. Diagnóstico de Marketing/_fonte/telas.md",
+    "{cliente}/3. Diagnóstico de Marketing/_fonte/leituras/decisao.md",
+    "{plugin}/skills/diagnostico-comercial/metodo-comercial.md",
+    "{plugin}/skills/diagnostico-comercial/biblioteca-comercial.md"
+  ],
+  "lentes": [
+    {
+      "id": "processo",
+      "nome": "Processo de venda",
+      "lente": "Como quem segue um pedido do primeiro contato ao pós-venda: onde ele espera, quem toca, em que ferramenta fica e onde some.",
+      "exige": [],
+      "insumos": [
+        "{cliente}/0. Inputs e Transcrições/_texto/*.txt",
+        "{plugin}/skills/diagnostico-comercial/fluxo-comercial.md",
+        "{plugin}/padrao/dores-comerciais.md"
+      ],
+      "perguntas": ["C2"]
+    },
+    {
+      "id": "capacidade",
+      "nome": "Meta e capacidade",
+      "lente": "Como quem põe a meta contra as horas do time: quanto falta, quanto cada papel atende hoje e onde a corda estica primeiro.",
+      "exige": [],
+      "insumos": [
+        "{cliente}/3. Diagnóstico de Marketing/_fonte/contas.resultado.json"
+      ],
+      "perguntas": ["C1", "C3"]
+    },
+    {
+      "id": "funil",
+      "nome": "Funil e perdas",
+      "lente": "Como analista de vendas: o que os registros provam, o que é só foto da carteira e por que os negócios se perdem.",
+      "exige": [
+        "{semana}/_fonte/funil.resultado.json",
+        "{semana}/_fonte/motivos.resultado.json",
+        "{semana}/_fonte/tabela.resultado.json"
+      ],
+      "insumos": [
+        "{semana}/_fonte/funil.resultado.json",
+        "{semana}/_fonte/motivos.resultado.json",
+        "{semana}/_fonte/tabela.resultado.json",
+        "{semana}/_fonte/contas.resultado.json"
+      ],
+      "perguntas": ["C2", "C3"]
+    },
+    {
+      "id": "gestao",
+      "nome": "Estrutura e rotina",
+      "lente": "Como o dono que precisa que a venda rode sem depender dele: papéis, alçadas, rotina, o dado que o registro de clientes precisa guardar e o que dá para mudar sem contratar.",
+      "exige": [],
+      "insumos": [
+        "{plugin}/padrao/formatos-de-negocio.md"
+      ],
+      "perguntas": ["C4"]
+    }
+  ],
+  "perguntas": [
+    {
+      "id": "C1",
+      "pergunta": "Qual é a distância até a meta e quanto o comercial atual absorve por semana?",
+      "telas": ["tela-03", "tela-14"]
+    },
+    {
+      "id": "C2",
+      "pergunta": "Onde o processo perde venda? Até cinco dores, cada uma com fato, fonte e lugar no processo.",
+      "telas": ["tela-05", "tela-12"]
+    },
+    {
+      "id": "C3",
+      "pergunta": "A trava comercial se sustenta no teste do dobro? Sim, não ou inconclusivo, e que teste decide.",
+      "telas": ["tela-14"]
+    },
+    {
+      "id": "C4",
+      "pergunta": "Que estrutura mínima resolve as dores sem presumir contratação nem integração, e com que gatilho se sobe o degrau?",
+      "telas": ["tela-06", "tela-08", "tela-09", "tela-10", "tela-11"]
+    }
+  ],
+  "pacote": {
+    "decisao": "{semana}/_fonte/leituras/decisao.md",
+    "ficha": {
+      "cabecalho": true,
+      "secoes": "Status, Contrato, Dados mínimos, Números-fonte, Meta, Direcionamento, Restrição, Pontos, Decisões por encontro, Contexto do consultor, Persona, Glossário",
+      "obrigatorias": "Status, Números-fonte"
+    },
+    "anteriores": [
+      {
+        "titulo": "Telas da Semana 2",
+        "pasta": "{cliente}/2. Pesquisa de Mercado",
+        "telas": ["Próximos passos", "A trava e o plano", "A trava deste encontro", "Plano de ação", "Perfil de Cliente Ideal", "Concorrentes", "Posicionamento", "PUV", "Proposta Única de Valor", "2"]
+      },
+      {
+        "titulo": "Telas da Semana 3",
+        "pasta": "{cliente}/3. Diagnóstico de Marketing",
+        "telas": ["Próximos passos", "A trava e o plano", "A trava deste encontro", "Plano de ação", "Perfil de Cliente Ideal", "Concorrentes", "Posicionamento", "PUV", "Proposta Única de Valor", "2"]
+      }
+    ],
+    "metodo": ["{plugin}/skills/diagnostico-comercial/metodo-comercial.md"],
+    "biblioteca": ["{plugin}/skills/diagnostico-comercial/biblioteca-comercial.md"],
+    "esqueleto": ["{plugin}/skills/estruturacao-estrategica/esqueleto/semana-4-diagnostico-comercial.md"],
+    "base": ["{plugin}/skills/estruturacao-estrategica/base-de-todo-encontro.md"],
+    "estilo": ["{plugin}/padrao/estilo-de-escrita.md"],
+    "insumos": [
+      "{semana}/_fonte/*.resultado.json",
+      "{plugin}/skills/diagnostico-comercial/fluxo-comercial.md",
+      "{plugin}/padrao/dores-comerciais.md"
+    ],
+    "molde": "{plugin}/moldes/semana-4.textos.json"
+  }
+}

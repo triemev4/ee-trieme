@@ -42,6 +42,7 @@ SEPARADOR = "|" + "---|" * len(COLUNAS)
 ETAPAS_SEMANA = {1: "Kick-Off", 2: "Pesquisa de Mercado", 3: "Diagnóstico de Marketing", 4: "Diagnóstico Comercial",
                  5: "Planejamento Estratégico + Entregáveis"}
 PASTA_REGISTRO = "_ensaios-internos"
+ARQUIVO_REVISOES = "revisoes.jsonl"
 MODELO_REGISTRO = Path(__file__).resolve().parent.parent / "modelos" / "registro-interno.md"
 ROTULOS_STATUS = ["Pré-Kickoff", "Pós-Kickoff", "Kickoff", "Passagem da venda", "Entregáveis de criação", "Mesa",
                   "Encerramento", "Conversão"]
@@ -86,7 +87,7 @@ def _hora(ts):
         return None
 
 
-def ler_sessao(transcript, prazo_s=PRAZO_PADRAO):
+def ler_sessao(transcript, prazo_s=PRAZO_PADRAO, janela=None):
     """Soma o uso da sessão. Devolve dict ou levanta Prazo. Lê em fluxo."""
     limite = time.monotonic() + prazo_s
     arquivos = arquivos_da_sessao(transcript)
@@ -94,6 +95,8 @@ def ler_sessao(transcript, prazo_s=PRAZO_PADRAO):
     if total > TAMANHO_MAXIMO:
         raise Prazo(f"histórico de {total // (1024 * 1024)} MB, grande demais para ler no prazo")
     usos = {}                       # id da mensagem -> dict de tokens (o maior valor de cada campo)
+    inicio_msg = {}
+    uso_observado = set()
     modelo_msg = {}                 # id da mensagem -> (modelo, esforço)
     ferramentas = collections.Counter()
     textos = []                     # (texto, nome da ferramenta)
@@ -128,6 +131,10 @@ def ler_sessao(transcript, prazo_s=PRAZO_PADRAO):
                 uso = msg.get("usage") or {}
                 modelo = msg.get("model")
                 if mid and isinstance(uso, dict):
+                    if janela and h is not None and h.tzinfo:
+                        inicio_msg[mid] = min(h, inicio_msg.get(mid, h))
+                    if janela and uso and modelo != "<synthetic>":
+                        uso_observado.add(mid)
                     atual = usos.setdefault(mid, {"in": 0, "out": 0, "cl": 0, "cc": 0})
                     for campo, chave in (("in", "input_tokens"), ("out", "output_tokens"),
                                          ("cl", "cache_read_input_tokens"), ("cc", "cache_creation_input_tokens")):
@@ -144,6 +151,12 @@ def ler_sessao(transcript, prazo_s=PRAZO_PADRAO):
                             ferramentas[nome] += 1
                             for t in _texto_de_ferramenta(b):
                                 textos.append((t, nome))
+    if janela:
+        inicio, fim = janela
+        usos = {mid: u for mid, u in usos.items() if mid in uso_observado and mid in inicio_msg
+                and inicio <= inicio_msg[mid] < fim}
+        modelo_msg = {mid: m for mid, m in modelo_msg.items() if mid in usos}
+        horas = [h for h in horas if h.tzinfo and inicio <= h < fim]
     tokens = {k: sum(u[k] for u in usos.values()) for k in ("in", "out", "cl", "cc")}
     horas.sort()
     duracao = (horas[-1] - horas[0]).total_seconds() if len(horas) >= 2 else 0.0
@@ -544,17 +557,81 @@ def medir(transcript, session_id, raiz, estado=None, prazo_s=PRAZO_PADRAO, grava
     return []
 
 
+def eventos_revisao(raiz):
+    """Anotações opcionais de marcos do piloto. Não lê arquivos de entrega."""
+    for p in (Path(raiz)/"Clientes").glob(f"*/{PASTA_REGISTRO}/{ARQUIVO_REVISOES}"):
+        with p.open(encoding="utf-8-sig") as arquivo:
+            for n, linha in enumerate(arquivo, 1):
+                if not linha.strip():
+                    continue
+                try:
+                    e = json.loads(linha)
+                    yield dict(e, cliente=p.parent.parent.name)
+                except (ValueError, TypeError):
+                    print(f"Registro de revisão inválido em {p.name}, linha {n}", file=sys.stderr)
+
+
+def registrar_revisao(argv):
+    ap = argparse.ArgumentParser(description="Mede uma fase ou um marco da revisão no registro local.")
+    ap.add_argument("cliente", type=Path, help="pasta Clientes/<cliente>")
+    for campo in ("etapa", "revisao", "ciclo", "motivo", "commit", "hash-insumos", "inicio"):
+        ap.add_argument(f"--{campo}", required=True)
+    ap.add_argument("--fase", required=True, choices=("coleta", "analise", "contas", "decisao", "fluxo", "redacao",
+                    "edicao", "montagem", "verificacao", "espera", "primeira", "aceite"))
+    ap.add_argument("--fim", help="data ISO com fuso, padrão: agora")
+    ap.add_argument("--sessao", help="id completo da sessão")
+    ap.add_argument("--historico", type=Path, help="histórico principal local .jsonl")
+    a = ap.parse_args(argv)
+    cliente = a.cliente.resolve()
+    inicio = _hora(a.inicio)
+    fim = _hora(a.fim) if a.fim else dt.datetime.now(dt.timezone.utc)
+    marco = a.fase in {"primeira", "aceite"}
+    if marco and a.fim is None:
+        fim = inicio
+    if not cliente.is_dir() or cliente.parent.name != "Clientes":
+        ap.error("cliente deve ser uma pasta existente dentro de Clientes/")
+    if not inicio or not fim or not inicio.tzinfo or not fim.tzinfo or fim < inicio or (marco and fim != inicio):
+        ap.error("use início e fim ISO com fuso, no mesmo instante para primeira e aceite")
+    if a.historico and (a.fase in {"espera", "primeira", "aceite"} or not a.historico.is_file()):
+        ap.error("informe um histórico local existente apenas em fase ativa")
+    sessao = a.sessao or (a.historico.stem if a.historico else None)
+    if not sessao:
+        ap.error("informe --sessao ou --historico")
+    evento = dict(sessao=sessao, etapa=a.etapa, revisao=a.revisao, ciclo=a.ciclo, fase=a.fase,
+                  motivo=a.motivo, inicio=inicio.isoformat(), fim=fim.isoformat(), modelo=None,
+                  commit=a.commit, hash_insumos=a.hash_insumos)
+    try:
+        if a.historico:
+            dados = ler_sessao(a.historico, prazo_s=120, janela=(inicio, fim))
+            evento.update(chamadas=dados['mensagens'], modelo=texto_modelos(dados['modelos']) or None)
+            for campo, chave in (("entrada", "in"), ("saida", "out"), ("cache_lido", "cl"), ("cache_criado", "cc")):
+                evento[campo] = dados['tokens'][chave]
+        destino = cliente / PASTA_REGISTRO / ARQUIVO_REVISOES
+        destino.parent.mkdir(exist_ok=True)
+        registro = ("\n" + json.dumps(evento, ensure_ascii=False) + "\n").encode("utf-8")
+        with destino.open('ab', buffering=0) as arquivo:
+            arquivo.write(registro)
+    except (OSError, Prazo) as e:
+        print(f"ERRO {e}", file=sys.stderr)
+        return 1
+    print("Marco local registrado.")
+    return 0
+
+
 def main():
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
+    if sys.argv[1:2] == ["revisao"]:
+        return registrar_revisao(sys.argv[2:])
     ap = argparse.ArgumentParser(description="Mede o uso de uma sessão do Claude Code e grava no registro interno do cliente.")
     ap.add_argument("historico", help="arquivo .jsonl da sessão")
     ap.add_argument("raiz", help="pasta EE (a que tem Clientes/)")
     ap.add_argument("--sessao", help="id da sessão (padrão: nome do arquivo)")
     ap.add_argument("--gravar", action="store_true", help="grava no registro; sem isso só mostra")
     a = ap.parse_args()
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
     sid = a.sessao or Path(a.historico).stem
     try:
         planos = planejar(a.historico, sid, a.raiz, prazo_s=120)

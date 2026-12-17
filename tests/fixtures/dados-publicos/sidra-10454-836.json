@@ -1,0 +1,48 @@
+[
+  {
+    "id": "836",
+    "variavel": "Receita líquida de vendas de atividades industriais",
+    "unidade": "Mil Reais",
+    "resultados": [
+      {
+        "classificacoes": [
+          {
+            "id": "12762",
+            "nome": "Classificação Nacional de Atividades Econômicas (CNAE 2.0)",
+            "categoria": {
+              "117262": "31.0 Fabricação de móveis"
+            }
+          }
+        ],
+        "series": [
+          {
+            "localidade": {
+              "id": "1",
+              "nivel": {
+                "id": "N1",
+                "nome": "Brasil"
+              },
+              "nome": "Brasil"
+            },
+            "serie": {
+              "2024": "56557650"
+            }
+          },
+          {
+            "localidade": {
+              "id": "31",
+              "nivel": {
+                "id": "N3",
+                "nome": "Unidade da Federação"
+              },
+              "nome": "Minas Gerais"
+            },
+            "serie": {
+              "2024": "6929161"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

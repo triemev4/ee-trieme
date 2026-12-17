@@ -4,7 +4,7 @@ Uso:
     python gerar_kickoff.py <conteudo.json> <pasta_de_saida> [--docx]
             --consultor "<nome>" --cargo "<cargo>" [--foto <arquivo>]
 
-Saída: kickoff-<slug>.html. O DOCX do deck de perguntas só sai com --docx e não vai ao cliente
+Saída: HTML do Kickoff com o nome padrão da entrega. O DOCX do deck de perguntas só sai com --docx e não vai ao cliente
 (o que o cliente recebe do Kickoff é o HTML da pauta e o Registro do Kickoff, de gerar_dossie.py).
 
 O CSS, o logo e o script de navegação vêm do HTML de referência em referencias/layout/ (layout e
@@ -20,6 +20,8 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[3]  # skills/kick-off/gerador/ -> raiz do pacote
 sys.path.insert(0, str(RAIZ / "scripts"))
 from docx_common import *  # noqa: E402,F403
+from nome_entrega import nome_da_entrega
+from visual_ee_v4 import aplicar_visual
 
 REF = RAIZ / "referencias" / "layout" / "kickoff.html"
 REF_NOME = "Cliente"
@@ -214,7 +216,7 @@ def gerar_html(C, out, cons):
 
     corpo = "\n".join(body)
     assert TRAVESSAO not in corpo, "travessão encontrado no conteúdo"
-    open(out, "w", encoding="utf-8").write(head + "\n" + corpo + "\n" + script)
+    open(out, "w", encoding="utf-8").write(aplicar_visual(head + "\n" + corpo + "\n" + script))
     return out
 
 
@@ -312,10 +314,10 @@ def main():
     cons = consultor_dos_args(a)
     C = aplicar_consultor(json.load(open(a.conteudo, encoding="utf-8")), cons)
     saida.mkdir(parents=True, exist_ok=True)
-    slug = C["slug"]
-    print(gerar_html(C, str(saida / f"kickoff-{slug}.html"), cons))
+    html = saida / nome_da_entrega(C["cliente"], 1)
+    print(gerar_html(C, str(html), cons))
     if a.docx:
-        print(gerar_docx(C, str(saida / f"kickoff-{slug}.docx"), cons))
+        print(gerar_docx(C, str(html.with_suffix(".docx")), cons))
         print("AVISO: o DOCX do deck é de uso interno e não vai ao cliente.", file=sys.stderr)
 
 

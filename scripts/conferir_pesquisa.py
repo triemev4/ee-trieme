@@ -32,8 +32,10 @@ O verificador (`verificar_entrega.py --semana 2`) chama `conferir()` sozinho.
 import sys
 sys.dont_write_bytecode = True
 import io, json, re, unicodedata
+from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+from nome_entrega import pesquisa_na_pasta
 
 VAZIAS = {
     "para", "como", "com", "das", "dos", "que", "mais", "sem", "entre", "ainda", "antes", "depois", "sobre", "pela",
@@ -138,7 +140,7 @@ def linha_da_ideia(fonte, rotulo):
     if not arq.is_file():
         return None
     alvo = sem_acento(rotulo)
-    for l in io.open(arq, encoding="utf-8").read().splitlines():
+    for l in arq.read_text(encoding="utf-8").splitlines():
         m = re.match(r"^\s*(?:[-*]\s*)?\**([^:*]+?)\**\s*:\**\s*(.+)$", l)
         if m and sem_acento(m.group(1)).strip() == alvo:
             return m.group(2).strip()
@@ -419,13 +421,75 @@ def conferir_plano(conteudo):
     return erros, avisos
 
 
+def numero_de_secao(tela):
+    m = re.match(r"^(\d{2})\b", tela.get("eyebrow", ""))
+    return m.group(1) if m else ""
+
+
+def fonte_externa(fonte):
+    if not isinstance(fonte, list) or len(fonte) != 3 or not isinstance(fonte[2], str):
+        return False
+    try:
+        url = urlsplit(fonte[2])
+        return url.scheme in ("http", "https") and bool(url.hostname) and not re.search(r"[\s<>\"']", fonte[2])
+    except ValueError:
+        return False
+
+
+def conferir_telas_de_camada(telas):
+    if not any("tela_de_camada" in t for t in telas):
+        return []
+    from pesquisa_camadas import configuracao_camadas
+    limites = configuracao_camadas()["telas_de_camada"]
+    lugares = limites["lugares"]
+    contagem_secao, contagem_camada = Counter(), Counter()
+    erros, principal, total = [], "", 0
+    for i, tela in enumerate(telas):
+        numero = numero_de_secao(tela)
+        if "tela_de_camada" not in tela:
+            if not tela.get("so_docx"):
+                principal = numero
+            continue
+        total += 1
+        cam = f"telas[{i}].tela_de_camada"
+        camada = tela["tela_de_camada"]
+        if not isinstance(camada, str) or camada not in lugares:
+            erros.append(f"{cam}: camada desconhecida: {camada}")
+        else:
+            secao = lugares[camada]["secao"]
+            if re.match(r"^\d{2}\s*·\s*\S", tela.get("eyebrow", "")) is None or numero != secao:
+                erros.append(f"{cam}: {camada} exige a seção {secao} no eyebrow")
+            if principal != secao:
+                erros.append(f"{cam}: insira {camada} depois da tela principal {secao} e antes da próxima seção")
+            contagem_secao[secao] += 1
+            contagem_camada[camada] += 1
+        if tela.get("so_docx"):
+            erros.append(f"{cam}: a tela de camada precisa estar visível no deck")
+        if not isinstance(tela.get("h2"), str) or not sem_tags(tela["h2"]).strip():
+            erros.append(f"telas[{i}].h2: título obrigatório na tela de camada")
+        if not isinstance(tela.get("blocos"), list) or not tela["blocos"]:
+            erros.append(f"telas[{i}].blocos: inclua pelo menos um bloco na tela de camada")
+        if not isinstance(tela.get("fontes"), list) or not any(fonte_externa(f) for f in tela["fontes"]):
+            erros.append(f"{cam}: inclua ao menos uma fonte com URL externa")
+        if "amarra" in tela:
+            erros.append(f"{cam}: não use amarra; ligue o dado à decisão no E daí?")
+    for secao, quantidade in contagem_secao.items():
+        if quantidade > limites["por_secao"]:
+            erros.append(f"telas: até {limites['por_secao']} telas de camada na seção {secao}")
+    if total > limites["maximo"]:
+        erros.append(f"telas: até {limites['maximo']} telas de camada no deck")
+    erros.extend(f"telas: uma tela por camada: {camada}" for camada, n in contagem_camada.items() if n > 1)
+    return erros
+
+
 def conferir_estrutura(conteudo):
     """Contrato novo compartilhado com o gerador. Legados validam só campos novos presentes.
 
     esquema_pesquisa:2 exige a espinha inteira; a ausência do campo mantém o formato
     anterior legível, sem fingir que uma fixture antiga oferece as análises novas.
     """
-    erros = []
+    telas = conteudo.get("telas", [])
+    erros = conferir_telas_de_camada(telas)
     def texto(v, caminho):
         if not isinstance(v, str) or not sem_tags(v).strip():
             erros.append(caminho + ": esperado texto não vazio")
@@ -454,8 +518,8 @@ def conferir_estrutura(conteudo):
             erros.append("meta_declarada: esperado true ou false")
         if conteudo.get("tipo_comprador") not in ("B2B", "B2G", "B2C"):
             erros.append("tipo_comprador: use B2B, B2G ou B2C")
-        numeros = [re.match(r"^(\d{2})\b", t.get("eyebrow", "")) for t in conteudo.get("telas", []) if not t.get("so_docx")]
-        numeros = [m.group(1) for m in numeros if m]
+        numeros = [numero for t in telas if not t.get("so_docx") and "tela_de_camada" not in t
+                   if (numero := numero_de_secao(t))]
         esperados = ["01", "02", "03", "04", "05", "06"] + (["07"] if "07" in numeros else []) + ["08"]
         if numeros != esperados:
             erros.append("telas: sequência nova exige 01–06, 07 opcional e 08, nessa ordem")
@@ -466,17 +530,19 @@ def conferir_estrutura(conteudo):
         if len(fechos) != 1 or not visiveis or fechos[0][0] is not visiveis[-1]:
             erros.append("proximos_passos: exatamente um fecho na última tela apresentada")
 
-    for i, t in enumerate(conteudo.get("telas", [])):
+    for i, t in enumerate(telas):
         cam = f"telas[{i}]"
         numero = t.get("eyebrow", "")[:2]
+        camada = "tela_de_camada" in t
+        principal = novo and not t.get("so_docx") and not camada
         exigidos = {"01": ("cenario",), "02": ("tam_compradores", "sam_compradores", "mercado_limita"),
                     "03": ("camadas",), "04": ("posicionamento", "fundamento_oferta"),
                     "06": (("comite_compra",) if conteudo.get("tipo_comprador") in ("B2B", "B2G") else ()),
-                    "08": ("onde_concentrar",)}.get(numero, ()) if novo and not t.get("so_docx") else ()
+                    "08": ("onde_concentrar",)}.get(numero, ()) if principal else ()
         for k in exigidos:
             if k not in t:
                 erros.append(cam + "." + k + ": campo obrigatório nesta tela")
-        if novo and numero == "02" and not t.get("so_docx"):
+        if principal and numero == "02":
             if not any(b.get("t") == "elipses" for b in t.get("blocos", [])):
                 erros.append(cam + ".blocos.elipses: TAM, SAM e SOM permanecem obrigatórios")
         if "abertura_docx" in t:
@@ -495,8 +561,13 @@ def conferir_estrutura(conteudo):
         if "posicionamento" in t and isinstance(t["posicionamento"], dict):
             if t["posicionamento"].get("estado") not in ("dado", "hipótese sustentada", "estimativa", "premissa", "a verificar"):
                 erros.append(cam + ".posicionamento.estado: use dado, hipótese sustentada, estimativa, premissa ou a verificar")
-        if "leitura_meta" in t or (novo and numero == "02" and conteudo.get("meta_declarada") is True):
+        if "leitura_meta" in t or (principal and numero == "02" and conteudo.get("meta_declarada") is True):
             texto(t.get("leitura_meta"), cam + ".leitura_meta")
+        if camada or "e_dai" in t:
+            e_dai = t.get("e_dai")
+            texto(e_dai, cam + ".e_dai")
+            if isinstance(e_dai, str) and len(re.split(r"(?<=[.!?])\s+", sem_tags(e_dai).strip())) > 2:
+                erros.append(cam + ".e_dai: use até 2 frases")
         if "mercado_limita" in t:
             texto(t["mercado_limita"], cam + ".mercado_limita")
         if "onde_concentrar" in t:
@@ -543,11 +614,16 @@ def precos_dos_dados(fonte):
     if not arq.is_file():
         return {}
     try:
-        dados = json.load(io.open(arq, encoding="utf-8")).get("dados", [])
+        dados = json.loads(arq.read_text(encoding="utf-8")).get("dados", [])
     except Exception:
         return {}
+    from pesquisa_camadas import configuracao_camadas
+    itens_preco = {(c["id"], i["id"]) for c in configuracao_camadas().get("camadas", [])
+                  for i in c["itens"] if i["tipo"] == "preco"}
     out = {}
     for d in dados:
+        if d.get("camada") and (d["camada"], d.get("item")) not in itens_preco:
+            continue
         val = str(d.get("valor") or "")
         vs = valores_rs(val)
         if not vs and "r$" in sem_acento(d.get("unidade", "")):
@@ -713,6 +789,53 @@ def conferir_conteudo(pasta_semana, conteudo, texto_deck=""):
                  conferir_substituto(fonte, conteudo), conferir_prova_da_puv(conteudo)):
         erros += e
         avisos += a
+    e, a = conferir_aproveitamento(fonte, conteudo)
+    erros += e
+    avisos += a
+    return erros, avisos
+
+
+def conferir_aproveitamento(fonte, conteudo):
+    arquivo = fonte / "placar-pesquisa.json"
+    if not arquivo.is_file():
+        return [], []
+    from pesquisa_camadas import configuracao_camadas
+    try:
+        itens = json.loads(arquivo.read_text(encoding="utf-8")).get("itens", {})
+    except (ValueError, OSError):
+        return [], []
+    config = configuracao_camadas()
+    mapa = config.get("campos_do_deck", {})
+    avisos = []
+    for tela in conteudo.get("telas", []):
+        if tela.get("so_docx"):
+            continue
+        campos = {k: tela[k] for k in mapa if k in tela}
+        for bloco in tela.get("blocos", []):
+            if bloco.get("t") == "elipses":
+                campos.update({f"elipses.{c[0]}": c[1:] for c in bloco.get("camadas", []) if c})
+        for campo, valor in campos.items():
+            texto = sem_acento(json.dumps(valor, ensure_ascii=False))
+            if not re.search(r"\b(?:lacunas?|sem (?:dado|base)|a (?:verificar|confirmar)|pendentes?|nao identificad[oa]s?)\b", texto):
+                continue
+            for chave in mapa.get(campo, []):
+                item = itens.get(chave, {})
+                estado = item.get("estado")
+                if estado in ("dado", "estimativa"):
+                    ids = ", ".join(item.get("ids", [])) or "sem ID"
+                    avisos.append(f"{tela.get('eyebrow', '')} · {campo} está como lacuna, mas a pesquisa tem "
+                                  f"{estado} em {chave} ({ids}): use o dado ou diga por que ele não serve")
+    presentes = {t.get("eyebrow") for t in conteudo.get("telas", []) if t.get("so_docx")}
+    com_dado = {chave.split(".", 1)[0] for chave, medicao in itens.items() if medicao.get("estado") == "dado"}
+    for nome, camada in config.get("secoes_do_detalhe", {}).items():
+        if f"Detalhe · {nome}" not in presentes and camada in com_dado:
+            avisos.append(f"detalhe · falta a seção {nome}, e a camada {camada} tem dado: "
+                          "escreva a seção ou diga por que ela não se aplica")
+    com_dado_ou_estimativa = com_dado | {chave.split(".", 1)[0] for chave, medicao in itens.items()
+                                        if medicao.get("estado") == "estimativa"}
+    erros = [f"tela de camada sem dado: {camada}. Apague a tela: a lacuna aparece uma vez no deck "
+             "e o resto vai para o detalhe (B4)" for tela in conteudo.get("telas", [])
+             if isinstance(camada := tela.get("tela_de_camada"), str) and camada not in com_dado_ou_estimativa]
     return erros, avisos
 
 
@@ -729,8 +852,8 @@ def main(argv):
         pasta, deck = alvo.parent, alvo
     else:
         pasta = alvo
-        deck = next(iter(sorted(alvo.glob("pesquisa-mercado-*.html"))), None)
-    txt = texto_visivel(io.open(deck, encoding="utf-8").read()) if deck else ""
+        deck = pesquisa_na_pasta(alvo)
+    txt = texto_visivel(deck.read_text(encoding="utf-8")) if deck else ""
     erros, avisos = conferir(pasta, txt)
     print(f"Conferência da pesquisa · {pasta}")
     for e in erros:

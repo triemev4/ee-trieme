@@ -156,6 +156,11 @@ def desenhar(dados):
 
 
 def main():
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("entrada", type=Path)
     ap.add_argument("--svg", type=Path, required=True)

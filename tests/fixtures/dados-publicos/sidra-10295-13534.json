@@ -1,0 +1,49 @@
+[
+  {
+    "id": "13534",
+    "variavel": "Valor do rendimento nominal mediano mensal domiciliar per capita dos moradores em domicílios particulares permanentes ocupados, exclusive os cuja condição no domicílio era pensionista, empregado(a) doméstico(a) ou parente do(a) empregado(a) doméstico(a)",
+    "unidade": "Reais",
+    "resultados": [
+      {
+        "classificacoes": [
+          {
+            "id": "2",
+            "nome": "Sexo",
+            "categoria": {
+              "6794": "Total"
+            }
+          },
+          {
+            "id": "86",
+            "nome": "Cor ou raça",
+            "categoria": {
+              "95251": "Total"
+            }
+          },
+          {
+            "id": "58",
+            "nome": "Grupo de idade",
+            "categoria": {
+              "95253": "Total"
+            }
+          }
+        ],
+        "series": [
+          {
+            "localidade": {
+              "id": "4106902",
+              "nivel": {
+                "id": "N6",
+                "nome": "Município"
+              },
+              "nome": "Curitiba (PR)"
+            },
+            "serie": {
+              "2022": "1850.00"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

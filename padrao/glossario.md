@@ -4,14 +4,11 @@ Os termos do pacote e da Estruturação Estratégica, um nome por conceito. Vale
 
 ## O pacote e o trabalho (interno)
 
-**Protótipo de landing page**:
-Página navegável que apresenta uma oferta ao comprador, com texto final e comportamento demonstrável. Publicação e operação real de captura pertencem à execução quando contratadas.
-
 **Comprador da oferta**:
-Pessoa ou organização definida no ICP da Semana 2 para quem a página comunica. É distinta do contratante da EE, representado na Persona do cliente.
+Pessoa ou organização definida no ICP da Semana 2 para quem a oferta e as peças comunicam. É distinta do contratante da EE, representado na Persona do cliente.
 
-**Conferência da LP**:
-Registro técnico ligado aos arquivos exatos que foram revisados. A aprovação do consultor é uma decisão separada, registrada na ficha para aquela revisão.
+**Conferência da página**:
+Na Pocket, registro da página que o cliente já tem: percurso do comprador, fricção e primeira correção. A aprovação do consultor é uma decisão separada, registrada na ficha para aquela revisão. Landing page nova é feita pelo time criativo da agência, fora do plugin.
 
 **Pacote**:
 O conjunto de guias, modelos, scripts, casos de referência e índice de fontes instalado como plugin `ee-trieme`.
@@ -66,7 +63,7 @@ O script `coletar_auditoria.py`, que na Semana 3 tira os prints do site e do Goo
 _Evitar_: auditor automático, robô de auditoria
 
 **Pesquisador de mercado**:
-O agente `pesquisador-mercado`, chamado pelo guia da Semana 2: lê o texto limpo do coletor, busca o que falta na web e devolve `dados-pesquisa.json`, um dado por linha, com o trecho literal que prova e o pendente com o motivo.
+O agente `pesquisador-mercado`, chamado pelo guia da Semana 2: pesquisa uma camada por chamada e entrega um arquivo com os trechos, as parcelas, as hipóteses e as tentativas. A junção das camadas escreve `dados-pesquisa.json`.
 _Evitar_: analista de mercado, robô de pesquisa
 
 **Curador**:
@@ -122,7 +119,7 @@ O que falta do lado do cliente ou da equipe, com dono, data e o que não será c
 _Evitar_: tarefa de casa, "a coletar"
 
 **Estimativa V4**:
-Número calculado pela equipe com as duas premissas com fonte e o método à vista.
+Número calculado depois de procurar o dado direto, por composição de parcelas com fonte ou com premissas propostas com fundamento, faixa e teste. O método e o rótulo ficam na tela. O consultor confirma a premissa ou tira o número. Quando a escada não sustenta conta, a lacuna leva as tentativas e a próxima verificação.
 _Evitar_: projeção sem método, chute, ordem de grandeza sem fonte
 
 ## O contrato (interno)

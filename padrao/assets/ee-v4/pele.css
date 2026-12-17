@@ -1,0 +1,72 @@
+/* Pele EE V4: põe o visual novo (palco vermelho, folha branca, IBM Plex) nos moldes que usam as classes antigas
+   (.scroller, .chrome, .hero, .cell...). Entra depois do CSS do molde. Nomes de variável herdados: --black é o fundo, --white é o texto. */
+:root{--black:#fff;--surface:#fff;--surface-2:#F7F5F5;--red:#E50914;--red-deep:#7A0A02;--red-glow:rgba(229,9,20,.3);--white:#1E2124;--gray:#63636A;--gray-dim:#8A8A90;--line:#E8E6E6;--vinho:#560303;--vinho-deep:#280000;--vinho-glow:rgba(86,3,3,.25);--ouro-claro:#FFB9A8;
+--red-bright:#F2231A;--orange:#FF481F;--wine:#560303;--brown:#280000;--rosa:#E6B4B6;--rosa-2:#FDECEC;--green:#0E8420;--green-h:#0B6E1A;--green-2:#E7F3E9;--ink:#1E2124;--muted:#63636A;--dim:#8A8A90;--paper:#fff;--paper-2:#F7F5F5;--s1:#E50914;--s2:#0082AB;--s3:#D07C00;--s4:#7C4FC4;
+--vinho-g:radial-gradient(90% 70% at 100% 0%,rgba(229,9,20,.55),transparent 65%),linear-gradient(160deg,#4A0303,#7A0A02 55%,#2A0000);
+--palco:radial-gradient(55% 60% at 88% 6%,rgba(255,72,31,.95),transparent 62%),radial-gradient(60% 70% at 10% 30%,#F2231A,transparent 70%),linear-gradient(150deg,#E50914 0%,#C70710 45%,#7A0A02 78%,#280000 100%);
+--ease:cubic-bezier(.22,1,.36,1);--gap:clamp(28px,4vw,56px);--card:clamp(20px,2.2vw,30px);--r:22px;
+--display:"IBM Plex Sans",sans-serif;--body:"IBM Plex Sans",sans-serif;--mono:"IBM Plex Sans",sans-serif}
+body{line-height:1.5}.noise{display:none}
+h1,h2,h3,.h-xl,.h-l,.hero-title,.pergunta-central,.spoiler{font-weight:400!important;letter-spacing:-.025em;line-height:1.1!important;text-wrap:balance}
+h4,.h-m{font-weight:500!important;letter-spacing:-.01em;line-height:1.25}
+section{border-bottom:0!important}.scroller>section:nth-of-type(even):not(.hero):not(.capa-abertura){background:var(--paper-2)}
+:is(.eyebrow,.hero-tag,.lbl,.k,.k-mini,.tag,.num,.tk,.badge,.chip,.time,.total,.lvl,.foot,.chrome,.hero-top,.scrollcue,.frente-lbl,.time-lbl,.pub-sub,.ponto-partida,.live-fill,.cap,.crt-lbl,.ptitle,.prazo,.own,.info,.rtable th,.acao-card h4,.quad h4,.pausa b,.gancho b,.amarra b,.kpi-canvas b){text-transform:none!important;letter-spacing:0!important}
+:is(.lbl,.k,.k-mini,.tag,.tk,.badge,.chip,.rtable th,.pausa b,.gancho b,.amarra span b,.live-fill,.scrollcue,.agenda-solo .time,.hero-meta .m .k){font-size:14px!important;font-weight:600}
+section:not(.hero) .eyebrow{align-self:flex-start;display:inline-block;border:1px solid #D6D2D2;border-radius:99px;padding:6px 15px;font-size:14px!important;font-weight:600;color:var(--gray)}
+/* barra do topo */
+.chrome{height:56px;padding-block:0!important;font-size:14px!important;background:rgba(255,255,255,.92);box-shadow:0 1px 0 var(--line);transition:background .3s,color .3s}
+.chrome-logo{height:22px!important}.no-palco .chrome{background:none;box-shadow:none;color:rgba(255,255,255,.85)}.no-palco .chrome b{color:#fff}.no-palco .chrome-logo{filter:brightness(0) invert(1)!important}
+.no-palco .navdots button{border-color:rgba(255,255,255,.7)}.no-palco .navdots button.active{background:#fff;border-color:#fff;box-shadow:none}
+/* capa */
+.hero{--black:#7A0A02;--white:#fff;--gray:rgba(255,255,255,.88);--gray-dim:rgba(255,255,255,.75);--red:#fff;--red-deep:rgba(255,255,255,.65);--line:rgba(255,255,255,.3);--surface:rgba(60,0,0,.28);--surface-2:rgba(255,255,255,.16);--vinho:#fff;background:var(--palco)!important;color:#fff;overflow:hidden;padding-top:96px!important;padding-bottom:88px!important}
+.hero .v4-mark{opacity:.13}.hero .logo-capa,.hero .chrome-logo{filter:brightness(0) invert(1)!important;opacity:1}.hero :is(.cell,.quad,.field-card):hover{background:rgba(60,0,0,.4)!important;border-color:rgba(255,255,255,.5)!important}
+.hero-meta .m .v{font-weight:500}.hero-tag{color:#fff!important}
+.hero+section{border-radius:36px 36px 0 0;margin-top:-36px;z-index:2;background:#fff!important}
+/* cards */
+:is(.cell,.quad,.field-card,.segcard,.pillar,.phase,.acao-card,.kpi-canvas,.frente,.ac,.gr,.flowchain .fc,.fg,.auto-card,.medir,.diag-acao,.fecho){border-radius:20px!important}
+section:not(.hero) :is(.cell,.quad,.field-card,.frente,.gr,.kpi-canvas,.acao-card,.auto-card,.segcard){border:1px solid var(--line)!important}
+.cell .v,.donut-legend .v,.field-card .v,.hero-meta .m .v,.layer-head .name{font-weight:500!important;letter-spacing:-.02em}
+section:not(.hero) :is(.cell.warn,.phase.prio,.flowchain .fc.now){background:var(--rosa-2)!important;border-color:rgba(229,9,20,.35)!important}
+.ac.prio:not(:hover){--white:#fff;--gray:rgba(255,255,255,.86);--gray-dim:rgba(255,255,255,.7);--red:#FFB9A8;--line:rgba(255,255,255,.25);--surface-2:rgba(255,255,255,.14);background:var(--vinho-g)!important;border-color:transparent!important;color:#fff}
+.ac.prio .chip{color:#fff}.ac.prio .badge{background:var(--green)!important;border-color:transparent!important;color:#fff!important}
+.chip{border:0!important;border-radius:99px}.pausa{background:var(--rosa-2)!important;border:0!important;border-radius:16px!important}
+.rtable{font-size:15px}.rtable th,.rtable td{border-width:0 0 1px!important}.rtable th{color:var(--gray)!important;background:none!important}
+.amarra{border:0!important;background:var(--paper-2)!important;border-radius:14px!important}section:nth-of-type(even)>.amarra{background:#fff!important}
+/* gráficos do motor dentro do molde antigo */
+[data-viz]{position:relative;width:100%;margin-top:22px;font:400 16px/1.6 "IBM Plex Sans",sans-serif;color:var(--ink);text-align:left}[data-viz]>svg{display:block;width:100%;overflow:visible}
+[data-viz] *{box-sizing:border-box;min-width:0;margin:0;padding:0}[data-viz] button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+@media(max-width:800px){.hero+section{border-radius:26px 26px 0 0}.chrome{padding-inline:18px!important}}
+@media print{.chrome,.navdots{display:none!important}.hero,.hero *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+/* acabamento */
+section *{text-transform:none!important}
+section:not(.hero)>:is(h1,h2)+*{margin-top:16px}.amarra{font-size:14px!important}
+body:not(.no-palco) .chrome-logo{filter:brightness(0) saturate(100%) invert(14%) sepia(95%) saturate(6500%) hue-rotate(354deg)!important}
+@media(max-width:800px){.rtable{display:block;overflow-x:auto;max-width:100%}.chrome>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chrome>div:last-child{flex:none;margin-left:12px}}
+
+body,h1,h2,h3,.hero-title,.chrome,.hero-tag{font-family:"IBM Plex Sans",Arial,sans-serif!important}
+.prova-visual{margin:1.2rem 0;max-width:100%;min-width:0}
+.prova-visual figure{margin:0;max-width:100%;min-width:0;overflow-wrap:anywhere}
+.prova-visual .fonte-viz{font-size:14px;color:var(--muted);margin-top:12px}
+.prova-visual [data-viz] th{font-size:14px}
+@media print{.prova-visual{break-inside:avoid}}
+
+@media(max-width:700px){.hero .v4-mark{width:min(60vw,260px);right:6vw;inset-inline-end:6vw}}
+section :is(.fonte-rodape,.cap,.bm-caption,.bm-url,.nm,.pr,.ig-bio,.half,.kh,.t,.st,.fonte,.blockbar,.tipo,.btn,.av,.link,.arrow-badge){font-size:14px!important}
+section :is(.cap,.half,.fonte,.kh,.blockbar,.t,.bm-caption,.ig-bio) :is(b,span,p,h3){font-size:14px!important}
+
+section :is(.nd b,.kpi-canvas b,.own .orig,.lane h3,a.btn,a .arrow,.ac .own,.ac .orig,.entrega a){font-size:14px!important}
+
+section .segcard .arrow{font-size:14px!important}
+section .evt b{font-size:14px!important}
+
+section .quad .proposito b,section .foot,section.hero .hero-top,section.hero .hero-top>div{font-size:14px!important}
+section .val{min-width:0;overflow-wrap:anywhere;white-space:normal}
+
+section .consulta{margin:12px 0 0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+section .consulta>summary{cursor:pointer;font-weight:600;font-size:16px;color:var(--ink)}
+section .consulta[open]>summary{margin-bottom:14px}
+section .consulta:not([open])>:not(summary){display:none!important}
+section :is(.acao-card .num,.hero-tag){font-size:14px!important}
+section .consulta>summary:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+section :is(.quad .proposito,.flowchain .fc p,.prazo,.horizon-ruler .t,.frente-lbl,.num-acao,.proximos-passos .own,.cflow .h,.cflow .t,.blockbar .bb){font-size:14px!important}
+@media(min-width:801px){.scroller>section:not(.hero){padding-block:clamp(48px,7vh,64px);padding-inline:clamp(40px,6vw,84px)}.scroller .h-l{font-size:clamp(32px,3.6vw,48px)}}

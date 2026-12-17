@@ -271,7 +271,24 @@ def converter(html_path, out_path, cons, detalhe_path=None):
         abertura.extract()
     identificacao = txt(hero.find(class_="hero-tag")) if hero else ""
     if not aberturas and re.search(r"\bsemana\s*[345]\b", identificacao or titulo_doc, re.I):
-        print("AVISO: Semana 3–5 sem section.abertura; acrescente os achados e como ler. DOCX preservado.", file=sys.stderr)
+        achados = []
+        for secao in secoes:
+            conclusao = secao.select_one(".amarra > span:last-child > span:last-child")
+            referencia = secao.select_one(".eyebrow")
+            if conclusao and referencia and txt(conclusao):
+                achados.append(f"{txt(referencia)} · {txt(conclusao)}")
+        if achados:
+            h1(d, "Achados que mudam a decisão")
+            bullets(d, achados[:5])
+            h2(d, "Como ler")
+            para(d, "Cada achado remete à tela indicada. Confira o período e a fonte antes de comparar os números. "
+                 "Leia as estimativas junto das premissas e das condições para rever a ação.", 11)
+            limite = soup.select_one(".estado-restricao, [data-tela-ee='tela-03'] .nota-evid")
+            if limite:
+                c.emitir(limite)
+            rule(d)
+        else:
+            print("AVISO: Semana 3–5 sem section.abertura; acrescente os achados e como ler. DOCX preservado.", file=sys.stderr)
 
     c.origem = Path(html_path).resolve().parent
     for s in secoes:

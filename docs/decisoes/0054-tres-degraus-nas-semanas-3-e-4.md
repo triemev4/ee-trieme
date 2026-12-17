@@ -1,0 +1,9 @@
+# 0054 · Três degraus nas Semanas 3 e 4: quem pensa, quem monta, quem calcula
+
+Numa medição com a mesma preparação de deck rodada em dois modelos, mais de oito em cada dez dólares da conversa principal foram gastos em respostas que só rodavam script ou comando de terminal. Cada uma dessas respostas relia um contexto que cresceu oito vezes do começo ao fim. Os agentes que leem e decidem, somados, custaram menos que essa conversa. O gasto vinha do lugar onde o trabalho era feito, e não de quem pensava.
+
+Nas Semanas 3 e 4, a conversa principal passa a reger. O `redator-deck` escreve o conteúdo inteiro em poucas chamadas, com o contexto limpo. O `montador-deck`, em modelo mais barato, gera o deck, roda as conferências e conserta erro mecânico, sem mudar texto. Os scripts seguem calculando. As regras de escrita que estavam nos guias foram para o `escrita-do-deck.md` de cada semana, e a regra geral está em [tres-degraus.md](../../skills/estruturacao-estrategica/tres-degraus.md). Cada semana ganhou uma biblioteca de regras com fonte, pesquisada uma vez, que os analistas e o redator leem junto com o método.
+
+Trocar só o modelo da conversa principal mudaria o preço de cada token, e não a quantidade relida. Deixar o modelo decidir sozinho onde economizar já levou a cortar quem pensa. Preencher o molde campo a campo na conversa principal é o que esta decisão retira.
+
+O limite da leitura por lente subiu de 600 para 900 palavras: na Semana 2, seis de seis leituras em `opus` passaram de 600 e precisaram de cópia curta. O ganho desta separação ainda não foi medido num diagnóstico real. Meça o gasto por etapa no relatório de uso depois dos primeiros diagnósticos e compare com a conversa única. Se o redator precisar de muitas voltas com o montador, reveja o que cada um conserta. As Semanas 2 e 5 recebem a mesma separação depois dessa medida.

@@ -1,0 +1,124 @@
+{
+  "esquema_lentes": 1,
+  "semana": 3,
+  "limite_palavras": 900,
+  "titulos": [
+    "Achados",
+    "Evidência principal",
+    "Confronto com o cliente",
+    "A conta que vale fazer",
+    "O que não pode ficar de fora",
+    "E daí",
+    "O que falta"
+  ],
+  "secao_itens": "O que não pode ficar de fora",
+  "comuns": [
+    "{ficha}",
+    "{cliente}/0. Inputs e Transcrições/_texto/indice.md",
+    "{cliente}/2. Pesquisa de Mercado/_fonte/telas.md",
+    "{cliente}/2. Pesquisa de Mercado/_fonte/leituras/decisao.md",
+    "{plugin}/skills/diagnostico-marketing/metodo-marketing.md",
+    "{plugin}/skills/diagnostico-marketing/biblioteca-marketing.md"
+  ],
+  "lentes": [
+    {
+      "id": "meta",
+      "nome": "Meta e papel do marketing",
+      "lente": "Como quem responde pela meta: quantos clientes ou contas a meta pede, de que tamanho é o universo e que papel sobra para o marketing.",
+      "exige": [],
+      "insumos": [
+        "{cliente}/2. Pesquisa de Mercado/_fonte/ideia-central.md",
+        "{cliente}/2. Pesquisa de Mercado/_fonte/contas.resultado.json"
+      ],
+      "perguntas": ["M1", "M2", "M4"]
+    },
+    {
+      "id": "comprador",
+      "nome": "O que o comprador vê",
+      "lente": "Como o comprador depois do primeiro contato: onde confere a empresa, o que encontra e o que o faz seguir ou desistir.",
+      "exige": [
+        "{semana}/_fonte/auditoria/auditoria.md"
+      ],
+      "insumos": [
+        "{semana}/_fonte/auditoria/auditoria.md",
+        "{semana}/_fonte/auditoria/auditoria.json"
+      ],
+      "perguntas": ["M2", "M3"]
+    },
+    {
+      "id": "midia",
+      "nome": "Mídia e medição",
+      "lente": "Como gestor de mídia que presta conta do dinheiro: o que o histórico prova, o que é só referência e o que precisa estar medido antes de gastar.",
+      "exige": [
+        "{semana}/_fonte/midia.resultado.json"
+      ],
+      "insumos": [
+        "{semana}/_fonte/midia.resultado.json",
+        "{plugin}/padrao/teto-aquisicao.md"
+      ],
+      "perguntas": ["M3", "M4"]
+    },
+    {
+      "id": "concorrencia",
+      "nome": "Anúncios dos concorrentes",
+      "lente": "Como quem disputa a mesma atenção: o que os concorrentes nomeados anunciam, há quanto tempo, com que ângulo e onde sobra espaço.",
+      "exige": [
+        "{semana}/_fonte/anuncios/**/meta.json",
+        "{semana}/_fonte/anuncios/**/*.jpg",
+        "{semana}/_fonte/anuncios/**/*.png"
+      ],
+      "insumos": [
+        "{semana}/_fonte/anuncios/**/meta.json"
+      ],
+      "perguntas": ["M2"]
+    }
+  ],
+  "perguntas": [
+    {
+      "id": "M1",
+      "pergunta": "Que papel o marketing tem para esta meta: volume, conta ou combinado, e por quê?",
+      "telas": ["tela-03", "tela-05"]
+    },
+    {
+      "id": "M2",
+      "pergunta": "Quais frentes ficam, em que ordem, e quais ficam fora, com o motivo?",
+      "telas": ["tela-05", "tela-08"]
+    },
+    {
+      "id": "M3",
+      "pergunta": "O que precisa estar pronto antes de pôr verba nova, e o que dá para fazer já sem ela?",
+      "telas": ["tela-04", "tela-13", "tela-14"]
+    },
+    {
+      "id": "M4",
+      "pergunta": "Quanto investir, quando isso se paga e o que precisa ser verdade para subir a verba?",
+      "telas": ["tela-12"]
+    }
+  ],
+  "pacote": {
+    "decisao": "{semana}/_fonte/leituras/decisao.md",
+    "ficha": {
+      "cabecalho": true,
+      "secoes": "Status, Contrato, Dados mínimos, Números-fonte, Meta, Direcionamento, Restrição, Pontos, Decisões por encontro, Contexto do consultor, Persona, Glossário",
+      "obrigatorias": "Status, Números-fonte"
+    },
+    "anteriores": [
+      {
+        "titulo": "Telas da Semana 2",
+        "pasta": "{cliente}/2. Pesquisa de Mercado",
+        "telas": ["Próximos passos", "Concorrentes", "Posicionamento", "PUV", "Proposta Única de Valor", "A trava e o plano", "A trava deste encontro", "Plano de ação", "2"]
+      }
+    ],
+    "metodo": ["{plugin}/skills/diagnostico-marketing/metodo-marketing.md"],
+    "biblioteca": ["{plugin}/skills/diagnostico-marketing/biblioteca-marketing.md"],
+    "esqueleto": ["{plugin}/skills/estruturacao-estrategica/esqueleto/semana-3-diagnostico-marketing.md"],
+    "base": ["{plugin}/skills/estruturacao-estrategica/base-de-todo-encontro.md"],
+    "estilo": ["{plugin}/padrao/estilo-de-escrita.md"],
+    "insumos": [
+      "{semana}/_fonte/auditoria/auditoria.md",
+      "{semana}/_fonte/anuncios/**/meta.json",
+      "{semana}/_fonte/midia.resultado.json"
+    ],
+    "molde": "{plugin}/moldes/semana-3.textos.json"
+  }
+}

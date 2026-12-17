@@ -133,12 +133,12 @@ def limpar_referencia(head):
 
 # ---------- DOCX ----------
 
-GOLD = RGBColor(0xA8, 0x79, 0x1A)
-BRONZE = RGBColor(0x7A, 0x57, 0x10)
-INK = RGBColor(0x22, 0x1D, 0x12)
-GRAY = RGBColor(0x72, 0x6A, 0x57)
-BODY = "Arial"
-DISPLAY = "Georgia"
+GOLD = RGBColor(0xE5, 0x09, 0x14)
+BRONZE = RGBColor(0x7A, 0x0A, 0x02)
+INK = RGBColor(0x1E, 0x21, 0x24)
+GRAY = RGBColor(0x63, 0x63, 0x6A)
+BODY = "IBM Plex Sans"
+DISPLAY = "IBM Plex Sans"
 
 
 def new_doc():
@@ -226,7 +226,7 @@ def _border_left(p):
     pPr = p._p.get_or_add_pPr()
     b = OxmlElement("w:pBdr")
     l = OxmlElement("w:left")
-    for k, v in (("w:val", "single"), ("w:sz", "18"), ("w:space", "8"), ("w:color", "A8791A")):
+    for k, v in (("w:val", "single"), ("w:sz", "18"), ("w:space", "8"), ("w:color", "E50914")):
         l.set(qn(k), v)
     b.append(l); pPr.append(b)
 
@@ -244,14 +244,14 @@ def table(d, header, rows, widths=None):
     for i, h in enumerate(header):
         c = t.rows[0].cells[i]; c.text = ""
         run(c.paragraphs[0], h.upper(), 9, True, RGBColor(0xFF, 0xFF, 0xFF))
-        _shade(c, "A8791A")
+        _shade(c, "E50914")
     for ri, r in enumerate(rows):
         cells = t.add_row().cells
         for i, v in enumerate(r):
             cells[i].text = ""
             run(cells[i].paragraphs[0], str(v), 9.5, i == 0 and len(header) > 1)
             if ri % 2 == 1:
-                _shade(cells[i], "F6F1E4")
+                _shade(cells[i], "F7F5F5")
     if widths:
         for row in t.rows:
             for i, w in enumerate(widths):
@@ -264,7 +264,7 @@ def rule(d):
     p = para(d, after=8)
     pPr = p._p.get_or_add_pPr()
     b = OxmlElement("w:pBdr"); bt = OxmlElement("w:bottom")
-    for k, v in (("w:val", "single"), ("w:sz", "8"), ("w:space", "1"), ("w:color", "A8791A")):
+    for k, v in (("w:val", "single"), ("w:sz", "8"), ("w:space", "1"), ("w:color", "E50914")):
         bt.set(qn(k), v)
     b.append(bt); pPr.append(b)
 

@@ -1,5 +1,14 @@
 # Verificação da distribuição
 
+## EE Trieme 2.0.0
+
+Execute em uma cópia limpa, fora da pasta de clientes, com as dependências de scripts/requirements.txt disponíveis. Os testes usam projetos sintéticos e incluem geração de HTML e Word, conferência de decisões e contas, escopo de refações e contratos Pocket.
+
+    python -B -m unittest discover -s tests -p "testar_*.py"
+    claude plugin validate --strict .
+
+Na conferência de uso, abra um projeto de teste em cada modalidade. Confira se o destaque recupera a prova, mantém a condição de execução e está presente nos dois formatos. Na Pocket, confira que a prévia antecede a consolidação e que nenhum campo interno virou material do cliente. Verifique o arquivo extraído, as revisões e a versão carregada na sessão nova. A aprovação de conteúdo cabe ao consultor.
+
 ## EE Trieme 1.5.0
 
 Em uma cópia exportada do Git, rode a suíte completa e confira o manifesto do marketplace.

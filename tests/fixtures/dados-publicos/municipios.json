@@ -1,0 +1,20 @@
+[
+  {
+    "municipio-id": 4106902,
+    "municipio-nome": "Curitiba",
+    "microrregiao-id": 41037,
+    "microrregiao-nome": "Curitiba",
+    "mesorregiao-id": 4110,
+    "mesorregiao-nome": "Metropolitana de Curitiba",
+    "regiao-imediata-id": 410001,
+    "regiao-imediata-nome": "Curitiba",
+    "regiao-intermediaria-id": 4101,
+    "regiao-intermediaria-nome": "Curitiba",
+    "UF-id": 41,
+    "UF-sigla": "PR",
+    "UF-nome": "Paraná",
+    "regiao-id": 4,
+    "regiao-sigla": "S",
+    "regiao-nome": "Sul"
+  }
+]

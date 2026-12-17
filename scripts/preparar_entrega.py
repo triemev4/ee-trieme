@@ -1,8 +1,9 @@
 """Gera e confere uma revisão da EE. Nunca executa avaliação por modelo.
 
-Uso: preparar_entrega.py conteudo.json entrega.html --semana 2 --cliente Nome
+Uso: preparar_entrega.py conteudo.json pasta_da_semana --semana 2 --cliente Nome
      --ficha ficha.md --modo rascunho [--consultor Nome --cargo Cargo]
      --modo final exige --fontes online|congeladas [--coleta pasta].
+Também aceita um caminho explícito de arquivo .html para saída.
 Pocket: preparar_entrega.py --etapa pocket-final --ficha ficha.md [--consultor Nome --cargo Cargo]
 """
 import sys
@@ -18,6 +19,7 @@ import uuid
 from pathlib import Path
 
 from manifesto_entrega import RAIZ_PACOTE, capturar, capturar_insumos, fora_do_pacote, gravar_atomico
+from nome_entrega import nome_da_entrega
 
 SCRIPTS = RAIZ_PACOTE / "scripts"
 TEMPO_VERIFICADOR = 90
@@ -74,10 +76,47 @@ def rodar_verificador(html, semana, cliente, ficha, resultado, visual=False, sem
     return r
 
 
+def portao_pesquisa(fonte, numeros):
+    from verificar_entrega import sem_acento, usado_na_semana
+    erros, avisos = [], []
+    for linha in numeros:
+        if (sem_acento(linha.get("decisivo", "")) == "sim" and usado_na_semana(linha, 2)
+                and " [premissa proposta:" in sem_acento(linha.get("fonte e data", ""))):
+            erros.append(f"número decisivo {linha.get('id', '?')} depende de premissa proposta ainda não confirmada: "
+                         "o consultor confirma (`conferido` na entrada do contas.json e calcular.py de novo) "
+                         "ou o número deixa de ser decisivo")
+    placar = fonte / "placar-pesquisa.json"
+    if not placar.is_file():
+        avisos.append("pesquisa sem placar de profundidade")
+        return erros, avisos
+    try:
+        resultado = json.loads(placar.read_text(encoding="utf-8"))
+        erros.extend(resultado.get("erros", []))
+        if resultado.get("veredito") == "raso":
+            erros.extend(m for m in resultado.get("motivos", []) if m.startswith("decisao.md"))
+            avisos.append("pesquisa rasa: " + "; ".join(resultado.get("motivos", [])))
+        elif resultado.get("veredito") == "erro" and not resultado.get("erros"):
+            erros.append("placar de profundidade com erro sem detalhe")
+    except (ValueError, OSError, AttributeError, TypeError):
+        erros.append("placar-pesquisa.json ilegível: rode pesquisa_camadas.py placar novamente")
+    return erros, avisos
+
+
+def modo_fontes(fonte, solicitado):
+    plano = fonte / "plano-pesquisa.json"
+    if plano.is_file() and json.loads(plano.read_text(encoding="utf-8-sig")).get("congelada"):
+        return "congeladas"
+    return solicitado
+
+
 def preparar(a):
-    html = fora_do_pacote(a.saida)
-    if html.suffix.lower() != ".html":
-        raise ValueError("saida: use arquivo .html")
+    destino = fora_do_pacote(a.saida)
+    if destino.is_dir():
+        html = destino / nome_da_entrega(a.cliente, a.semana)
+    elif destino.suffix.lower() == ".html":
+        html = destino
+    else:
+        raise ValueError("saida: use a pasta da semana ou um arquivo .html")
     semana_da_pasta = re.match(r"^([1-5])\.", html.parent.name)
     if html.parent.parent.parent.name == "Clientes" and semana_da_pasta and int(semana_da_pasta.group(1)) != a.semana:
         raise ValueError(f"semana: --semana {a.semana} não corresponde à pasta {html.parent.name}")
@@ -98,6 +137,8 @@ def preparar(a):
         raise ValueError("a saída não pode sobrescrever insumos")
     if a.modo == "final" and not a.fontes:
         raise ValueError("modo final exige --fontes online|congeladas")
+    if a.modo == "final":
+        a.fontes = modo_fontes(fonte, a.fontes)
     contexto = {"entrada": str(entrada), "ficha": str(ficha), "detalhe": str(detalhe) if detalhe else None,
                 "coleta": str(Path(a.coleta).resolve()) if a.coleta else str(fonte / "coleta"),
                 "foto": str(Path(a.foto).resolve()) if a.foto else None}
@@ -163,11 +204,37 @@ def preparar(a):
                               sem_rede=a.modo == "final" and a.fontes == "congeladas",
                               conteudo=entrada if a.semana == 2 else None)
         m["etapas"]["basica"] = r["etapas"]["basica"]
+        from conferir_decisao import conferir as conferir_decisao, ler
+        basica = m["etapas"]["basica"]
+        indice = fonte / ("plano-pesquisa.json" if a.semana == 2 else "leituras/indice.json")
+        if getattr(a, "exigir_decisao", False) or ler(indice).get("investigacao"):
+            analise = conferir_decisao(fonte, a.semana, ficha, telas.read_text(encoding="utf-8"))
+            basica["avisos"].extend(analise["avisos"])
+            basica["erros"].extend(analise["erros"])
+        elif a.modo == "final":
+            basica["avisos"].append("Revisão legada sem controle da decisão. Use --exigir-decisao na próxima geração.")
+        calculos = ler(fonte / "contas.resultado.json")
+        basica["erros"].extend(str(e) for e in calculos.get("erros", []))
+        if basica["erros"] and basica["status"] == "aprovada":
+            basica["status"] = "reprovada"
         if a.modo == "final":
             m["etapas"]["visual"] = r["etapas"]["visual"]
+            opcoes_fontes = {}
+            if a.semana == 2:
+                from verificar_entrega import faixa_da_ficha, ler_numeros_fonte, sem_acento
+                numeros = [linha for linha in ler_numeros_fonte(ficha) or []
+                           if sem_acento(linha.get("situacao", "")) == "vigente"]
+                basica = m["etapas"]["basica"]
+                erros, avisos = portao_pesquisa(fonte, numeros)
+                if erros and basica["status"] == "aprovada":
+                    basica["status"] = "reprovada"
+                basica["erros"].extend(erros)
+                basica["avisos"].extend(avisos)
+                opcoes_fontes["numeros_ficha"] = [v for linha in numeros
+                                                  for v in (linha.get("valor", ""), *faixa_da_ficha(linha))]
             etapa_atual = "fontes"
             from checar_fontes import conferir
-            rf = conferir(html, a.fontes, contexto["coleta"])
+            rf = conferir(html, a.fontes, contexto["coleta"], **opcoes_fontes)
             gravar_atomico(resultado_fontes, rf)
             m["etapas"]["fontes"] = rf
         else:
@@ -217,6 +284,7 @@ def preparar(a):
         m["pacote"]["sha256"] = hashlib.sha256(json.dumps(pacote, sort_keys=True).encode()).hexdigest()
         gravar_atomico(manifesto, m)
     print(f"Preparação {m['revisao']} · {a.modo} · {m['conclusao_tecnica']} · aprovação humana pendente")
+    print(f"Entrega: {html}")
     print(f"Manifesto: {manifesto}")
     return m
 
@@ -226,7 +294,7 @@ def main():
     console_utf8()
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("entrada", nargs="?")
-    ap.add_argument("saida", nargs="?")
+    ap.add_argument("saida", nargs="?", help="pasta da semana ou arquivo .html")
     perfil = ap.add_mutually_exclusive_group(required=True)
     perfil.add_argument("--semana", type=int, choices=(2, 3, 4, 5))
     perfil.add_argument("--etapa", choices=("pocket-final",))
@@ -236,6 +304,7 @@ def main():
     ap.add_argument("--fontes", choices=("online", "congeladas"))
     ap.add_argument("--coleta")
     ap.add_argument("--detalhe")
+    ap.add_argument("--exigir-decisao", action="store_true", help="confere a prova e sua conclusão na apresentação")
     argumentos_do_consultor(ap)
     a = ap.parse_args()
     if a.etapa:

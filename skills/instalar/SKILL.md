@@ -44,7 +44,7 @@ python --version
 python -m pip install --user -r "${CLAUDE_PLUGIN_ROOT}/scripts/requirements.txt"
 ```
 
-Opcional: o playwright serve à inspeção da LP (e também aos prints da auditoria da Semana 3 e à conferência visual do deck), usa o Edge ou o Chrome já instalado e não baixa navegador. Se quiser: `python -m pip install --user playwright`. Sem ele, a inspeção da LP fica pendente e o consultor confere a olho.
+Opcional: o playwright serve aos prints da auditoria da Semana 3, à conferência visual do deck e à inspeção da página existente na Pocket; usa o Edge ou o Chrome já instalado e não baixa navegador. Se quiser: `python -m pip install --user playwright`. Sem ele, essas conferências ficam pendentes e o consultor confere a olho.
 
 7. Oriente `/model sonnet` e a conferência com `/model`.
 8. Semana 3, com o "ok" do consultor:
@@ -54,9 +54,7 @@ Opcional: o playwright serve à inspeção da LP (e também aos prints da audito
 
 ## Onde salvar
 
-**Stitch para produção contratada de LP.** Use `/ee-trieme:configurar-stitch` quando o escopo confirmar a produção de um protótipo ou quando o consultor pedir a integração. Para conferência de página existente ou briefing, siga o guia de LP com as ferramentas pertinentes à peça. Credenciais pertencem à configuração local do usuário.
-
-Arquivos de trabalho desta instalação ficam dentro de `EE/`; a configuração de conexão por usuário segue o guia próprio acima. Nada dentro de `${CLAUDE_PLUGIN_ROOT}`: a pasta muda a cada atualização do pacote.
+Arquivos de trabalho desta instalação ficam dentro de `EE/`. Credenciais pertencem à configuração local do usuário. Nada dentro de `${CLAUDE_PLUGIN_ROOT}`: a pasta muda a cada atualização do pacote.
 
 ## Verificação
 

@@ -4,4 +4,4 @@ pypdf>=4.0
 openpyxl>=3.1
 jsonschema>=4.18
 # opcional (prints da auditoria da Semana 3 e conferencia visual do deck): playwright>=1.48, usa o Edge ou o Chrome ja instalado, sem baixar navegador; final congelado requer route_web_socket
-# playwright tambem e opcional para a inspecao da landing page (scripts/inspecionar_lp.py): use playwright>=1.48; sem ele, a inspecao fica pendente
+# playwright tambem e opcional para a inspecao da pagina existente na Pocket (scripts/inspecionar_lp.py): use playwright>=1.48; sem ele, a inspecao fica pendente

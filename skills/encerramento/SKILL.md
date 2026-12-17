@@ -28,7 +28,7 @@ Antes de preparar material, aplique [Modalidade e comandos diretos](../estrutura
 2. **Fechar a ficha.** Nota do cliente da Semana 5 e linha de Medição no registro interno (`_ensaios-internos/registro.md`), com "não medido" onde faltar. Pendências que ficaram, cada uma com dono do lado do cliente e data. Marque "Encerramento" na Status com a data e escreva "EE concluída em dd/mm" em `etapa`.
 3. **Pasta `Encerramento/`.** `Mensagem final - <Nome>.md` (modelo da Semana 5 em `${CLAUDE_PLUGIN_ROOT}/padrao/mensagens-pos-encontro.md`, com a linha de status dos entregáveis) e `Pendências - <Nome>.md`.
 4. **Executar.** Contratado no PED ou até 30 dias depois: renomeie `Encerramento/` para `Handoff/` (o conteúdo fica) e monte as duas peças pelo esqueleto do Handoff, com o aceite do CSAM. Sem Executar, a pasta continua `Encerramento/`.
-5. **Retrospectiva.** Na ficha, em "Encerramento" (seção Pendências), escreva a pergunta "o que muda no padrão?" para o curador e confira que a Calibração, na Medição do registro interno, está preenchida (nota simulada × real, objeções previstas × ocorridas, ajustes da mesa aplicados).
+5. **Retrospectiva.** Na ficha, em "Encerramento" (seção Pendências), escreva a pergunta "o que muda no padrão?" para o curador e confira que a Calibração, na Medição do registro interno, está preenchida (nota simulada × real, objeções previstas × ocorridas, ajustes da mesa aplicados). Envie junto as linhas de Aprendizados do método, como regra e sem nome.
 6. **Conversão.** O gestor registra no dia 31 após a Semana 5, na Medição do registro interno. Antes, deixe a data calculada na ficha.
 
 ## Comando

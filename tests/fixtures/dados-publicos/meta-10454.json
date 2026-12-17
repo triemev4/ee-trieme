@@ -1,0 +1,52 @@
+{
+  "id": 10454,
+  "nome": "Dados gerais das unidades locais industriais",
+  "URL": "https://sidra.ibge.gov.br/tabela/10454",
+  "pesquisa": "Pesquisa Industrial Anual - Empresa",
+  "assunto": "Indústria",
+  "periodicidade": {
+    "frequencia": "anual",
+    "inicio": 2024,
+    "fim": 2024
+  },
+  "nivelTerritorial": {
+    "Administrativo": [
+      "N1",
+      "N3"
+    ],
+    "Especial": [],
+    "IBGE": []
+  },
+  "variaveis": [
+    {
+      "id": 836,
+      "nome": "Receita líquida de vendas de atividades industriais",
+      "unidade": "Mil Reais",
+      "sumarizacao": []
+    }
+  ],
+  "classificacoes": [
+    {
+      "id": 12762,
+      "nome": "Classificação Nacional de Atividades Econômicas (CNAE 2.0)",
+      "sumarizacao": {
+        "status": true,
+        "excecao": []
+      },
+      "categorias": [
+        {
+          "id": 117261,
+          "nome": "31 Fabricação de móveis",
+          "unidade": null,
+          "nivel": 2
+        },
+        {
+          "id": 117262,
+          "nome": "31.0 Fabricação de móveis",
+          "unidade": null,
+          "nivel": 3
+        }
+      ]
+    }
+  ]
+}

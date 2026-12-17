@@ -15,8 +15,9 @@ O QUE O AGENTE OU O GUIA ESCREVE (contas.json):
        "populacao": {"valor": "116.725", "unidade": "habitantes", "origem": "N03"},
        "preco":     {"valor": "R$ 54,50", "unidade": "R$", "origem": "dados-pesquisa.json#D07"}}}]}
   - `id` é opcional. Sem id, a conta é reconhecida pelo texto de `dado`; conta nova ganha o próximo Nxx.
-  - `formula`: só + - * / ( ), números com PONTO decimal, os nomes das entradas e min, max, round, ceil, soma.
-    Qualquer outra coisa (potência, atributo, chamada, vírgula decimal) é recusada.
+  - `formula`: só + - * / ( ), números com PONTO decimal, os nomes das entradas e min, max, round, ceil, soma
+    e raiz(valor, n), a raiz de índice inteiro n (a taxa composta ao ano). Qualquer outra coisa (potência, atributo,
+    chamada, vírgula decimal) é recusada.
   - `valor` da entrada: número, ou texto no padrão brasileiro ("1.234,56", "R$ 54,50", "12,5%", "7,6 milhões").
     Percentual entra como número em pontos percentuais (12,5% vale 12.5): a fórmula divide por 100 quando precisar.
   - `origem` (obrigatória, uma destas):
@@ -28,6 +29,15 @@ O QUE O AGENTE OU O GUIA ESCREVE (contas.json):
       premissa (premissa: consultoria (proposta), 07/10/2026): autor, estado proposto/confirmado e data.
   - `formato`: moeda (R$ 1.234,56), percentual (12,5%), inteiro (1.234) ou numero (1.234,5). Sem formato, vale a unidade.
     `casas` muda as casas; `escala` ("mil", "milhoes", "bilhoes") divide o valor e põe a palavra depois.
+  - Entrada pode ter `fundamento`, `piso` e `teto`. Até quatro entradas com faixa geram os extremos de todos os cantos.
+  - Conta pode ter `estimativa`: {"degrau": 2 ou 3, "teste": "como confirmar", "substitui_quando": "dado observado",
+    "cobre": ["camada.item"]}. Degrau 2 usa parcelas com fonte. Degrau 3 aceita até duas premissas propostas,
+    cada uma com fundamento e faixa. Toda premissa desse bloco nasce com (proposta) ou (proposto) na origem.
+    Só `conferido` na entrada confirma a premissa. O cálculo grava o estado, o rótulo e a faixa na ficha.
+    Contas antigas sem esse bloco conservam as regras anteriores. Proposta permanece visível mesmo sem o bloco.
+  - `caminho` (opcional) segue para o resultado: "recorte" nas contas que recorte_mercado.py gera, "baixo_para_cima"
+    na conta de compradores vezes gasto por comprador. O placar da Semana 2 usa o campo.
+  - Dado público com `via: "api"` segue a conferência do trecho salvo na coleta, como a fonte de página.
   - prova fraca: trecho lido por OCR é prova fraca. Conta com prova fraca não pode ser decisiva até o consultor
     conferir (campo `conferido` na entrada). Dado web sem trecho achado na coleta (inclusive o que veio só pelo
     WebFetch) não é prova fraca, é pendente: só entra depois que o consultor escrever `conferido` na linha.
@@ -55,17 +65,19 @@ from collections import Counter
 from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP, localcontext
 from pathlib import Path
+from itertools import product
 
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
+for fluxo in (sys.stdout, sys.stderr):
+    try:
+        fluxo.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 HOJE = datetime.now().strftime("%d/%m/%Y")
 COLUNAS_FICHA = ["id", "dado", "valor", "unidade", "periodo", "dono do numero", "fonte e data", "situacao", "decisivo", "usado em"]
-FUNCOES = {"min", "max", "round", "ceil", "soma"}
+FUNCOES = {"min", "max", "round", "ceil", "soma", "raiz"}
 ESCALAS = {"mil": (Decimal(1000), "mil"), "milhoes": (Decimal(1000000), "milhões"), "bilhoes": (Decimal(10) ** 9, "bilhões")}
 
 
@@ -259,7 +271,7 @@ def avaliar_u(formula, valores, unidades=None):
                 raise ErroConta("divisão por zero")
         if isinstance(n, ast.Call):
             if not isinstance(n.func, ast.Name) or n.func.id not in FUNCOES or n.keywords:
-                raise ErroConta("função não permitida (só min, max, round, ceil, soma)")
+                raise ErroConta("função não permitida (só min, max, round, ceil, soma, raiz)")
             if any(isinstance(x, ast.Starred) for x in n.args):
                 raise ErroConta("argumento com * não é permitido")
             pares = [no(x) for x in n.args]
@@ -278,11 +290,17 @@ def avaliar_u(formula, valores, unidades=None):
                         raise ErroConta("round: casas deve ser inteiro de 0 a 12")
                     casas = int(args[1])
                 return quantiza(args[0], casas), pares[0][1]
+            if f == "raiz":
+                if len(args) != 2 or args[1] != args[1].to_integral_value() or not (1 <= args[1] <= 100):
+                    raise ErroConta("raiz(valor, n): n é inteiro de 1 a 100")
+                if args[0] < 0:
+                    raise ErroConta("raiz de número negativo")
+                return args[0] ** (Decimal(1) / args[1]), pares[0][1]
             if not args:
                 raise ErroConta(f"{f}() sem argumentos")
             u = junta([p[1] for p in pares], "soma" if f == "soma" else f)
             return (sum(args, Decimal(0)) if f == "soma" else (min(args) if f == "min" else max(args))), u
-        raise ErroConta(f"construção não permitida na fórmula ({type(n).__name__}); só + - * / ( ), números, nomes e min, max, round, ceil, soma")
+        raise ErroConta(f"construção não permitida na fórmula ({type(n).__name__}); só + - * / ( ), números, nomes e min, max, round, ceil, soma, raiz")
 
     with localcontext() as ctx:
         ctx.prec = 40
@@ -533,9 +551,27 @@ def confere_com(valor, texto):
     return abs(valor - v) <= resolucao(texto) / 2
 
 
+def aceite_confirmado(registro):
+    """Aceites simples legados ou identificação datada do consultor."""
+    valor = registro.get('conferido')
+    if not isinstance(valor, str):
+        return valor is True
+    texto = sem_acento(valor)
+    if texto in ('sim', 'true', 'conferido', 'consultor'):
+        return True
+    m = re.fullmatch(r'([^,]+),\s*(\d{2}/\d{2}/\d{4})', texto)
+    if not m or m[1].strip() in ('nao', 'false', 'reprovado', 'pendente'):
+        return False
+    try:
+        datetime.strptime(m[2], '%d/%m/%Y')
+    except ValueError:
+        return False
+    return any(c.isalpha() for c in m[1])
+
+
 def fonte_web_da(linha):
-    """A linha do pesquisador vem da web? (tem link http, ou a via é coletor, webfetch ou websearch)."""
-    return bool(re.match(r"https?://", str(linha.get("link", "")).strip(), re.I)) or         str(linha.get("via", "")).strip().lower() in ("coletor", "webfetch", "websearch")
+    """A linha depende da conferência do trecho de fonte externa, inclusive API."""
+    return bool(re.match(r"https?://", str(linha.get("link", "")).strip(), re.I)) or         str(linha.get("via", "")).strip().lower() in ("coletor", "webfetch", "websearch", "api")
 
 
 class Origens:
@@ -579,27 +615,33 @@ class Origens:
         if pasta is None:
             raise ErroConta(f"entrada '{nome}': {ident} é de fonte web e não há pasta de coleta; sem o trecho achado na página o dado fica pendente (coletar_fontes.py --procurar)")
         from coletar_fontes import conferir_na_coleta
-        ok, info = conferir_na_coleta(link, linha.get("valor"), ident, pasta)
+        unidade = linha.get("unidade") if linha.get("camada") and linha.get("via") != "api" else None
+        ok, info = conferir_na_coleta(link, linha.get("valor"), ident, pasta, unidade=unidade,
+                                      trecho=linha.get("trecho"), exigir_unidade=bool(unidade and linha.get("valor_original")))
         if not ok:
             raise ErroConta(f"entrada '{nome}': {ident} é de fonte web e o trecho não foi achado na página: {info}. "
                             "Fica pendente: rode coletar_fontes.py com --procurar, ou o consultor confere a página e escreve `conferido` na linha")
         return info
 
-    def conferir(self, nome, ent, valor):
+    def conferir(self, nome, ent, valor, *, dado_direto=False):
         """Confere a entrada com a origem. Devolve (descrição curta, fraca [lista de motivos])."""
         origem = str(ent.get("origem", "")).strip()
         if not origem:
             raise ErroConta(f"entrada '{nome}' sem origem")
         if ent.get("_interna"):                  # número que a própria receita leu da tabela
             return origem, []
-        conferido = bool(ent.get("conferido"))
+        conferido = aceite_confirmado(ent)
         m = ORIGEM_DADOS.match(origem)
         if ORIGEM_FICHA.match(origem):
             if self.ficha is None:
+                if dado_direto:
+                    raise ErroConta(f"entrada '{nome}': use --ficha para conferir a fonte do dado direto")
                 return origem, []
             lin = self.ficha.vigente_por_id(origem)
             if lin is None:
                 raise ErroConta(f"entrada '{nome}': {origem} não está vigente na ficha")
+            if dado_direto and _un(ent['unidade']) != _un(lin.get('unidade')):
+                raise ErroConta(f"entrada '{nome}': preserve a unidade de {origem} no dado direto")
             try:
                 v, _ = parse_valor(lin["valor"])
             except ValueError:
@@ -613,14 +655,17 @@ class Origens:
                 raise ErroConta(f"entrada '{nome}': {m['id']} não existe em {m['arq']}")
             if linha.get("pendente") or linha.get("valor") in (None, ""):
                 raise ErroConta(f"entrada '{nome}': {m['id']} está pendente (sem valor); não dá para calcular com ele")
+            if dado_direto and _un(ent['unidade']) != _un(linha.get('unidade')):
+                raise ErroConta(f"entrada '{nome}': preserve a unidade de {m['id']} no dado direto")
             try:
                 v, _ = parse_valor(linha["valor"])
             except ValueError:
                 raise ErroConta(f"entrada '{nome}': o valor de {m['id']} ({linha['valor']!r}) não é número")
             if not confere_com(valor, str(linha["valor"])):
                 raise ErroConta(f"entrada '{nome}': valor {valor} diferente do de {m['id']} em {m['arq']} ({linha['valor']})")
-            fraca = linha.get("prova") == "fraca" and not (linha.get("conferido") or conferido)
-            if linha.get("conferido"):
+            aceita = aceite_confirmado(linha)
+            fraca = linha.get("prova") == "fraca" and not (aceita or conferido)
+            if aceita:
                 origem += f", conferido: {linha['conferido']}"
             elif not conferido and self.fonte_web(linha):
                 origem += f", conferido na coleta: {self.trecho_na_coleta(nome, m['id'], linha)}"
@@ -629,6 +674,8 @@ class Origens:
         m = ORIGEM_TEXTO.match(origem)
         if m:
             if not self.texto_dir:
+                if dado_direto:
+                    raise ErroConta(f"entrada '{nome}': use --texto para conferir a fonte do dado direto")
                 return origem, []              # sem a pasta, não dá para conferir
             arq = Path(self.texto_dir) / Path(m["arq"]).name
             if not arq.is_file():
@@ -667,6 +714,172 @@ def fmt_entrada(v, unidade):
     return f"{milhar_br(v, casas)} {unidade}".strip()
 
 
+def estado_estimativa(conta):
+    """Registra a cobertura de dado direto ou aplica as regras de método da estimativa."""
+    premissas = {nome: ent for nome, ent in conta['entradas'].items()
+                 if ORIGEM_PREMISSA.match(str(ent.get('origem', '')))}
+    propostas = {nome: ent for nome, ent in premissas.items()
+                 if re.search(r'\((proposta|proposto)\)', ent['origem'], re.I)}
+    pendentes = [nome for nome, ent in propostas.items() if not aceite_confirmado(ent)]
+    extras = {'premissas_propostas': pendentes} if pendentes else {}
+    if 'estimativa' not in conta:
+        if 'cobre' in conta:
+            cobre = conta['cobre']
+            if not isinstance(cobre, list) or any(not isinstance(item, str) or not item.strip() for item in cobre):
+                raise ErroConta('cobre precisa ser uma lista de itens camada.item')
+            if cobre and premissas:
+                raise ErroConta('dado direto que declara cobre precisa de entradas com fonte, sem premissa')
+            extras['cobre'] = cobre
+        return extras
+    estimativa = conta['estimativa']
+    if not isinstance(estimativa, dict) or estimativa.get('degrau') not in (2, 3):
+        raise ErroConta('estimativa precisa de degrau 2 ou 3')
+    degrau = estimativa['degrau']
+    if degrau == 2 and premissas:
+        raise ErroConta('degrau 2 não aceita premissa: use o degrau 3')
+    if degrau == 3 and not all(isinstance(estimativa.get(campo), str) and estimativa[campo].strip()
+                              for campo in ('teste', 'substitui_quando')):
+        raise ErroConta('estimativa de degrau 3 precisa de `teste` e de `substitui_quando`')
+    for nome, ent in premissas.items():
+        if nome not in propostas:
+            raise ErroConta(f"entrada '{nome}': diga o estado da premissa: (proposta)")
+        if not isinstance(ent.get('fundamento'), str) or not ent['fundamento'].strip():
+            raise ErroConta(f"entrada '{nome}': premissa proposta sem `fundamento`: diga de onde sai o número")
+        if ent.get('piso') is None or ent.get('teto') is None:
+            raise ErroConta(f"entrada '{nome}': premissa proposta sem faixa: dê `piso` e `teto`")
+    if len(pendentes) > 2:
+        raise ErroConta('mais de 2 premissas propostas: a conta virou palpite. '
+                        'Use outro caminho (contagem nominal, teste em campo) ou registre a lacuna')
+    extras['estimativa'] = {**estimativa, 'rotulo': 'estimativa V4'}
+    return extras
+
+
+CAMPOS_META = ('base', 'meta', 'meses', 'ritmo', 'ticket_recorrente', 'permanencia')
+
+
+def conferir_meta(cenario):
+    """Receita no último mês. Só os clientes ainda ativos contribuem naquele mês."""
+    try:
+        base, meta, meses, ritmo, ticket, taxa = (parse_valor(cenario[k])[0] for k in CAMPOS_META)
+    except (KeyError, ValueError, InvalidOperation) as e:
+        raise ErroConta(f"Parcela da projeção inválida: {e}") from e
+    if (not all(x.is_finite() for x in (base, meta, meses, ritmo, ticket, taxa)) or
+            not 1 <= meses <= 600 or meses != int(meses) or ritmo < 0 or ritmo != int(ritmo)
+            or ticket <= 0 or not 0 <= taxa <= 1 or min(base, meta) < 0):
+        raise ErroConta("Use valores não negativos, 1 a 600 meses inteiros, ritmo inteiro, "
+                        "ticket recorrente positivo e permanência entre 0 e 1")
+    fator = Decimal(0)
+    for _ in range(int(meses)):
+        fator = fator * taxa + 1
+    falta = max(Decimal(0), meta - base)
+    minimo = (falta/(ticket*fator)).to_integral_value(rounding=ROUND_CEILING)
+    resultado = base + ritmo * ticket * fator
+    return dict(total_ativo_minimo=(falta/ticket).to_integral_value(rounding=ROUND_CEILING),
+                ritmo_minimo=minimo, resultado=resultado, saldo=resultado-meta)
+
+
+def resultado_meta(conta):
+    """Produz o mesmo veredito a partir das entradas na conta e na revisão do deck."""
+    entradas = conta['entradas']
+    valores = {k: e['valor'] for k, e in entradas.items()}
+    projecao = conferir_meta(valores)
+    if type(conta.get('afirma_atingir')) is not bool:
+        raise ErroConta('Em projeções, informe afirma_atingir como true ou false.')
+    if conta['afirma_atingir'] and projecao['saldo'] < 0:
+        raise ErroConta(f"Ritmo abaixo do mínimo de {projecao['ritmo_minimo']}. Saldo {projecao['saldo']}.")
+    extras = {'projecao': {k: str(v) for k,v in projecao.items()}}
+    if projecao['saldo'] < 0:
+        unidade = entradas['ritmo']['unidade']
+        ritmo = formatar(parse_valor(valores['ritmo'])[0])
+        minimo = formatar(projecao['ritmo_minimo'])
+        falta = formatar(-projecao['saldo'], unidade='R$')
+        extras['conclusao_meta'] = (f"Com {ritmo} {unidade}, faltam {falta} para a meta. "
+                                    f"O mínimo projetado é {minimo} {unidade}.")
+    return extras
+
+
+def avaliar_conta(conta, valores, unidades):
+    formula = conta['formula'].strip()
+    if not formula.startswith('meta.'):
+        return avaliar_u(formula, valores, unidades)
+    campo = formula[5:]
+    projecao = conferir_meta(valores)
+    if campo not in projecao or set(valores) != set(CAMPOS_META):
+        raise ErroConta('Projeção mensal exige os seis campos e uma saída válida.')
+    if any(_un(unidades[k]) != 'r$' for k in ('meta', 'base', 'ticket_recorrente')) or (
+            _un(unidades['meses']) not in ('mes', 'meses') or _un(unidades['permanencia']) != 'fracao'):
+        raise ErroConta('Declare base, meta e ticket em R$, meses em meses e permanência em fração.')
+    if campo in ('resultado', 'saldo') and _un(conta['unidade']) != 'r$':
+        raise ErroConta('O resultado e o saldo mensais são em R$.')
+    ritmo = _un(unidades['ritmo']) or ''
+    if ritmo not in ('contas/mes','clientes/mes','lojas/mes','assinaturas/mes','contratos/mes'):
+        raise ErroConta('Informe o ritmo em contas, clientes, lojas, assinaturas ou contratos por mês.')
+    if campo == 'total_ativo_minimo' and _un(conta['unidade']) != ritmo.split('/')[0]:
+        raise ErroConta('O total ativo precisa contar a mesma população do ritmo.')
+    if campo == 'ritmo_minimo' and _un(conta['unidade']) != _un(unidades['ritmo']):
+        raise ErroConta('Preserve a unidade do ritmo mensal.')
+    return projecao[campo], conta['unidade']
+
+
+def propagar_premissas(c, origens):
+    """Não permite que usar o ID de uma estimativa retire sua ressalva."""
+    from verificar_entrega import faixa_da_ficha
+    herdadas = []
+    entradas = {}
+    for nome, ent in c['entradas'].items():
+        entradas[nome] = ent
+        if not isinstance(ent, dict):
+            continue
+        ref = str(ent.get('origem', '')).strip()
+        if not ORIGEM_FICHA.match(ref) or origens.ficha is None:
+            continue
+        linha = origens.ficha.vigente_por_id(ref)
+        if not linha:
+            continue
+        if '[premissa proposta:' in linha.get('fonte e data', '').casefold():
+            if c['decisivo'] == 'sim':
+                raise ErroConta(f'{ref} depende de premissa proposta. Confirme a origem e recalcule.')
+            herdadas.append(ref)
+        faixa = faixa_da_ficha(linha)
+        if faixa:
+            entradas[nome] = dict(ent, piso=faixa[0], teto=faixa[1])
+    for grupo in c.get('comparar', []):
+        if not isinstance(grupo, list) or len(grupo) < 2 or any(k not in entradas for k in grupo):
+            raise ErroConta('comparar exige grupos com dois ou mais nomes de entradas')
+        bases = {_un(entradas[n].get('base')) for n in grupo}
+        if not all(bases) or len(bases) != 1:
+            raise ErroConta(f"bases incompatíveis em {', '.join(grupo)}. Concilie população, unidade e janela.")
+    return dict(c, entradas=entradas), herdadas
+
+
+def faixa_da_conta(conta, valores, unidades):
+    """Avalia todos os cantos das entradas com faixa, sem alterar o valor central."""
+    faixas = {}
+    for nome, ent in conta['entradas'].items():
+        if 'piso' not in ent and 'teto' not in ent:
+            continue
+        try:
+            piso, _ = parse_valor(ent.get('piso', ''))
+            teto, _ = parse_valor(ent.get('teto', ''))
+        except ValueError as erro:
+            raise ErroConta(f"entrada '{nome}': piso e teto precisam ser números: {erro}")
+        if not piso <= valores[nome] <= teto:
+            raise ErroConta(f"entrada '{nome}': piso deve ser menor ou igual a valor, e valor menor ou igual a teto")
+        faixas[nome] = (piso, teto)
+    if len(faixas) > 4:
+        raise ErroConta('a conta aceita até 4 entradas com faixa')
+    if not faixas:
+        return {}
+    resultados = [avaliar_conta(conta, {**valores, **dict(zip(faixas, canto))}, unidades)[0]
+                  for canto in product(*faixas.values())]
+    piso, teto = min(resultados), max(resultados)
+    formato = conta.get('formato') or formato_da_unidade(conta['unidade'])
+    def texto(valor):
+        return formatar(valor, formato, conta.get('casas'), conta['unidade'], conta.get('escala'))
+    faixa = {'piso': texto(piso), 'teto': texto(teto), 'piso_num': str(piso), 'teto_num': str(teto)}
+    return {'faixa': faixa, 'valor_faixa': f"de {faixa['piso']} a {faixa['teto']}"}
+
+
 def calcular_conta(c, origens):
     """Faz a conta. Devolve dict com valor, texto da fonte e avisos."""
     for obrig in ("dado", "formula", "unidade", "entradas"):
@@ -684,12 +897,18 @@ def calcular_conta(c, origens):
         raise ErroConta("formato: moeda, percentual, inteiro ou numero")
     if c.get("casas") is not None and not (isinstance(c["casas"], int) and 0 <= c["casas"] <= 8):
         raise ErroConta("casas é inteiro de 0 a 8")
+    c, herdadas = propagar_premissas(c, origens)
+    dado_direto = 'estimativa' not in c and bool(c.get('cobre'))
+    if dado_direto and (len(c['entradas']) != 1 or str(c['formula']).strip() not in c['entradas']):
+        raise ErroConta('conta de dado direto usa o nome da única entrada como fórmula')
     valores, partes, fracas = {}, [], []
     for nome, ent in c["entradas"].items():
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", nome) or nome in FUNCOES:
             raise ErroConta(f"nome de entrada inválido: {nome!r}")
         if not isinstance(ent, dict) or "valor" not in ent or not str(ent.get("unidade", "")).strip():
             raise ErroConta(f"entrada '{nome}' precisa de valor, unidade e origem")
+        if dado_direto and _un(c['unidade']) != _un(ent['unidade']):
+            raise ErroConta('conta de dado direto preserva a unidade da entrada no resultado')
         try:
             v, detectada = parse_valor(ent["valor"])
         except ValueError as e:
@@ -697,17 +916,26 @@ def calcular_conta(c, origens):
         if detectada and _un(detectada) != _un(ent["unidade"]):
             raise ErroConta(f"entrada '{nome}': o valor {ent['valor']!r} está em {detectada}, mas a unidade declarada é {str(ent['unidade']).strip()!r}; corrija um dos dois")
         valores[nome] = v
-        desc, fraca = origens.conferir(nome, ent, v)
+        desc, fraca = origens.conferir(nome, ent, v, dado_direto=dado_direto)
         fracas += fraca
-        if ent.get("conferido"):
+        if aceite_confirmado(ent):
             desc += f"; conferido: {ent['conferido']}" if isinstance(ent["conferido"], str) else "; conferido pelo consultor"
         partes.append(f"{nome} = {fmt_entrada(v, ent['unidade'])} ({desc})")
     unidades = {n: e["unidade"] for n, e in c["entradas"].items()}
-    resultado, un_res = avaliar_u(c["formula"], valores, unidades)
+    extras = estado_estimativa(c)
+    extras.update(faixa_da_conta(c, valores, unidades))
+    if herdadas:
+        extras.setdefault('premissas_propostas', []).extend(herdadas)
+    resultado, un_res = avaliar_conta(c, valores, unidades)
+    if c['formula'].strip().startswith('meta.'):
+        extras.update(resultado_meta(c))
+
     if _un(c["unidade"]) == "%" and un_res != "%" and not any(
             isinstance(x, ast.Constant) and x.value == 100 for x in ast.walk(ast.parse(c["formula"].strip(), mode="eval"))):
         raise ErroConta("unidade % e a fórmula não tem 100: o resultado sairia 100 vezes menor (25/200 daria 0,1%). Multiplique por 100, por exemplo a/b*100")
     usados = {n.id for n in ast.walk(ast.parse(c["formula"].strip(), mode="eval")) if isinstance(n, ast.Name)}
+    if 'projecao' in extras:
+        usados = set(CAMPOS_META)
     avisos = [f"entrada '{n}' não é usada na fórmula" for n in valores if n not in usados]
     if c["decisivo"] == "sim" and fracas:
         raise ErroConta("não pode ser decisivo: depende de prova fraca que o consultor ainda não conferiu: " + "; ".join(fracas))
@@ -718,7 +946,14 @@ def calcular_conta(c, origens):
         fonte += f" · {c['_identificacao_receita']}"
     if fracas:
         fonte += " [prova fraca: " + "; ".join(fracas) + "]"
-    return {"valor_txt": valor_txt, "valor_num": resultado, "fonte": fonte, "avisos": avisos, "fracas": fracas}
+    if extras.get('estimativa'):
+        fonte += f" · estimativa V4 (degrau {extras['estimativa']['degrau']})"
+    if extras.get('valor_faixa'):
+        fonte += ' · faixa: ' + extras['valor_faixa']
+    if extras.get('premissas_propostas'):
+        fonte += ' [premissa proposta: ' + ', '.join(extras['premissas_propostas']) + ']'
+    return {"valor_txt": valor_txt, "valor_num": resultado, "fonte": fonte, "avisos": avisos, "fracas": fracas,
+            'extras': extras}
 
 
 def executar_contas(contas, ficha, origens):
@@ -736,9 +971,13 @@ def executar_contas(contas, ficha, origens):
                 ident, acao = ficha.gravar(c, r["valor_txt"], r["fonte"])
             resultados.append({"id": ident, "dado": c["dado"], "valor": r["valor_txt"], "valor_num": str(r["valor_num"]),
                                "unidade": c["unidade"], "periodo": c.get("periodo", ""), "formula": c["formula"].strip(),
-                               "entradas": {n: {"valor": str(e["valor"]), "unidade": e["unidade"], "origem": e["origem"]} for n, e in c["entradas"].items()},
+                               "entradas": {n: {"valor": str(e["valor"]), "unidade": e["unidade"], "origem": e["origem"],
+                                                **{k: e[k] for k in ('fundamento', 'piso', 'teto', 'conferido')
+                                                   if k in e and r['extras']}}
+                                            for n, e in c["entradas"].items()},
                                "fonte": r["fonte"], "decisivo": c["decisivo"], "usado_em": c.get("usado_em", ""),
-                               "acao": acao, "avisos": r["avisos"], "prova_fraca": r["fracas"]})
+                               "acao": acao, "avisos": r["avisos"], "prova_fraca": r["fracas"], **r['extras'],
+                               **({"caminho": c["caminho"]} if isinstance(c.get("caminho"), str) and c["caminho"].strip() else {})})
         except ErroConta as e:
             erros.append(f"{rotulo}: {e}")
     return resultados, erros
@@ -1431,6 +1670,10 @@ def principal():
         ficha.salvar()
     saida = Path(a.saida) if a.saida else saida_padrao
     corpo = {"gerado_em": HOJE, "ficha": str(a.ficha) if a.ficha else None, "resultados": resultados, "erros": erros}
+    if a.contas and any("projecao" in r for r in resultados):
+        from manifesto_entrega import sha256
+        corpo["hash_contas"] = sha256(a.contas)
+
     corpo.update({k: v for k, v in extra.items() if k not in ("avisos", "ocr", "referencia_receita", "dado_pedidos")})
     corpo["avisos"] = avisos_receita + [f"{r['id'] or r['dado']}: {x}" for r in resultados for x in r["avisos"]]
     try:

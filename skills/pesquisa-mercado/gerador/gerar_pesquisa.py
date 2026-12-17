@@ -19,14 +19,17 @@ presentes seguem o mesmo contrato validado pela conferência. Ver modelo-pesquis
 import sys
 sys.dont_write_bytecode = True
 import argparse, json, math, os, re
+from html import unescape
 from pathlib import Path
-from urllib.parse import urlsplit
 
 RAIZ = Path(__file__).resolve().parents[3]  # skills/pesquisa-mercado/gerador/ -> raiz do pacote
 sys.path.insert(0, str(RAIZ / "scripts"))
 from docx_common import *  # noqa: E402,F403
 from preencher_molde import validar_dados
-from conferir_pesquisa import conferir_estrutura
+from conferir_pesquisa import conferir_estrutura, fonte_externa
+from nome_entrega import nome_da_entrega
+from visual_ee_v4 import aplicar_visual, dados_figura
+import ee_v4
 
 REF = RAIZ / "referencias" / "layout" / "pesquisa-mercado.html"
 REF_NOME = "Cliente"
@@ -39,6 +42,8 @@ EXTRA_CSS = """
 .fonte-rodape a{color:inherit; text-decoration:underline dotted; text-underline-offset:2px;}
 .fonte-rodape a:hover{color:var(--red);}
 .fonte-rodape .sep{color:var(--gray-dim); margin:0 6px;}
+.e-dai{margin:14px 0 0;}
+.e-dai b{color:var(--red-deep);}
 /* termos desta tela: glossário discreto dos nossos termos */
 .glossario{align-self:flex-start; margin-top:12px; font-size:14px; color:var(--gray); line-height:1.55; max-width:1100px;}
 .glossario .lbl{font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.1em; color:var(--red); margin-right:8px;}
@@ -155,21 +160,16 @@ def validar_conteudo(C):
 
     def fontes(fs, cam):
         linhas(fs, cam, 3, ("texto", "texto", "url"), 1)
-        for i, (_, txt, url) in enumerate(fs):
+        for i, fonte in enumerate(fs):
+            _, txt, url = fonte
             texto(txt, f"{cam}[{i}][1]")
             if url is not None:
                 texto(url, f"{cam}[{i}][2]")
                 if url.startswith("#"):
                     if url[1:] not in ids:
                         falha(f"{cam}[{i}][2]", f"referência local inexistente {url!r}")
-                else:
-                    try:
-                        u = urlsplit(url)
-                        valido = u.scheme in ("http", "https") and bool(u.hostname) and not re.search(r"[\s<>\"']", url)
-                    except ValueError:
-                        valido = False
-                    if not valido:
-                        falha(f"{cam}[{i}][2]", "URL inválida; use http(s) ou #id de tela existente")
+                elif not fonte_externa(fonte):
+                    falha(f"{cam}[{i}][2]", "URL inválida; use http(s) ou #id de tela existente")
 
     ponte = objeto(C.get("ponte"), "ponte")
     linhas(ponte.get("trilha"), "ponte.trilha", 2, minimo=1)
@@ -274,6 +274,8 @@ def validar_conteudo(C):
         for k in ("h2", "pausa", "foot"):
             if k in s:
                 texto(s[k], cam + "." + k, vazio=True)
+        if "e_dai" in s:
+            texto(s["e_dai"], cam + ".e_dai")
         for k in ("so_docx", "sem_fonte", "abertura_docx"):
             flag(s, k, cam)
         if s.get("abertura_docx") and not s.get("so_docx"):
@@ -474,16 +476,31 @@ def tela_html(s):
         h2 += ('<div class="amarra r r2">' + f'<span><b>Pilar do escopo</b>{am["pilar"]}</span>'
                + f'<span><b>Dor que trata</b>{am["dor"]}</span>' + f'<span><b>Para {am.get("cliente", "o cliente")}</b>{am["cliente_texto"]}</span></div>')
     tem_compradores = "tam_compradores" in s or "sam_compradores" in s
-    corpo = "\n  ".join(bloco_html(b) for b in blocos_da_tela(s, mercado=not tem_compradores))
+    blocos = blocos_da_tela(s, mercado=not tem_compradores)
+    partes = []
+    for bloco in blocos:
+        trecho = bloco_html(bloco)
+        titulo = None
+        if len(blocos) > 1 and bloco["t"] == "tabela" and len(bloco["linhas"]) >= 6 and am:
+            titulo = "Comparar os dados por " + bloco["cab"][0].lower()
+        if bloco["t"] == "barras" and any(b["t"] == "cells" for b in blocos):
+            titulo = "Abrir comparação por indicador"
+        if titulo:
+            trecho = f'<details class="consulta"><summary>{titulo}</summary>{trecho}</details>'
+        partes.append(trecho)
+    corpo = "\n  ".join(partes)
     if tem_compradores:
         corpo += sintese_mercado_html(s)
     pausa = f'<div class="pausa r">{SINO}<b>Anotando</b><span>{s["pausa"]}</span></div>' if s.get("pausa") else ""
     foot = f'<div class="foot">{s["foot"]}</div>' if s.get("foot") else ""
     sid = f' id="{s["id"]}"' if s.get("id") else ""
-    return f'''<section{sid}><div class="noise"></div>
+    camada = f' class="tela-camada" data-camada="{s["tela_de_camada"]}"' if s.get("tela_de_camada") else ""
+    e_dai = f'<p class="e-dai r r3"><b>E daí?</b> {s["e_dai"]}</p>' if s.get("e_dai") else ""
+    return f'''<section{camada}{sid}><div class="noise"></div>
   <div class="eyebrow r">{s["eyebrow"]}</div>
   {h2}
   {corpo}
+  {e_dai}
   {fontes_html(s.get("fontes"))}
   {pausa}
   {glossario_html(s.get("glossario"))}
@@ -527,12 +544,18 @@ def gerar_html(C, out=None):
   <div class="scrollcue r r6">role para começar ↓</div>
 </section>
 ''']
-    # "so_docx": true: tela de detalhe que fica só no DOCX, para a apresentação ao vivo caber em ~12 telas
-    partes += [tela_html(s) for s in C["telas"] if not s.get("so_docx")]
+    # O HTML apresenta o esqueleto e as telas de camada; so_docx fica no documento.
+    for n, s in enumerate(C["telas"], 1):
+        if not s.get("so_docx"):
+            tela = tela_html(s)
+            if C.get("figuras"):
+                tela = tela.replace('<section', f'<section data-tela-ee="tela-{n:02}"', 1)
+            partes.append(tela)
     partes.append("</div>")
     corpo = "\n".join(partes)
     assert TRAVESSAO not in corpo, "travessão encontrado no conteúdo"
     html = head + "\n" + corpo + "\n" + script
+    html = aplicar_visual(html, C.get('figuras'))
     if out is None:
         return html
     exigir_fora_do_pacote(out).write_text(html, encoding="utf-8")
@@ -543,7 +566,7 @@ def gerar_html(C, out=None):
 
 def limpa(s):
     s = s.replace("<br>", " ")
-    return re.sub(r"<(?!/?b>)[^>]+>", "", s)
+    return unescape(re.sub(r"<(?!/?b>)[^>]+>", "", s))
 
 
 def hyperlink(p, texto, url, size=9):
@@ -572,7 +595,7 @@ def fontes_docx(d, fs):
         if rot:
             run(p, limpa(rot) + ": ", 9, True, GRAY)
         if url:
-            hyperlink(p, re.sub(r"<[^>]+>", "", txt), url)
+            hyperlink(p, unescape(re.sub(r"<[^>]+>", "", txt)), url)
         else:
             run(p, limpa(txt), 9, False, GRAY)
 
@@ -627,6 +650,16 @@ def bloco_docx(d, b):
         table(d, ["Horizonte", "Dor", "O que fazer", "Dono"], linhas, [3.2, 4, 6.6, 2.8])
 
 
+def corpo_docx(d, tela):
+    for b in blocos_da_tela(tela):
+        bloco_docx(d, b)
+    if tela.get("e_dai"):
+        p = para(d, after=4)
+        run(p, "E daí? ", 10, True, BRONZE)
+        run(p, limpa(tela["e_dai"]), 10)
+    fontes_docx(d, tela.get("fontes"))
+
+
 def gerar_docx(C, out, cons):
     validar_conteudo(C)
     destino = exigir_fora_do_pacote(out)
@@ -642,16 +675,22 @@ def gerar_docx(C, out, cons):
     aberturas = [s for s in C["telas"] if s.get("abertura_docx")]
     for s in aberturas:
         h1(d, limpa(s["eyebrow"]) + (f": {limpa(s['h2'])}" if s.get("h2") else ""))
-        for b in blocos_da_tela(s):
-            bloco_docx(d, b)
-        fontes_docx(d, s.get("fontes"))
+        corpo_docx(d, s)
     h1(d, "Ponte entre encontros")
     for lbl, xs in C["ponte"]["colunas"]:
         label(d, lbl); bullets(d, [limpa(x) for x in xs])
     if C["ponte"].get("pausa"):
         callout(d, "Anotando", limpa(C["ponte"]["pausa"]))
     detalhe_aberto = False
-    for s in C["telas"]:
+    figuras = {}
+    destinos = {f'tela-{n:02}' for n, tela in enumerate(C["telas"], 1) if not tela.get("so_docx")}
+    for item in C.get("figuras", []):
+        dados, fonte = dados_figura(item)
+        tela = item.get("tela")
+        if not isinstance(tela, str) or tela not in destinos or tela in figuras:
+            raise ValueError(f"Tela indisponível ou repetida para figura: {tela}")
+        figuras[tela] = (dados, fonte, item.get("ressalva"))
+    for n, s in enumerate(C["telas"], 1):
         if s.get("abertura_docx"):
             continue
         if s.get("so_docx") and not detalhe_aberto:
@@ -663,9 +702,13 @@ def gerar_docx(C, out, cons):
             am = s["amarra"]
             for rot, txt in (("Pilar do escopo", am["pilar"]), ("Dor que trata", am["dor"]), (f"Para {am.get('cliente', 'o cliente')}", am["cliente_texto"])):
                 p = para(d, after=1); run(p, rot.upper() + ": ", 8.5, True, BRONZE); run(p, limpa(txt), 9.5, False, GRAY, italic=True)
-        for b in blocos_da_tela(s):
-            bloco_docx(d, b)
-        fontes_docx(d, s.get("fontes"))
+        corpo_docx(d, s)
+        if figura := figuras.get(f'tela-{n:02}'):
+            dados, fonte, ressalva = figura
+            bullets(d, ee_v4.resumo(dados))
+            if ressalva:
+                para(d, ressalva)
+            para(d, fonte)
         if s.get("pausa"):
             callout(d, "Anotando", limpa(s["pausa"]))
         for t, df in s.get("glossario", []) or []:
@@ -701,11 +744,10 @@ def main():
         C = aplicar_consultor(C, cons)
         html = gerar_html(C)
         saida.mkdir(parents=True, exist_ok=True)
-        slug = C["slug"]
-        caminho_html = saida / f"pesquisa-mercado-{slug}.html"
+        caminho_html = saida / nome_da_entrega(C["cliente"], 2)
         caminho_html.write_text(html, encoding="utf-8")
         print(caminho_html)
-        print(gerar_docx(C, str(saida / f"pesquisa-mercado-{slug}.docx"), cons))
+        print(gerar_docx(C, str(caminho_html.with_suffix(".docx")), cons))
         return 0
     except (ValueError, OSError) as e:
         print(f"ERRO: {e}", file=sys.stderr)

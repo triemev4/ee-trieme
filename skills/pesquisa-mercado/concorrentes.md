@@ -1,27 +1,29 @@
 # Identificação e consulta de concorrentes
 
-Use na pesquisa S2 e na consulta de anúncios S3. Registre em `_fonte/concorrentes.md`, referenciando os dados existentes em vez de copiar valores divergentes.
+Use na pesquisa S2 e na consulta de anúncios S3. Registre em `_fonte/concorrentes.md`, referenciando os dados existentes.
 
-Separe três perguntas: **identidade** (qual empresa é, com fonte), **pertinência** (vende ao mesmo comprador e resolve o mesmo trabalho ou trabalho vizinho?) e **página** (a página pertence à empresa identificada?). Nome parecido ou página com nome igual não comprova as demais.
+Separe **identidade** da empresa, **pertinência** para o comprador e **confirmação** da página. Confirme cada uma com fonte. Nome parecido, empresa homônima ou página com nome igual exigem conferência do produto, comprador e região.
 
-Cada candidato pode consumir até três buscas, encerradas assim que sua identidade estiver suficientemente documentada. Todas consomem o teto global de dez buscas por etapa. WebFetch tem teto de seis aberturas por etapa. Downloads do coletor são registrados separadamente; outro mecanismo não pode contornar o orçamento de busca. Se o orçamento acabar, registre a pendência e o que já foi tentado.
+## Pesquisa da Semana 2
 
-Registro por candidato: nome como ouvido; origem (reunião/minuto ou descoberta com URL); empresa identificada e fonte; pertinência e evidência; página e fonte de confirmação; pergunta concreta que a consulta responde; decisão de inclusão ou pendência; consultas e contador global; WebFetch e downloads separados. Consulta de anúncios inclui data, país, status e demais filtros aplicados.
+Faça até seis buscas para descoberta e substitutos, mais três por candidato, até seis candidatos. Cada candidato tem uma abertura por WebFetch e até quatro URLs baixadas pelo coletor. Registre os contadores separadamente e pare no teto. Descubra também empresas que vendem ao mesmo comprador e ficaram fora da lista inicial. Conte o universo do recorte em cadastro oficial do setor ou na base da atividade.
 
-Na Semana 2, um concorrente descoberto na pesquisa pode entrar com identidade e pertinência comprovadas. Na Biblioteca de Anúncios, consulte até quatro concorrentes por etapa, somente os nomeados pelo cliente e identificados, com a página confirmada. A exceção para descobertos na pesquisa permanece desativada até aceite explícito do curador. Não abra a Biblioteca para descobrir a identidade. Ausência de anúncios com certos filtros e data não prova ausência geral de publicidade.
+Por candidato, tente as fontes pertinentes dentro do orçamento:
 
-Na tela 04 da S2, reúna a matriz de oferta (público-alvo, diferencial, atendimento, preço/unidade, canal e como anunciam), com fonte e data, e a leitura de posicionamento sustentada. Só há colunas para atores efetivamente identificados; sem confirmado, registre o limite e os sinais a coletar, onde e quem verifica. O detalhe dos concorrentes fica no DOCX.
+- Site oficial e página de preços ou produtos, com oferta, canal e argumento.
+- Ficha no Google, com nota, quantidade de avaliações e temas das recentes.
+- Site de reclamação, com nota, quantidade de reclamações e percentual respondido.
+- Instagram ou Facebook, com seguidores, oferta e preço. Confira anúncios pela regra abaixo.
+- Marketplace ou aplicativo, cadastro oficial do setor e imprensa local.
 
-Substituto é condicional: quem resolve hoje o mesmo trabalho para o comprador, com origem documentada. Quando existe, cartão e coluna usam o nome decidido em `ideia-central.md`; quando não identificado, não criar ator ou atribuir características. A conferência dá aviso de revisão, sem bloquear a geração. Comprador, parceiro de outra camada e concorrente não são intercambiáveis.
+Registre unidades, funcionários, faturamento ou capacidade para medir porte. Para participação, busque o valor direto. Na falta dele, separe porte e total do mercado como parcelas da escada. O guia calcula a parcela igual dividindo um pelo número de concorrentes no recorte. Preço, oferta, nota e presença digital ficam em lacuna com as tentativas registradas quando as fontes públicas não respondem.
 
-Casos de aplicação:
+Pesquise substitutos perguntando quem faria o trabalho amanhã se o cliente não existisse. Para cada alternativa descreva oferta, fornecedor e custo, com fonte. Inclua o custo de seguir como está quando houver medida. Cartão e coluna entram quando o substituto está documentado, com o nome decidido em `ideia-central.md`.
 
-| Situação | Decisão e registro |
-|---|---|
-| Nome incerto | Tentar confirmar por fonte e produto dentro dos limites; sem confirmação, registrar grafia pendente e perguntar o site ao cliente |
-| Homônima | Comparar comprador, produto e região; fonte da outra empresa não confirma o candidato |
-| Descoberto na pesquisa | Pode compor S2 com fonte e pertinência; permanece fora da Biblioteca pela regra vigente |
-| Empresa identificada, página ausente | Usar apenas os fatos documentados; consulta de anúncios fica pendente |
-| Orçamento esgotado | Encerrar a busca, registrar consultas/contadores e lacuna; não trocar de ferramenta para continuar |
+Na tela 04, siga as linhas da matriz de oferta definidas no [esqueleto da Semana 2](../estruturacao-estrategica/esqueleto/semana-2-pesquisa-mercado.md). Sustente a comparação com fonte e data. Cada empresa de verdade que atua na categoria, com nome e fonte, pode virar coluna: até quatro colunas de concorrente no deck, do mais parecido com o cliente para o menos. O mais parecido (mesma praça, mesmo porte ou mesmo canal) nunca fica só no detalhe; os outros vão para o detalhe. A pertinência é a linha "Disputa o mesmo comprador?": `confirmado` com a fonte, ou `a confirmar` com o que falta. Nome sem prova de que a empresa existe fica fora. Célula sem dado diz "não achado". Registre o limite e os sinais a verificar, com responsável. Mantenha o detalhe no DOCX.
 
-**Pronto quando:** cada inclusão tem identidade, pertinência e fonte; cada consulta de anúncios também tem página confirmada, pergunta e filtros; as lacunas estão registradas sem completar por suposição.
+## Registro e anúncios
+
+Por candidato, registre nome como ouvido, reunião e minuto ou URL de descoberta, identidade, pertinência, página confirmada, evidências, pergunta, decisão, pendências e contadores. Para anúncios registre também data, país, status e filtros.
+
+A Biblioteca de Anúncios admite até quatro concorrentes por etapa. Use apenas os nomeados pelo cliente, identificados e com página confirmada. A exceção para descobertos exige aceite explícito do curador. Registre o resultado no recorte dos filtros e da data consultada. Na S3, consultas gerais a candidatos seguem até três buscas por candidato, dez por etapa e seis aberturas por WebFetch, com downloads do coletor à parte.

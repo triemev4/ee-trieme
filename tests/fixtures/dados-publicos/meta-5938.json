@@ -1,0 +1,36 @@
+{
+  "id": 5938,
+  "nome": "Produto interno bruto a preços correntes, impostos, líquidos de subsídios, sobre produtos a preços correntes e valor adicionado bruto a preços correntes total e por atividade econômica, e respectivas participações - Referência 2010",
+  "URL": "https://sidra.ibge.gov.br/tabela/5938",
+  "pesquisa": "Produto Interno Bruto dos Municípios",
+  "assunto": "Contas Nacionais e Regionais",
+  "periodicidade": {
+    "frequencia": "anual",
+    "inicio": 2002,
+    "fim": 2023
+  },
+  "nivelTerritorial": {
+    "Administrativo": [
+      "N1",
+      "N2",
+      "N8",
+      "N9",
+      "N6",
+      "N3"
+    ],
+    "Especial": [],
+    "IBGE": []
+  },
+  "variaveis": [
+    {
+      "id": 37,
+      "nome": "Produto Interno Bruto a preços correntes",
+      "unidade": "Mil Reais",
+      "sumarizacao": [
+        "periodo",
+        "nivelTerritorial"
+      ]
+    }
+  ],
+  "classificacoes": []
+}

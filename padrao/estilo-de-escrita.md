@@ -19,10 +19,11 @@ Todo conteúdo sobre o cliente sai dos insumos (`0. Inputs e Transcrições/`: h
    - Repetir a fonte: se ela diz "iniciativa da prefeitura", a tela diz "iniciativa da prefeitura".
    - Escrever o alcance real da leitura: "nos contratos que lemos (A, B e C)".
    - **Fato, cenário e proposta:** dado factual ausente continua ausente. Cenário pode usar premissa proposta pela consultoria: marque autor, unidade, data, justificativa e teste que a confirma ou refuta. Separe relato, cenário e proposta de execução; nenhum equivale a fato comprovado ou aceite. Inferência decisiva mostra evidência, premissa e condição de revisão. Conta passa pelo `calcular.py`; premissa proposta usa `origem: "premissa: consultoria (proposta), dd/mm/aaaa"`. O número conserva esse estado na ficha e na tela.
-3. **Número só com origem.** Número fora dos insumos e de fonte confiável recebe o rótulo "estimativa V4", com o método na tela, ou vira pendência. Conta nenhuma sai de cabeça: o resultado vem de `scripts/calcular.py`, já gravado em Números-fonte com a fórmula e a origem de cada parcela, e o texto copia esse valor, no formato que o script devolveu.
-4. **Mercado:** universo e preço têm origem; contagem explicita recorte, capacidade e período. Premissa proposta exige fundamento e teste pela regra acima. Sem fundamento para delimitar a conta, mantenha a lacuna uma vez na tela; detalhe e verificação no DOCX. Rótulo sozinho não sustenta estimativa.
+3. **Número só com origem.** Número fora dos insumos e de fonte confiável recebe o rótulo "estimativa V4", com o método na tela, ou vira pendência. Conta nenhuma sai de cabeça: o resultado vem de `scripts/calcular.py`, já gravado em Números-fonte com a fórmula e a origem de cada parcela, e o texto copia esse valor, no formato que o script devolveu. Para a Pesquisa de Mercado, use a escada do passo 6.
+4. **Mercado:** universo e preço têm origem; contagem explicita recorte, capacidade e período. Premissa proposta exige fundamento e teste pela regra acima. Na Pesquisa de Mercado, aplique a escada antes de declarar lacuna. Mostre a lacuna uma vez na tela e registre as tentativas e a verificação no DOCX. Rótulo sozinho não sustenta estimativa.
 5. **Todo número diz de quem é e a unidade.** Ruim: "R$ 40 contra R$ 25 a 35". Bom: "a [Cliente] cobra R$ 40 por consulta; as clínicas do bairro cobram de R$ 25 a 35 por consulta particular". O mesmo vale para "a diferença", "o escopo" e "o preço".
 6. **Dado de mercado** (tamanho de setor, concorrência, tendência) vem de pesquisa externa com fonte e ano. A regra vale para fatos do cliente; o mercado se pesquisa.
+   Ordem: base pública oficial; associação ou órgão do setor; consultoria reconhecida ou imprensa econômica com dado nacional; estimativa V4 com a conta à vista. Fonte recusada: blog sem autor, resumo de busca, resposta de IA, página que não abre, página que repete o número de outra sem dizer de onde tirou. Página que cita outra: a fonte é a original; abra e confira.
 7. **Validar o modelo do cliente nos insumos antes de escrever:** quem compra, como compra, unidade de venda, canal, regulação, estágio. As referências visuais neutras orientam o layout; o negócio vem dos insumos.
 8. **Nível de mercado:** um por vez (base B11).
 9. **Sem prova, marcar.** Quando falta o dado que sustentaria a frase, o rascunho leva `[falta prova: o que falta]` no lugar da afirmação. O marcador nunca chega ao cliente: antes de entregar, vira pergunta, pendência ou sai.
@@ -35,6 +36,7 @@ Todo conteúdo sobre o cliente sai dos insumos (`0. Inputs e Transcrições/`: h
 - Pessoa do cliente aparece pelo cargo ("o Diretor Comercial"), inclusive nos nós de fluxo. Única exceção: o dono de ação do Mapa de Ações, que é o cargo com o nome entre parênteses ("Vendas (Lia)"). Fora isso, nome só na nota de preparo e em executivos de terceiros quando o dado é público e relevante.
 - O sujeito da mudança é a empresa ("a [Cliente] precisa..."). A pessoa é sujeito só quando a frase trata do que ela decide, aprova ou diz.
 - Termo técnico ou sigla leva tradução simples na tela (`.explicador`), e a sigla é aberta na primeira ocorrência de cada tela. Termo que o mercado usa em inglês fica em inglês ("fulfillment"). No texto voltado à operação, a palavra do time do cliente ocupa o lugar do nome do método (SPIN, BANT).
+  Instituição ou fonte que o cliente pode não conhecer: "a <nome>, <o que é>" na primeira vez.
 - Título e tela "a validar": base B6. Use rótulos de estado para deixar visível uma incerteza que afeta a conclusão; o título orienta a leitura e não precisa fechar uma tese em forma fixa.
 - Dado repetido em formatos diferentes (título, diagrama, recap) reforça. A mesma frase em blocos vizinhos sai ou ganha informação nova. Diagrama que já comunica dispensa o parágrafo que repete o conceito.
 - A tela ao vivo fica enxuta; o detalhe vai para o DOCX e para os entregáveis.
@@ -58,6 +60,7 @@ Direto e seco, de quem entende do negócio do cliente, como conversa entre duas 
 ## Números e formatação
 
 - Vírgula decimal e ponto de milhar: `R$ 1.500,00`. Percentual sem espaço antes do `%`.
+- Contagem de coisas inteiras não leva casa decimal: "12 distribuidores", não "12,0 distribuidores". Na conta, use `casas: 0` para contagem.
 - Faixa com "a" (`R$ 30 a 50 mil`, `6 a 12 meses`); aproximação com uma forma só ("cerca de" ou "~").
 - Estatística de mercado traz fonte e ano entre parênteses.
 - Nos documentos, cabeçalhos numerados em hierarquia (2, 2.1, 2.1.1) e tabelas comparativas em markdown.

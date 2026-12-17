@@ -31,10 +31,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, time as hora_t
 from pathlib import Path
 
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
+for fluxo in (sys.stdout, sys.stderr):
+    try:
+        fluxo.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 PASTA_SAIDA = "_texto"
 TIPOS = {".pdf": "PDF", ".docx": "DOCX", ".txt": "TXT", ".md": "MD",

@@ -9,8 +9,8 @@ linha por sessão e cliente. Clientes sem linhas de uso entram só no aviso fina
 
 Regras de leitura:
   - "Total" de tokens = entrada + saída + cache lido + cache criado.
-  - Sessão que mexeu em dois clientes aparece nos dois (cada registro guarda a sessão inteira); o total geral conta a
-    sessão uma vez, pelo id curto.
+  - Sessão que mexeu em dois clientes aparece nos dois (cada registro guarda a sessão inteira); o relatório conta a sessão
+    uma vez pelo id curto e agrupa as janelas compartilhadas.
   - "Média por etapa" = total da etapa dividido pelo número de clientes que passaram por ela.
 """
 import sys
@@ -118,13 +118,17 @@ def relatorio_md(linhas, sem_uso):
                f"{horas(soma(list(unicas.values()), 'Ativa (min)'))} h ativas. Sessão que mexeu em dois clientes conta uma vez aqui.")
     # por etapa
     por_etapa = collections.defaultdict(list)
+    etapas_sessao = collections.defaultdict(set)
     for r in linhas:
-        por_etapa[r["Etapa"]].append(r)
+        etapas_sessao[r["Sessão"]].add((r["Etapa"],r["Cliente"]))
+    for sid,r in unicas.items():
+        mista = len(etapas_sessao[sid]) > 1 or "também" in r.get("Observação","").lower()
+        por_etapa["Mista" if mista else r["Etapa"]].append(r)
     out += ["", "## Por etapa", ""]
     rows = []
     for e in sorted(por_etapa, key=ordem_etapa):
         ls = por_etapa[e]
-        cl = len({r["Cliente"] for r in ls})
+        cl = len({c for r in ls for _,c in etapas_sessao[r["Sessão"]]})
         rows.append([e, cl, len(ls), n(soma(ls, "Total")), n(soma(ls, "Saída")), horas(soma(ls, "Duração (min)")),
                      horas(soma(ls, "Ativa (min)")), n(soma(ls, "Total") / cl), horas(soma(ls, "Ativa (min)") / cl),
                      modelo_principal(ls)])
@@ -132,9 +136,13 @@ def relatorio_md(linhas, sem_uso):
                        "Média por cliente (tokens)", "Média por cliente (h ativas)", "Modelo"], rows))
     # por cliente
     por_cliente = collections.defaultdict(list)
-    for r in linhas:
-        por_cliente[r["Cliente"]].append(r)
-    out += ["", "## Por cliente", ""]
+    for sid, r in unicas.items():
+        participantes = {c for _,c in etapas_sessao[sid]}
+        grupo = r["Cliente"] if len(participantes) == 1 else "Mista · " + " + ".join(sorted(participantes))
+        mista = len(etapas_sessao[sid]) > 1 or "também" in r.get("Observação","").lower()
+        por_cliente[grupo].append(dict(r, Etapa="Mista") if mista else r)
+    clientes = sorted(por_cliente)
+    out += ["", "## Por cliente", "", "Sessões compartilhadas aparecem uma vez no grupo dos participantes.", ""]
     rows = []
     for c in clientes:
         ls = por_cliente[c]
@@ -168,7 +176,7 @@ def relatorio_md(linhas, sem_uso):
     notas = []
     if compartilhadas:
         notas.append(f"{len({r['Sessão'] for r in compartilhadas})} sessão(ões) mexeram em mais de um cliente: "
-                     "cada registro guarda a sessão inteira, então a soma por cliente passa do total geral.")
+                     "os registros individuais preservam a sessão e o relatório a conta uma vez.")
     if sem_uso:
         notas.append("Clientes sem linha de uso: " + ", ".join(sem_uso) + ".")
     if notas:
@@ -186,22 +194,106 @@ def gravar_csv(linhas, destino):
             w.writerow([f"{r[c]:.1f}".replace(".", ",") if c in ("Duração (min)", "Ativa (min)") else r[c] for c in cols])
 
 
+def resumir_revisoes(eventos):
+    """Não atribui totais de uma sessão inteira a duas fases simultâneas."""
+    unicos = {}
+    for e in eventos:
+        chave = tuple(e.get(k) for k in ("cliente", "sessao", "etapa", "revisao", "fase", "ciclo"))
+        inicio, fim = M._hora(e.get("inicio")), M._hora(e.get("fim"))
+        if not all(chave[1:5]) or not inicio or not fim or not inicio.tzinfo or not fim.tzinfo or fim < inicio:
+            raise ValueError("Evento exige sessão, etapa, revisão, fase e intervalo ISO com fuso.")
+        unicos[chave] = (e, inicio, fim)
+    por_sessao = collections.defaultdict(list)
+    for k, (_, inicio, fim) in unicos.items():
+        por_sessao[k[1]].append((k,inicio,fim))
+    saida = []
+    for k, (e, inicio, fim) in unicos.items():
+        mista = inicio < fim and any(outro != k and a < b and inicio < b and fim > a
+                                    for outro, a, b in por_sessao[k[1]])
+        espera = e["fase"] == "espera"
+        tempo = (fim - inicio).total_seconds()
+        item = dict(e, mista=mista, ativo_s=None if mista else (0 if espera else tempo),
+                    espera_s=None if mista else (tempo if espera else 0))
+        for campo in ("chamadas","entrada","saida","cache_lido","cache_criado"):
+            item[campo] = None if mista else e.get(campo)
+        saida.append(item)
+    return saida
+
+
+def quadro_revisoes(eventos):
+    linhas = []
+    for e in resumir_revisoes(eventos):
+        campos = ["cliente","ciclo","etapa","revisao","fase","motivo","modelo","ativo_s","espera_s",
+                  "chamadas","entrada","saida","cache_lido","cache_criado"]
+        linha = [str(e[k]).replace("|","/") if e.get(k) is not None else "n/d" for k in campos]
+        linhas.append(linha + ["mista" if e["mista"] else "isolada"])
+    if not linhas:
+        return ""
+    return "\n\n## Revisões observadas\n\n" + tabela(
+        ["Cliente","Ciclo","Etapa","Revisão","Fase","Motivo","Modelo","Ativa (s)","Espera (s)",
+         "Chamadas","Entrada","Saída","Cache lido","Cache criado","Janela"], linhas)
+
+
+def quadro_ciclos(eventos):
+    grupos = collections.defaultdict(list)
+    for e in resumir_revisoes(eventos):
+        if e.get('ciclo'):
+            grupos[e['cliente'], e['ciclo']].append(e)
+    linhas = []
+    for (cliente, ciclo), grupo in sorted(grupos.items()):
+        inicio = min(M._hora(e['inicio']) for e in grupo)
+        primeira = min((M._hora(e['fim']) for e in grupo if e['fase'] == 'primeira'), default=None)
+        aceite = min((M._hora(e['fim']) for e in grupo if e['fase'] == 'aceite'), default=None)
+        if primeira and aceite and primeira > aceite:
+            primeira = None
+        trabalho = [e for e in grupo if e['fase'] not in {'primeira', 'aceite'}
+                    and (aceite is None or M._hora(e['inicio']) < aceite)]
+        ativas = [e for e in trabalho if e['fase'] != 'espera']
+
+        def total(ls, chave):
+            valores = [e.get(chave) for e in ls]
+            if any(v is None for v in valores) or (aceite and any(M._hora(e['fim']) > aceite for e in ls)):
+                return 'n/d'
+            return n(sum(valores))
+
+        def duracao(fim):
+            return n((fim - inicio).total_seconds()) if fim else 'n/d'
+
+        janelas = sorted((M._hora(e['inicio']), M._hora(e['fim'])) for e in trabalho)
+        sobreposicao = any(a < fim_anterior for (_, fim_anterior), (a, _) in zip(janelas, janelas[1:]))
+        tempos = ['n/d', 'n/d'] if sobreposicao else [total(trabalho, c) for c in ('ativo_s', 'espera_s')]
+        saida = [total(ativas, c) for c in ('chamadas', 'entrada', 'saida', 'cache_lido', 'cache_criado')]
+        linhas.append([cliente, ciclo, 'aceite' if aceite else 'pendente', duracao(primeira), duracao(aceite),
+                       *tempos, *saida])
+    if not linhas:
+        return ''
+    return '\n\n## Trajetória até o aceite\n\n' + tabela(
+        ['Cliente', 'Ciclo', 'Estado', 'Até a primeira (s)', 'Até o aceite (s)', 'Ativa (s)', 'Espera (s)',
+         'Chamadas', 'Entrada', 'Saída', 'Cache lido', 'Cache criado'], linhas)
+
+
 def main():
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description="Relatório de uso da EE por etapa e por cliente.")
     ap.add_argument("raiz", help="pasta EE (a que tem Clientes/)")
     ap.add_argument("--md", help="grava o Markdown neste arquivo (padrão: tela)")
     ap.add_argument("--csv", help="grava o CSV (uma linha por sessão e cliente) neste arquivo")
     a = ap.parse_args()
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
     raiz = Path(a.raiz)
     if not (raiz / "Clientes").is_dir():
         print(f"ERRO {raiz} não tem a pasta Clientes/")
         return 1
     linhas, sem_uso = carregar(raiz)
     md = relatorio_md(linhas, sem_uso)
+    try:
+        eventos = list(M.eventos_revisao(raiz))
+        md += quadro_revisoes(eventos) + quadro_ciclos(eventos)
+    except (ValueError, TypeError, OSError) as e:
+        print(f"Revisões sem medição confiável: {e}", file=sys.stderr)
     if a.md:
         Path(a.md).write_text(md + "\n", encoding="utf-8")
         print(f"Markdown em {a.md}")

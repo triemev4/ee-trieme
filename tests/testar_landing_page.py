@@ -1,4 +1,4 @@
-"""Validação pública do registro e inspeção da LP com dados fictícios."""
+"""Validação pública do registro e inspeção da página existente (conferência Pocket) com dados fictícios."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -54,10 +54,9 @@ class RegistroLP(unittest.TestCase):
         self.assertEqual(bool(json.loads(resultado.stdout)["erros"]), bool(esperado))
 
     def test_conferencia_exige_pagina_e_diferencia_origem_da_observacao(self):
-        for modalidade, origem in (("pocket", "inspecao_tecnica"), ("normal", "teste_com_comprador")):
-            with self.subTest(modalidade=modalidade):
-                registro = {**CONFERENCIA, "modalidade_ee": modalidade,
-                            "observacao": {**CONFERENCIA["observacao"], "origem": origem}}
+        for origem in ("inspecao_tecnica", "teste_com_comprador"):
+            with self.subTest(origem=origem):
+                registro = {**CONFERENCIA, "observacao": {**CONFERENCIA["observacao"], "origem": origem}}
                 self.confirmar_status(registro, 0)
                 self.confirmar_status({**registro, "pagina": {"revisao": "v1"}}, 1)
                 self.confirmar_status({**registro, "pagina": {"url": "arquivo-sem-link"}}, 1)
@@ -77,16 +76,13 @@ class RegistroLP(unittest.TestCase):
         (self.pasta / "390-dobra.png").write_bytes(b"captura ficticia")
         self.confirmar_status(dados, 0)
 
-    def test_briefing_e_producao_exigem_a_peca_e_a_referencia_contratual(self):
-        for modalidade, tipo in (("pocket", "briefing"), ("normal", "producao")):
-            with self.subTest(modalidade=modalidade, tipo=tipo):
-                dado = {"versao": 1, "modalidade_ee": modalidade, "tipo": tipo, "status": "concluida",
-                        "arquivo": f"{tipo}.html"}
-                self.confirmar_status(dado, 1)
-                dado["contrato"] = f"Matriz: {tipo}"
-                self.confirmar_status(dado, 1)
-                (self.pasta / dado["arquivo"]).write_text("<p>Peça fictícia</p>", encoding="utf-8")
-                self.confirmar_status(dado, 0)
+    def test_registro_aceita_so_a_conferencia_da_pocket(self):
+        """Landing page é do time criativo: briefing, produção e registro da Normal não passam."""
+        (self.pasta / "peca.html").write_text("<p>Peça fictícia</p>", encoding="utf-8")
+        for mudanca in ({"tipo": "briefing"}, {"tipo": "producao"}, {"modalidade_ee": "normal"},
+                        {"arquivo": "peca.html"}):
+            with self.subTest(**mudanca):
+                self.confirmar_status({**CONFERENCIA, **mudanca}, 1)
 
 
 class NavegadorLP(unittest.TestCase):
@@ -177,34 +173,6 @@ class NavegadorLP(unittest.TestCase):
         self.assertEqual(dado["status"], "pendente")
         self.assertIn("403", dado["limitacao"])
         self.assertNotIn("cta", dado)
-
-    def test_formulario_local_valida_e_exibe_confirmacao_sem_enviar_dados(self):
-        html, copy = self.pasta / "oferta.html", self.pasta / "copy.json"
-        html.write_text(f"""<!doctype html><html lang="pt"><body>
-<a href="#contato">Orcamento</a>
-<form id="contato"><label for="email">E-mail</label><input id="email" type="email" required>
-<button>Enviar</button></form><p id="ok" hidden>Confirmacao demonstrativa</p>
-<script>
-const url = "{self.base}/transacao";
-document.querySelector('input').addEventListener('input', e =>
-    fetch(url, {{method: 'POST', body: e.target.value}}).catch(() => {{}}));
-document.querySelector('form').addEventListener('submit', e => {{
-    e.preventDefault();
-    document.querySelector('#ok').hidden = false;
-    fetch(url, {{method: 'POST', body: e.target.email.value}}).catch(() => {{}});
-}});
-</script></body></html>""", encoding="utf-8")
-        copy.write_text(json.dumps({"versao": 1, "cta": {"texto": "Orcamento", "destino": "#contato"},
-                                    "textos": [{"id": "confirma", "texto": "Confirmacao demonstrativa",
-                                                "estado": "interacao"}]}), encoding="utf-8")
-        dado = self.inspecionar(html, "--copy", copy, "--larguras", "390")
-        self.assertEqual(dado["origem"], "inspecao_tecnica")
-        form = dado["larguras"][0]["formulario"]
-        self.assertTrue(form["vazio"]["invalido"])
-        self.assertTrue(form["email_invalido_barrado"])
-        self.assertEqual(form["valido"]["interacao_visivel"], ["confirma"])
-        self.assertTrue((self.saida / form["capturas"]["confirmacao"]).is_file())
-        self.assertNotIn(("POST", "/transacao"), self.pedidos)
 
 
 if __name__ == "__main__":

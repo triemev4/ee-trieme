@@ -114,7 +114,8 @@ class DistribuicaoPublica(unittest.TestCase):
     def test_01_metadados_e_estrutura(self):
         plugin = ler_json(RAIZ / ".claude-plugin/plugin.json")
         self.assertEqual(plugin["name"], "ee-trieme")
-        self.assertEqual(plugin["version"], "1.5.0")
+        self.assertEqual(plugin["version"], "2.0.0")
+        self.assertTrue((RAIZ / plugin["icon"]).is_file())
         self.assertTrue(plugin["description"])
         self.assertTrue(plugin["author"]["name"])
         mercado = ler_json(RAIZ / ".claude-plugin/marketplace.json")
@@ -185,8 +186,8 @@ class DistribuicaoPublica(unittest.TestCase):
                 entrada = self.saida / modelo
                 entrada.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
                 self.comando(base / gerador, entrada, self.saida, "--consultor", "Exemplo Consultor", "--cargo", "Consultor", *opcoes)
-        self.conferir_html(self.saida / "kickoff-exemplo-ficticio.html")
-        self.conferir_docx(self.saida / "kickoff-exemplo-ficticio.docx")
+        self.conferir_html(self.saida / "V4TriemeeCo_ExemploFicticio_Kickoff.html")
+        self.conferir_docx(self.saida / "V4TriemeeCo_ExemploFicticio_Kickoff.docx")
         self.conferir_docx(self.saida / "registro-kickoff-exemplo-ficticio.docx")
 
     def test_05_pesquisa_modelo_completo(self):
@@ -197,8 +198,8 @@ class DistribuicaoPublica(unittest.TestCase):
         entrada.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
         self.comando(base / "gerar_pesquisa.py", entrada, "--validar")
         self.comando(base / "gerar_pesquisa.py", entrada, self.saida, "--consultor", "Exemplo Consultor", "--cargo", "Consultor")
-        self.conferir_html(self.saida / "pesquisa-mercado-exemplo-ficticio.html")
-        self.conferir_docx(self.saida / "pesquisa-mercado-exemplo-ficticio.docx")
+        self.conferir_html(self.saida / "V4TriemeeCo_ExemploFicticio_PesquisadeMercado.html")
+        self.conferir_docx(self.saida / "V4TriemeeCo_ExemploFicticio_PesquisadeMercado.docx")
 
     def test_06_moldes_semanas_3_a_5(self):
         for n in (3, 4, 5):

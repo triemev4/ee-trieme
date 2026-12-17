@@ -2,27 +2,30 @@
 
 Padrão único das 5 semanas: documento de scroll único, de tela cheia por seção, apresentado ao vivo. Navega por scroll ou pelas bolinhas laterais. Referência de layout e CSS: `referencias/layout/`. As Semanas 3 a 5 saem de `moldes/` (R14); nas demais, copie bloco a bloco. Texto, números, provas e decisões vêm das fontes do projeto em andamento. Componentes ainda não cobertos pelo sistema são criados dentro deste padrão.
 
-## Tokens (creme, dourado e tinta)
+## EE V4
 
-```css
---black:#F6F1E4  /* fundo de página */      --surface:#FFFFFF  /* fundo de card */
---surface-2:#EFE7D3  /* card aninhado */     --red:#A8791A  /* acento único, dourado */
---red-deep:#7A5710  /* bronze */              --red-glow:rgba(168,121,26,.35)
---white:#221D12  /* texto principal */       --gray:#726A57  --gray-dim:#A79C84  --line:#E3D9BE
---vinho:#6E1A2C; --vinho-deep:#4E1020; --vinho-glow:rgba(110,26,44,.28); --ouro-claro:#E2C27A;
-```
+A montagem aplica a pele de `padrao/assets/ee-v4/` aos geradores. Use o palco vermelho #E50914 na capa, folha branca, texto #1E2124, apoio #63636A, vinho #560303 nos destaques e IBM Plex Sans. Os moldes guardam as chaves do conteúdo. A camada visual final tem precedência. Preserve a marca própria nos materiais criativos contratados.
 
-- Os nomes das variáveis ficam como estão (`--black` é o fundo, `--white` é o texto, `--red` é o dourado): os componentes dependem deles. Aceita leve ajuste de matiz do dourado por cliente, com os demais tokens fixos.
-- Cor fixa em SVG (gradiente, rosca, ícone) usa os hex dourado, bronze e `#8B3A1A` (alerta legível sobre fundo claro).
-- A paleta vale para todo material interno. Entregável com a marca do cliente (landing page) usa a identidade dele, sem monograma.
+Para uma comparação que muda a decisão, use na raiz de textos.json (S3 a S5) ou conteudo.json (S2) um item de figuras, com valores já conferidos e origem legível. Use uma figura por tela. Em S2 conte a posição em telas desde 1, incluindo itens só do Word na contagem. Em S3 a S5 use a chave do molde. Escolha uma tela visível fora da capa e confira se a comparação cabe. A prova e a fonte são geradas junto com o gráfico e seguem para o Word. Se a figura ficar ilegível, preserve o dado em texto e remova a figura.
+
+    "figuras": [{"tela":"tela-03","tipo":"barras","dados":{"itens":[["Manhã",18],["Tarde",7]]},"fonte":"Agenda de horários, semana encerrada em 08/05"}]
+
+Também cabe "tipo":"funil" com "dados":{"etapas":[{"nome":"Contatos","v":30},{"nome":"Visitas","v":9}]}. Use 2 a 5 etapas da mesma população em ordem decrescente ou 2 a 10 barras não negativas. Não estime valores ausentes para desenhar.
+
+Para comparar os meses com uma meta, use `colunas`. Informe a unidade em `pre` ou `pos` e a meta na mesma unidade. Para acompanhar resultado observado e projeção, use `linha`, de dois a 36 períodos. Cada série precisa de um valor conhecido por período. O campo `corte` identifica o último período observado, contando do zero. As tabelas do gráfico e o Word identificam os períodos projetados. Registre a condição da projeção em `ressalva`, junto da fonte.
+
+    {"tela":"tela-03","tipo":"colunas","dados":{"itens":[["Abr",18],["Mai",21]],"meta":24,"metaRotulo":"Meta mensal"},"fonte":"Agenda de visitas, fechamento de maio"}
+    {"tela":"tela-04","tipo":"linha","dados":{"x":["Abr","Mai","Jun"],"series":[{"nome":"Receita","v":[1800,2100,2400]}],"corte":1,"pre":"R$ "},"ressalva":"Junho pressupõe a renovação dos contratos vigentes.","fonte":"Faturamento e calendário de renovações, fechamento de maio"}
+
+Nos moldes S3 a S5, o Word promove a abertura entregue no detalhe. Na ausência dessa seção, reúne até cinco conclusões já escritas nos blocos “Para o cliente”, com os títulos das telas e a orientação de leitura. Escreva a abertura no detalhe quando a ordem de decisão diferir da sequência do deck.
 
 **Hover vinho (todo card):** `.cell`, `.quad`, `.field-card`, `.segcard`, `.flowchain .fc`, `.gr`, `.ac`, `.fase-grid .fg`, `.frente`, `.diag-acao > div`, `.acao-card`, `.kpi-canvas`, `.auto-card`.
 - Fundo e borda `var(--vinho)` com `!important` (vence `.cell.warn` e `.fc.now`), `box-shadow:0 12px 28px var(--vinho-glow)`, `translateY(-3px)`.
-- Texto creme (`var(--black)`); rótulos (`.k`, `.lbl`, `.tag`, `.num`, `.letter`, `b`), marcadores `li::before` e `.badge` em `var(--ouro-claro)` (contraste de ~6,6:1; o dourado padrão sobre vinho tem ~3:1). `.chip` mantém texto escuro.
+- Texto branco (`var(--black)`); rótulos (`.k`, `.lbl`, `.tag`, `.num`, `.letter`, `b`), marcadores `li::before` e `.badge` em `var(--ouro-claro)` (contraste de ~6,6:1; o dourado padrão sobre vinho tem ~3:1). `.chip` mantém texto escuro.
 
 ## Tipografia
 
-Google Fonts por `<link>`: `--display` Space Grotesk (títulos), `--body` Inter (corpo), `--mono` JetBrains Mono (eyebrows, rótulos, dados, contador). Corpo em 14 a 16px.
+IBM Plex Sans para títulos, dados e corpo. Fallback local em Arial. Corpo em 14 a 16px.
 - `.h-xl` capa e seção-âncora, `clamp(34-40px, 5.4-7vw, 68-96px)`, peso 700. `.h-l` título de seção, `clamp(28-30px, 4-4.4vw, 46-58px)`, `max-width` 900 a 1100px. `.h-m` subtítulo, peso 600, `--gray`.
 - `.lede` parágrafo de abertura, `clamp(14-15px, 1.3-1.6vw, 17-19px)`, `--gray`, `line-height` 1.6 a 1.7, até 760px.
 - `.eyebrow` mono, caixa alta, 16px, `letter-spacing:.14em`, `--red`, numerado por seção (`00 ·`, `01 ·`), como sumário narrado. `.accent` destaca trecho em `--red`.
@@ -74,7 +77,7 @@ section{min-height:100vh;scroll-snap-align:start;padding:min(9vh,80px) min(8vw,9
 - `.field-card`: selo de 2 letras, rótulo, valor e descrição de campo confirmado pelo cliente; `.field-card.pending` (selo preenchido) para pendência real.
 - `.live-fill`: selo "Estamos ao vivo" (borda tracejada) em seção deixada em branco para preencher com o cliente, sem conteúdo pronto nem hipótese. Uso no Kickoff: esqueleto da Semana 1, telas 5 e 9.
 - `.explicador`: caixa de borda esquerda dourada, tag "O QUE É [TERMO]" e 1 ou 2 parágrafos simples. Termo já explicado antes leva uma nota de 1 linha com a remissão.
-- `.pausa`: sino dourado e uma pergunta curta para interagir. `.gancho`: spoiler da próxima etapa. Composição do fechamento: base B9.
+- `.pausa`: sino vermelho e uma pergunta curta para interagir. `.gancho`: spoiler da próxima etapa. Composição do fechamento: base B9.
 - `.flowchain`: cronograma sequencial com setas, itens `.fc` (`.fc.now` no atual). `.donut-wrap`: rosca SVG (`stroke-dasharray`, r=15.9155) com legenda, só com dado real.
 - `.lanes` (2 trilhas) e `.lanes.h3c` (3 trilhas H1, H2, H3): trilhas de plano, empilhadas em coluna única no celular. `.ac`: card de ação (título, ação, dono em `.chip`); `.ac.prio` é o "Comece aqui", um por plano. `.own`: linha do dono. `.orig`: "vem da Semana N". `.tipo.qw` (Quick win, preenchida) e `.tipo.es` (Estrutural, contorno) dentro de `.own`, com legenda `.tipo-leg`.
 - Semana 5: `.caminho` com etapas pertinentes, estado e origem; `table.gr-matriz` com oito dimensões (sete mais calendário do cliente); `.rtable.receita` com incremento, tempo, contribuição, sobreposição e `.selo` dado/estimativa/premissa; `table.riscos` e `table.premissas` com itens pertinentes; `.entreg-grid` preserva status. Mapa em `.lanes` com um `.ac.prio`. Fecho com tese proporcional, `ol.dias` de ações pertinentes e `.proxima-restricao`. Árvore, dilema e classificação TOC ficam no fundamento/detalhe quando ajudam, sem telas próprias obrigatórias.
@@ -92,7 +95,7 @@ Dentro de `.wf-compare`, `.wf-col` e `.cap` (rótulo "Atual" ou "Ideal", central
 
 ## Gráficos
 
-- TAM/SAM/SOM em 3 elipses SVG sobrepostas na horizontal, da maior (TAM, cinza) à menor (SOM, dourado pleno), com gradiente radial e rótulo de conceito (Mercado Total, Atendível, Alcançável), com o escopo do cliente na `.fonte-rodape`. O `viewBox` começa em x negativo o suficiente para não cortar a primeira elipse.
+- TAM/SAM/SOM em 3 elipses SVG sobrepostas na horizontal, da maior (TAM, cinza) à menor (SOM, vermelho pleno), com gradiente radial e rótulo de conceito (Mercado Total, Atendível, Alcançável), com o escopo do cliente na `.fonte-rodape`. O `viewBox` começa em x negativo o suficiente para não cortar a primeira elipse.
 - Visual por nome segue o esqueleto vigente: TAM/SAM/SOM (S2, tela 4), rosca da verba no Forecast (S3, tela 12), campanhas (S3, telas 6 e 7), atual × ideal site/Instagram (S3, telas 9 e 10), processo em raias (S4, tela 5), pirâmide do funil (S4, tela 9). Sem base para número, a visualização preserva estado/lacuna em vez de inventar percentual. Fora desses casos, use o componente pertinente.
 - Mapa mental híbrido (o draw flow): SVG só para as linhas, `div` posicionadas para os nós, conexão na borda das caixas e `min-height` nas folhas.
 - Os 5 nomes oficiais das semanas aparecem em `.flowchain` e `.bridge-track` exatamente como na base.

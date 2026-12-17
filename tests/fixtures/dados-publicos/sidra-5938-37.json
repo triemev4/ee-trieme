@@ -1,0 +1,27 @@
+[
+  {
+    "id": "37",
+    "variavel": "Produto Interno Bruto a preços correntes",
+    "unidade": "Mil Reais",
+    "resultados": [
+      {
+        "classificacoes": [],
+        "series": [
+          {
+            "localidade": {
+              "id": "4106902",
+              "nivel": {
+                "id": "N6",
+                "nome": "Município"
+              },
+              "nome": "Curitiba (PR)"
+            },
+            "serie": {
+              "2023": "120065276"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

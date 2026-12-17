@@ -31,10 +31,11 @@ from html.parser import HTMLParser
 from pathlib import Path
 from bs4 import BeautifulSoup
 
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
+for fluxo in (sys.stdout, sys.stderr):
+    try:
+        fluxo.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 TRAVESSAO = chr(0x2014)
 
@@ -140,7 +141,7 @@ def ler_esqueleto(semana):
     if not achados:
         return None
     telas, dentro, col = [], False, 1
-    for ln in io.open(achados[0], encoding="utf-8").read().splitlines():
+    for ln in achados[0].read_text(encoding="utf-8").splitlines():
         ln = ln.strip()
         if ln.startswith("## "):
             dentro = sem_acento(ln).startswith("## sequencia de telas")
@@ -167,8 +168,12 @@ def palavra_em_comum(a, b):
     return any(x == y or (len(x) >= 5 and len(y) >= 5 and x[:5] == y[:5]) for x in a for y in b)
 
 
-def e_continuacao(sec):
-    return "continuacao" in sem_acento(nome_da_tela(sec))
+def e_tela_de_camada(sec):
+    return pos_classe(sec.partition(">")[0], "tela-camada") is not None
+
+
+def e_continuacao(sec, semana=None):
+    return (semana == 2 and e_tela_de_camada(sec)) or "continuacao" in sem_acento(nome_da_tela(sec))
 
 
 def fora_de_ordem(secs, marcadores):
@@ -271,9 +276,10 @@ def conferir_sequencia(s, secs):
         if not capas or capas[0]+1 >= len(secs) or not sem_acento(nome_sem_numero(secs[capas[0]+1])).startswith(sem_acento(base)):
             erros.append(f"B4 · '{base}' precisa vir logo após a capa, com leitura qualitativa quando não há meta numérica")
     # eyebrows numerados: ordem crescente, sem repetir número (a tela que continua não conta)
+    logicas = [sec for sec in secs if not e_continuacao(sec, s)]
     nums = []
-    for sec in secs:
-        m = None if e_continuacao(sec) else re.match(r"(\d{2}) · ", nome_da_tela(sec))
+    for sec in logicas:
+        m = re.match(r"(\d{2}) · ", nome_da_tela(sec))
         if m:
             nums.append(int(m.group(1)))
     repetidos = sorted({n for n in nums if nums.count(n) > 1})
@@ -297,17 +303,16 @@ def conferir_sequencia(s, secs):
     if telas is None:
         avisos.append(f"B4 · esqueleto da Semana {s} não encontrado em {RAIZ_PACOTE / 'skills' / 'estruturacao-estrategica' / 'esqueleto'}: sequência não conferida")
         return erros, avisos
-    logicas = [x for x in secs if not e_continuacao(x)]
     n_opc = sum(1 for _, o in telas if o)
     if len(logicas) > len(telas):
         erros.append(f"B4 · {len(logicas)} telas lógicas (sem contar continuação) e o esqueleto da Semana {s} permite até {len(telas)}"
                      + (f", contando {n_opc} opcional(is)" if n_opc else "") + ": há tela a mais ou fundida fora do esqueleto")
     das_telas = [palavras_significativas(t) for t, _ in telas]
     fora_da_lista = []
-    for sec in secs:
+    for sec in logicas:
         nome = nome_da_tela(sec)
         m = re.match(r"\d{2} · (.*)", nome)
-        if m and not e_continuacao(sec):
+        if m:
             pal = palavras_significativas(m.group(1))
             if pal and not any(palavra_em_comum(pal, p) for p in das_telas):
                 fora_da_lista.append(nome)
@@ -404,7 +409,7 @@ def sem_acento(s):
 
 def ler_numeros_fonte(caminho):
     """Linhas da tabela de números-fonte da ficha: lista de dicts (chaves sem acento) ou None se não achar a tabela."""
-    linhas = io.open(caminho, encoding="utf-8").read().splitlines()
+    linhas = Path(caminho).read_text(encoding="utf-8-sig").splitlines()
     achou, saida, i = False, [], 0
     while i < len(linhas):
         ln = linhas[i].strip()
@@ -475,6 +480,27 @@ def aparece(valor, unidade, texto_deck, arredondado=False):
     return any(re.search(ini + re.escape(x) + fim, t) for x in variantes_numero(v, arredondado))
 
 
+def faixa_da_ficha(linha):
+    fonte = linha.get("fonte e data", "")
+    valor = r"(?:-?R\$\s*)?-?\d+(?:\.\d{3})*(?:,\d+)?(?:%| (?:milhões|bilhões|mil)\b)?"
+    faixa = re.search(rf" · faixa: de ({valor}) a ({valor})(?!\d|[.,]\d)", fonte, re.I)
+    return faixa.groups() if faixa else ()
+
+
+def usado_na_semana(linha, semana):
+    semanas = {int(n) for n in re.findall(r"\b(?:s|semana)\s*([1-5])\b", sem_acento(linha.get("usado em", "")))}
+    return not semanas or semana in semanas
+
+
+def aparece_com_faixa(linha, texto_deck):
+    unidade = linha.get("unidade", "")
+    central = aparece(linha.get("valor", ""), unidade, texto_deck)
+    faixa = faixa_da_ficha(linha)
+    if central or not faixa:
+        return central
+    return all(aparece(valor, unidade, texto_deck) for valor in faixa)
+
+
 def vazio_ou_modelo(v):
     v = v.strip()
     return (not v) or v.startswith("[") or v in ("-", "n/a") or v == TRAVESSAO
@@ -493,6 +519,37 @@ def outros_clientes_da_pasta(html_path, cliente):
                     nomes.append(re.sub(r"^\s*\d+\.\s*", "", sub.name).strip())
             return [n for n in nomes if len(n) >= 3 and sem_acento(n) != sem_acento(cliente)]
     return []
+
+
+# ---------- contagem sem casa decimal ----------
+
+# Número inteiro escrito com ",0" e seguido de palavra: "12,0 distribuidores". Contagem de coisas inteiras não leva casa decimal.
+CONTAGEM_COM_ZERO = re.compile(r"(?<![\d.,])((?:\d{1,3}(?:\.\d{3})+|\d+),0)(?!\d)[ \t ]*([^\W\d_]+|%)?")
+UNIDADES_DE_GRANDEZA = {"mil", "milhão", "milhões", "bilhão", "bilhões", "kg", "g", "t", "km", "m", "h", "s", "ms"}
+QUEBRAS_DE_BLOCO = re.compile(r"(?i)</?(?:td|th|tr|li|ul|ol|p|div|h[1-6]|br|table|section|article|header|footer|figure|"
+                              r"figcaption|blockquote|dt|dd|details|summary)\b[^>]*>")
+
+
+def avisos_de_contagem(secs):
+    """Um aviso por tela que escreve contagem com casa decimal ("12,0 distribuidores"). Fica de fora o número
+    depois de R$, o percentual e a palavra que é unidade de medida ou de grandeza (mil, milhões, kg, km, h...).
+    Blocos e células diferentes não se juntam: o "7,0" de uma célula não lê a palavra da vizinha."""
+    avisos = []
+    for sec in secs:
+        txt = unescape(re.sub(r"<[^>]+>", " ", QUEBRAS_DE_BLOCO.sub("\n", sec)))
+        achados = []
+        for m in CONTAGEM_COM_ZERO.finditer(txt):
+            palavra = m.group(2)
+            if not palavra or palavra == "%" or palavra.casefold() in UNIDADES_DE_GRANDEZA:
+                continue
+            if re.search(r"\$\s*$", txt[max(0, m.start() - 8):m.start()]):
+                continue
+            achados.append(f"{m.group(1)} {palavra}")
+        achados = list(dict.fromkeys(achados))
+        if achados:
+            avisos.append(f'contagem com casa decimal na tela "{nome_da_tela(sec)}": ' + "; ".join(f'"{x}"' for x in achados[:5])
+                          + (" e mais" if len(achados) > 5 else "") + '; escreva sem ",0" (casas: 0 nas contas)')
+    return avisos
 
 
 TEMPO_VISUAL = 25  # segundos para a conferência visual (o gatilho de gravação dá 30 s ao verificador)
@@ -614,6 +671,8 @@ def _main():
         resto = [c for c in codigos if c not in da_ficha]
         if resto:
             avisos.append("B5 · possível código interno na tela: " + ", ".join(resto) + "; o cliente não sabe o que é")
+
+    avisos += avisos_de_contagem(secs)
 
     evitados = termos_evitados_no_texto(txt)
     if evitados:
@@ -786,9 +845,10 @@ def _main():
             ruins = nomes_na_ordem(ponte_txt)
             if ruins:
                 erros.append("B10 · .bridge-track sem os 5 nomes oficiais na ordem (faltam ou fora de ordem: " + "; ".join(ruins) + ")")
-    # B3 · faixa de amarração em toda tela numerada de conteúdo (Semanas 2 a 5)
+    # B3 · faixa de amarração nas telas numeradas principais (Semanas 2 a 5)
     if s >= 2:
-        numeradas = [x for x in secs if re.search(r'class="eyebrow[^"]*">\d{2} · ', x)]
+        numeradas = [x for x in secs if re.search(r'class="eyebrow[^"]*">\d{2} · ', x)
+                     and not (s == 2 and e_tela_de_camada(x))]
         sem_amarra = [nome_da_tela(x) for x in numeradas if 'class="amarra' not in x]
         if sem_amarra:
             erros.append("B3 · telas sem a faixa de amarração (pilar · dor · para o cliente): " + "; ".join(sem_amarra))
@@ -827,6 +887,11 @@ def _main():
             if vazio_ou_modelo(valor):
                 continue
             sit, dec = sem_acento(x.get("situacao", "")), sem_acento(x.get("decisivo", ""))
+            if s == 2 and sit == "vigente" and usado_na_semana(x, s) and "estimativa v4" in sem_acento(x.get("fonte e data", "")):
+                for sec in secs:
+                    corpo = texto(sec)
+                    if aparece_com_faixa(x, corpo) and not re.search(r"\bestimativa\b", corpo, re.I):
+                        erros.append(f"estimativa sem rótulo na tela: {x.get('id', '?')} ({valor}) · {nome_da_tela(sec)}")
             if sit == "substituido":
                 r = aparece(valor, unid, txt, arredondado=True)
                 if r is None:
@@ -837,10 +902,9 @@ def _main():
                     sub_no_deck.append(ident)
             elif sit == "vigente" and dec == "sim":
                 # Número que a coluna "usado em" atribui só a outras semanas não é cobrado deste deck
-                semanas_uso = {int(n) for n in re.findall(r"\b(?:s|semana)\s*([1-5])\b", sem_acento(x.get("usado em", "")))}
-                if semanas_uso and s not in semanas_uso:
+                if not usado_na_semana(x, s):
                     continue
-                r = aparece(valor, unid, txt)
+                r = aparece_com_faixa(x, txt) if s == 2 else aparece(valor, unid, txt)
                 if r is None:
                     curtos.append(ident)
                 elif not r:

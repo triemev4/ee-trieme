@@ -1,10 +1,12 @@
 # Passagem da venda e abertura Pocket
 
-Na [passagem da venda](../../passagem-venda/SKILL.md), confira o que foi assinado, o que foi dito e a matriz. Se o cliente pediu produção de LP, identifique como a mudança de escopo foi resolvida e registre o instrumento antes de encaminhar ao guia da peça. Confirmada somente a conferência ou o briefing, a preparação segue a forma correspondente. Uma divergência volta ao closer com motivo, responsável e prazo.
+Na [passagem da venda](../../passagem-venda/SKILL.md), confira o que foi assinado, o que foi dito e a matriz. Na Pocket, a LP entra só como conferência da página que o cliente já tem ou fica fora do escopo. Se o cliente pediu uma página nova, registre que quem faz é o time criativo da agência, fora do plugin. Uma divergência volta ao closer com motivo, responsável e prazo.
 
 ## Registro do contrato
 
-O comando `contrato "<ficha>" "<entrada.json>"` recebe `modalidade_ee` do contrato, `fonte` com referência identificável ao contrato, `data` de conferência, `dono` da divergência e `prazo` de resolução em AAAA-MM-DD. Defina `lp` como `conferencia`, `briefing`, `producao` ou `fora-do-escopo`. `docx` é booleano e corresponde ao DOCX do resumo previsto na matriz. Em `itens`, informe os itens contratados com `item`, `responsavel`, `prazo` e, quando aplicáveis, `marco`, `etapa`, `peca` e `revisor`. Use `peca` com `resumo-html`, `resumo-docx` ou `lp` para vincular o comprovante de envio à peça aprovada. Preencha `resolucao` com o instrumento identificado se a produção de LP estiver contratada ou o escopo de um projeto em produção tiver sido revisado. Registre a data final, encontros e critério de aceite de cada peça na seção Contrato.
+O comando `contrato "<ficha>" "<entrada.json>"` recebe `modalidade_ee` do contrato, `fonte` com referência identificável ao contrato, `data` de conferência, `dono` da divergência e `prazo` de resolução em AAAA-MM-DD. Defina `lp` como `conferencia` ou `fora-do-escopo`; outra forma é recusada. `docx` é booleano e corresponde ao DOCX do resumo previsto na matriz. Em `itens`, informe os itens contratados com `item`, `responsavel`, `prazo` e, quando aplicáveis, `marco`, `etapa`, `peca` e `revisor`. Use `peca` com `resumo-html`, `resumo-docx` ou `lp` para vincular o comprovante de envio à peça aprovada. Preencha `resolucao` com o instrumento identificado se o escopo de um projeto já iniciado tiver sido revisado. Registre a data final, encontros e critério de aceite de cada peça na seção Contrato.
+
+Se o contrato especificar peças separadas, marque em cada item o campo "peca" com "mercado-marketing", "planejamento-ofertas" ou "fluxo-campanhas" para HTML. Para Word, use outro item com sufixo "-docx", como "mercado-marketing-docx". Registre cada prazo e responsável. Não deduza formatos pelo nome da reunião. Mantenha o resumo e os aceites por etapa.
 
 ## Abertura com o cliente
 

@@ -1,0 +1,563 @@
+{
+  "esquema_camadas": 1,
+  "estado": "provisória: lista inicial, a rever com os consultores",
+  "especialidades": [
+    {"id": "tamanho", "nome": "Tamanho de mercado", "lente": "Como economista: ordem de grandeza, base de rateio, consumo e produção, e quanto da meta cabe no mercado.", "itens": {"dinheiro": "*", "empresas": ["compradores_recorte", "compradores_comparacao"], "populacao": ["habitantes"]}},
+    {"id": "comprador", "nome": "Comportamento de compra", "lente": "Como quem decide a compra: quem decide, como entra um fornecedor novo, o que trava e o que destrava.", "itens": {"comprador": "*"}, "itens_por_tipo_comprador": {"B2C": {"populacao": ["idade", "renda"]}}},
+    {"id": "preco", "nome": "Preço e economia", "lente": "Como analista de preço: só compara o comparável e lê juro e inflação pelo bolso do comprador.", "itens": {"preco": "*", "macro": "*", "populacao": ["pib"]}},
+    {"id": "praca", "nome": "Praça e expansão", "lente": "Como gerente de expansão: onde estão os compradores, onde se concentram e em que ordem atacar.", "aplica": {"quando": "locais_de_referencia", "ou_mais_de_um": "locais"}, "itens": {"empresas": ["onde_estao", "compradores_recorte", "compradores_comparacao"], "populacao": ["praca_comparada", "habitantes"], "dinheiro": ["por_regiao"]}},
+    {"id": "concorrencia", "nome": "Concorrência", "lente": "Como quem já vendeu contra eles: quem disputa o mesmo comprador, com que oferta e onde há espaço.", "itens": {"concorrentes": "*", "preco": ["precos_publicados"]}},
+    {"id": "regras", "nome": "Regras e referências do setor", "lente": "Como quem responde pelo risco: o que a regra permite e proíbe e o que as referências do setor dizem do plano.", "itens": {"regulacao": "*", "referencias": "*"}}
+  ],
+  "secoes_do_detalhe": {
+    "Setor": "dinheiro",
+    "Público e jornada de compra": "comprador",
+    "Tendências": "referencias",
+    "Preço e margem": "preco"
+  },
+  "telas_de_camada": {
+    "maximo": 6,
+    "por_secao": 2,
+    "lugares": {
+      "macro": {"secao": "01", "nome": "A economia que mexe na venda"},
+      "populacao": {"secao": "01", "nome": "A praça"},
+      "dinheiro": {"secao": "01", "nome": "O mercado em dinheiro"},
+      "referencias": {"secao": "01", "nome": "O que está mudando"},
+      "regulacao": {"secao": "01", "nome": "A regra do setor"},
+      "empresas": {"secao": "02", "nome": "Onde estão os compradores"},
+      "concorrentes": {"secao": "04", "nome": "Substitutos"},
+      "preco": {"secao": "04", "nome": "Preços publicados"},
+      "comprador": {"secao": "06", "nome": "Como o comprador procura"}
+    }
+  },
+  "campos_do_deck": {
+    "tam_compradores": ["empresas.compradores_comparacao", "populacao.habitantes"],
+    "sam_compradores": ["empresas.compradores_recorte", "populacao.habitantes"],
+    "elipses.TAM": ["dinheiro.mercado_comparacao"],
+    "elipses.SAM": ["dinheiro.mercado_recorte"],
+    "camadas": ["comprador.segmentos", "empresas.compradores_recorte", "populacao.idade", "comprador.perfil"]
+  },
+  "minimos": {
+    "cobertura_obrigatorios": 0.7,
+    "tentativas_para_lacuna": 3,
+    "uso_no_deck": 0.5
+  },
+  "camadas": [
+    {
+      "id": "populacao",
+      "nome": "A praça: gente e renda",
+      "executor": "script",
+      "aplica": {
+        "tipo_comprador": [
+          "B2C"
+        ],
+        "ou": "consumo_final_importa"
+      },
+      "orcamento": {
+        "buscas": 0,
+        "aberturas": 0,
+        "coletas": 0
+      },
+      "orcamento_reserva": {
+        "buscas": 3,
+        "aberturas": 1,
+        "coletas": 5
+      },
+      "itens": [
+        {
+          "id": "habitantes",
+          "tipo": "contagem",
+          "obrigatorio": true,
+          "pergunta": "Quantas pessoas vivem no recorte e no local de comparação?",
+          "receitas": [
+            {
+              "receita": "populacao",
+              "local": "recorte_e_comparacao"
+            }
+          ]
+        },
+        {
+          "id": "idade",
+          "tipo": "contagem",
+          "obrigatorio": true,
+          "pergunta": "Como a população do recorte se divide por faixa de idade?",
+          "receitas": [
+            {
+              "receita": "idade",
+              "local": "recorte"
+            }
+          ]
+        },
+        {
+          "id": "renda",
+          "tipo": "moeda",
+          "obrigatorio": true,
+          "pergunta": "Qual é a renda por pessoa no recorte?",
+          "receitas": [
+            {
+              "receita": "renda",
+              "local": "recorte_e_comparacao"
+            }
+          ]
+        },
+        {
+          "id": "pib",
+          "tipo": "moeda",
+          "obrigatorio": true,
+          "pergunta": "Qual é o PIB do recorte e o do local de comparação?",
+          "receitas": [
+            {
+              "receita": "pib",
+              "local": "recorte_e_comparacao"
+            }
+          ]
+        },
+        {
+          "id": "praca_comparada",
+          "tipo": "numero",
+          "obrigatorio": true,
+          "aplica": {
+            "quando": "locais_de_referencia"
+          },
+          "pergunta": "Como a população, a renda e o PIB se comparam entre os locais de referência?",
+          "receitas": [
+            {
+              "receita": "populacao",
+              "local": "referencia"
+            },
+            {
+              "receita": "renda",
+              "local": "referencia"
+            },
+            {
+              "receita": "pib",
+              "local": "referencia"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "empresas",
+      "nome": "Quantas empresas compram",
+      "executor": "script",
+      "aplica": {
+        "tipo_comprador": [
+          "B2B"
+        ]
+      },
+      "orcamento": {
+        "buscas": 0,
+        "aberturas": 0,
+        "coletas": 0
+      },
+      "orcamento_reserva": {
+        "buscas": 3,
+        "aberturas": 1,
+        "coletas": 5
+      },
+      "itens": [
+        {
+          "id": "compradores_comparacao",
+          "tipo": "contagem",
+          "obrigatorio": true,
+          "pergunta": "Quantas empresas das atividades compradoras existem no local de comparação, nos 3 últimos anos?",
+          "receitas": [
+            {
+              "receita": "empresas",
+              "local": "comparacao",
+              "cnae": "compradores"
+            }
+          ]
+        },
+        {
+          "id": "compradores_recorte",
+          "tipo": "contagem",
+          "obrigatorio": true,
+          "pergunta": "Quantas existem no recorte do cliente, nos 3 últimos anos?",
+          "receitas": [
+            {
+              "receita": "empresas",
+              "local": "recorte",
+              "cnae": "compradores"
+            }
+          ]
+        },
+        {
+          "id": "onde_estao",
+          "tipo": "contagem",
+          "obrigatorio": true,
+          "aplica": {
+            "quando": "locais_de_referencia"
+          },
+          "pergunta": "Em quais locais de referência estão as empresas compradoras, e onde o número cresce?",
+          "receitas": [
+            {
+              "receita": "empresas",
+              "local": "referencia",
+              "cnae": "compradores"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dinheiro",
+      "nome": "Quanto dinheiro o mercado gira",
+      "executor": "agente",
+      "aplica": {
+        "tipo_comprador": [
+          "B2C",
+          "B2B",
+          "B2G"
+        ]
+      },
+      "orcamento": {
+        "buscas": 10,
+        "aberturas": 3,
+        "coletas": 14
+      },
+      "parcelas_por_receita": [
+        {
+          "receita": "pib",
+          "local": "recorte_e_comparacao",
+          "item": "mercado_recorte"
+        },
+        {
+          "receita": "industria",
+          "local": "comparacao",
+          "cnae": "concorrentes",
+          "item": "mercado_comparacao"
+        },
+        {
+          "receita": "industria",
+          "local": "recorte",
+          "cnae": "concorrentes",
+          "item": "mercado_recorte"
+        },
+        {
+          "receita": "industria",
+          "local": "referencia",
+          "cnae": "concorrentes",
+          "item": "por_regiao"
+        },
+        {
+          "receita": "comercio",
+          "local": "recorte_comparacao_e_referencia",
+          "cnae": "compradores",
+          "item": "gasto_medio"
+        }
+      ],
+      "itens": [
+        {
+          "id": "mercado_comparacao",
+          "tipo": "moeda",
+          "obrigatorio": true,
+          "escada": true,
+          "pergunta": "Quanto o produto ou serviço movimenta por ano no local de comparação, em R$?"
+        },
+        {
+          "id": "mercado_recorte",
+          "tipo": "moeda",
+          "obrigatorio": true,
+          "escada": true,
+          "pergunta": "Quanto movimenta no recorte do cliente, em R$?"
+        },
+        {
+          "id": "crescimento",
+          "tipo": "percentual",
+          "obrigatorio": true,
+          "pergunta": "O mercado está crescendo ou encolhendo, e quanto? Traga a série dos últimos 3 a 5 anos, quando existir."
+        },
+        {
+          "id": "por_regiao",
+          "tipo": "moeda",
+          "obrigatorio": false,
+          "escada": true,
+          "aplica": {
+            "quando": "locais_de_referencia"
+          },
+          "pergunta": "Como o mercado em R$ se divide entre os locais de referência?"
+        },
+        {
+          "id": "gasto_medio",
+          "tipo": "moeda",
+          "obrigatorio": false,
+          "escada": true,
+          "pergunta": "Quanto um comprador gasta por ano com isso?"
+        }
+      ]
+    },
+    {
+      "id": "macro",
+      "nome": "A economia que mexe na venda",
+      "executor": "script",
+      "aplica": {
+        "tipo_comprador": [
+          "B2C",
+          "B2B",
+          "B2G"
+        ]
+      },
+      "orcamento": {
+        "buscas": 0,
+        "aberturas": 0,
+        "coletas": 0
+      },
+      "orcamento_reserva": {
+        "buscas": 3,
+        "aberturas": 1,
+        "coletas": 5
+      },
+      "itens": [
+        {
+          "id": "juros_inflacao_cambio",
+          "tipo": "numero",
+          "obrigatorio": true,
+          "pergunta": "Como estão os juros, a inflação e o dólar?",
+          "receitas": [
+            {
+              "receita": "macro",
+              "grupo": "precos"
+            }
+          ]
+        },
+        {
+          "id": "atividade_emprego",
+          "tipo": "percentual",
+          "obrigatorio": true,
+          "pergunta": "Como estão a atividade e o emprego?",
+          "receitas": [
+            {
+              "receita": "macro",
+              "grupo": "atividade"
+            }
+          ]
+        },
+        {
+          "id": "expectativa",
+          "tipo": "numero",
+          "obrigatorio": true,
+          "pergunta": "O que o mercado espera para este ano e para o próximo?",
+          "receitas": [
+            {
+              "receita": "macro",
+              "grupo": "expectativas"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "concorrentes",
+      "nome": "Quem disputa e de que tamanho",
+      "executor": "agente",
+      "aplica": {
+        "tipo_comprador": [
+          "B2C",
+          "B2B",
+          "B2G"
+        ]
+      },
+      "orcamento": {
+        "buscas_de_descoberta": 6,
+        "buscas_por_candidato": 3,
+        "candidatos": 6,
+        "aberturas_por_candidato": 1,
+        "coletas_por_candidato": 4
+      },
+      "parcelas_por_receita": [
+        {
+          "receita": "empresas",
+          "local": "recorte_e_comparacao",
+          "cnae": "concorrentes",
+          "item": "participacao"
+        }
+      ],
+      "itens": [
+        {
+          "id": "identidade",
+          "tipo": "texto",
+          "obrigatorio": true,
+          "pergunta": "Quem é cada concorrente citado, e ele vende ao mesmo comprador?"
+        },
+        {
+          "id": "descoberta",
+          "tipo": "texto",
+          "obrigatorio": true,
+          "pergunta": "Quem mais vende ao mesmo comprador e o cliente não citou? Quantos são no recorte?"
+        },
+        {
+          "id": "porte",
+          "tipo": "numero",
+          "obrigatorio": true,
+          "pergunta": "De que tamanho é cada um: unidades, funcionários, faturamento ou capacidade?"
+        },
+        {
+          "id": "presenca_digital",
+          "tipo": "numero",
+          "obrigatorio": true,
+          "pergunta": "Qual é a reputação de cada um (nota e número de avaliações no Google e em site de reclamação), quantos seguidores tem e se anuncia?"
+        },
+        {
+          "id": "oferta",
+          "tipo": "texto",
+          "obrigatorio": true,
+          "pergunta": "O que cada um oferece, por qual canal e com qual argumento?"
+        },
+        {
+          "id": "substitutos",
+          "tipo": "texto",
+          "obrigatorio": true,
+          "pergunta": "O que o comprador usa hoje no lugar: outro tipo de solução, fazer por conta própria ou não fazer nada? Quanto custa cada alternativa?"
+        },
+        {
+          "id": "participacao",
+          "tipo": "percentual",
+          "obrigatorio": true,
+          "escada": true,
+          "pergunta": "Que fatia do mercado cada um tem, e quanto seria a parcela igual?"
+        }
+      ]
+    },
+    {
+      "id": "preco",
+      "nome": "Quanto o mercado paga",
+      "executor": "agente",
+      "aplica": {
+        "tipo_comprador": [
+          "B2C",
+          "B2B",
+          "B2G"
+        ]
+      },
+      "orcamento": {
+        "buscas": 6,
+        "aberturas": 3,
+        "coletas": 12
+      },
+      "itens": [
+        {
+          "id": "precos_publicados",
+          "tipo": "preco",
+          "obrigatorio": true,
+          "pergunta": "Quais são 3 ou mais preços publicados e comparáveis, com quem publica, praça e data?"
+        },
+        {
+          "id": "banda",
+          "tipo": "preco",
+          "obrigatorio": false,
+          "escada": true,
+          "pergunta": "Qual é a banda de preço, do menor ao maior?"
+        }
+      ]
+    },
+    {
+      "id": "comprador",
+      "nome": "Quem compra e como decide",
+      "executor": "agente",
+      "aplica": {
+        "tipo_comprador": [
+          "B2C",
+          "B2B",
+          "B2G"
+        ]
+      },
+      "orcamento": {
+        "buscas": 8,
+        "aberturas": 3,
+        "coletas": 12
+      },
+      "itens": [
+        {
+          "id": "segmentos",
+          "tipo": "contagem",
+          "obrigatorio": true,
+          "pergunta": "Em que faixas o comprador se divide (porte, renda, patrimônio ou tipo), e quantos há em cada faixa?"
+        },
+        {
+          "id": "perfil",
+          "tipo": "texto",
+          "obrigatorio": true,
+          "pergunta": "Qual é o perfil e o porte de quem compra?"
+        },
+        {
+          "id": "como_compra",
+          "tipo": "texto",
+          "obrigatorio": true,
+          "pergunta": "Quem decide, por quais critérios, por onde procura e em quanto tempo?"
+        },
+        {
+          "id": "busca",
+          "tipo": "texto",
+          "obrigatorio": false,
+          "pergunta": "Que palavras o comprador usa quando procura, e quem aparece para elas na busca e nos anúncios?"
+        }
+      ]
+    },
+    {
+      "id": "regulacao",
+      "nome": "Regras do setor",
+      "executor": "agente",
+      "aplica": {
+        "quando": "setor_regulado"
+      },
+      "orcamento": {
+        "buscas": 4,
+        "aberturas": 2,
+        "coletas": 6
+      },
+      "itens": [
+        {
+          "id": "regra",
+          "tipo": "texto",
+          "obrigatorio": true,
+          "pergunta": "Que regra ou licença condiciona a venda, e qual órgão cuida?"
+        },
+        {
+          "id": "divulgacao",
+          "tipo": "texto",
+          "obrigatorio": true,
+          "pergunta": "O que a regra permite e proíbe na comunicação?"
+        }
+      ]
+    },
+    {
+      "id": "referencias",
+      "nome": "O que está mudando e os números do setor",
+      "executor": "agente",
+      "aplica": {
+        "tipo_comprador": [
+          "B2C",
+          "B2B",
+          "B2G"
+        ]
+      },
+      "orcamento": {
+        "buscas": 6,
+        "aberturas": 2,
+        "coletas": 10
+      },
+      "itens": [
+        {
+          "id": "movimentos",
+          "tipo": "texto",
+          "obrigatorio": true,
+          "pergunta": "Quais são 3 movimentos que mexem com a demanda: concorrente novo, regra nova, hábito novo? Cada um com fonte e data, dizendo se ameaça ou se abre espaço."
+        },
+        {
+          "id": "sazonalidade",
+          "tipo": "texto",
+          "obrigatorio": true,
+          "pergunta": "Em que meses a venda sobe e desce?"
+        },
+        {
+          "id": "margem",
+          "tipo": "percentual",
+          "obrigatorio": false,
+          "pergunta": "Qual é a margem típica do elo que compra?"
+        }
+      ]
+    }
+  ]
+}

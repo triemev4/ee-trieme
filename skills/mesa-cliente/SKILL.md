@@ -15,13 +15,13 @@ Sem o nome, pergunte. `<cliente>` = `EE/Clientes/<N>. <Nome>`; `<pasta>` = `<cli
 
 Confira e, faltando algo, diga o quê e pare:
 - Semana 4 marcada na Status da ficha;
-- rascunho `<pasta>/plano-final-<slug>.html` e os entregáveis de criação em `<pasta>/Entregaveis/`;
+- HTML do rascunho e os entregáveis de criação em `<pasta>/Entregaveis/`;
 - seção "Persona do cliente" da ficha preenchida.
 
-Rode e guarde a saída para o auditor:
+Use em `<deck.html>` o caminho do HTML informado pelo preparador. Em material existente, localize na pasta da semana o HTML cujo nome não começa com `_` nem contém "detalhe". Rode e guarde a saída para o auditor.
 ```
-python "${CLAUDE_PLUGIN_ROOT}/scripts/verificar_entrega.py" "<pasta>/plano-final-<slug>.html" --semana 5 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md"
-python "${CLAUDE_PLUGIN_ROOT}/scripts/checar_fontes.py" "<pasta>/plano-final-<slug>.html"
+python "${CLAUDE_PLUGIN_ROOT}/scripts/verificar_entrega.py" "<deck.html>" --semana 5 --cliente "<Nome>" --ficha "<cliente>/<Nome>.md"
+python "${CLAUDE_PLUGIN_ROOT}/scripts/checar_fontes.py" "<deck.html>"
 ```
 
 ## Rodada

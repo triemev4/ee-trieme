@@ -60,7 +60,7 @@ Origem: formulário do closer em dd/mm · ou "preenchido pelo consultor". Confer
 | Identidade de Comunicação e Plano de Mídia | 4 | Planejamento Estratégico + Entregáveis | · | Consultor | | | a fazer |
 | Relatório Estratégico do Negócio | 4 | DOCX da Semana 5 | Peça | Consultor | | | a fazer |
 | 3 criativos para anúncios | 4 | Produzidos entre as Semanas 4 e 5 | | Consultor | | | a fazer |
-| Landing Page (se contratada): protótipo ou briefing, conforme o contrato | 4 | Protótipo entre S3 e S4; validação S4; entrega S5 | | Consultor | | | a fazer |
+| Landing Page (se contratada): quem faz é o time criativo, a partir dos decks da EE | 4 | Fora da EE; a EE registra o status informado | | Time criativo | | | a fazer |
 | Manual de Copy | 4 | Idem | | Consultor | | | a fazer |
 | Manual de Identidade Visual | 4 | Idem | | Consultor | | | a fazer |
 | Plano de Ação | 4 | Mapa de Ações da Semana 5 | Peça | Consultor | | | a fazer |
@@ -98,18 +98,6 @@ Correspondência EE 3.0 Inside Sales (dita no Kickoff; contrato de outro produto
 | Diagnóstico de Marketing | | |
 | Diagnóstico Comercial | | |
 | Planejamento Estratégico + Entregáveis | | |
-
-## Landing page
-
-<!-- Resumo operacional opcional. A matriz continua dona do escopo e do status de entrega. Ausência desta seção em ficha antiga significa decisão não registrada. Não acrescentar checkbox obrigatório à Status. Método: skills/landing-page/SKILL.md. -->
-
-- Decisão do consultor: não registrada · data: · origem/linha da matriz:
-- Fase interna: decisão pendente
-- Pasta de trabalho: 5. Planejamento Estratégico + Entregáveis/_fonte/landing-page/
-- Próximo passo e dependência: · responsável: · data:
-- Validação comercial S4: não realizada · referência às decisões:
-- Revisão conferida: caminho do comprovante · SHA-256:
-- Decisão do consultor sobre esta revisão: não registrada · data: · SHA-256 aprovado:
 
 ## Dados mínimos
 

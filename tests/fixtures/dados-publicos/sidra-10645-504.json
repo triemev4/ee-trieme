@@ -1,0 +1,35 @@
+[
+  {
+    "id": "504",
+    "variavel": "Compras de mercadoria para revenda em empresas comerciais",
+    "unidade": "Mil Reais",
+    "resultados": [
+      {
+        "classificacoes": [
+          {
+            "id": "11070",
+            "nome": "Divisão de comércio, grupo e classe de atividade",
+            "categoria": {
+              "83346": "4751 + 4752 Comércio de equipamentos de informática e comunicação"
+            }
+          }
+        ],
+        "series": [
+          {
+            "localidade": {
+              "id": "1",
+              "nivel": {
+                "id": "N1",
+                "nome": "Brasil"
+              },
+              "nome": "Brasil"
+            },
+            "serie": {
+              "2024": "26089267"
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -69,6 +69,8 @@
  "telas": [
   {
    "eyebrow": "01 · Análise de mercado",
+   "_outros_lugares": "PREENCHER: macro (A economia que mexe na venda), referencias (O que está mudando) e regulacao (A regra do setor) podem substituir um dos exemplos da seção 01. Use no máximo duas telas de camada nesta seção.",
+   "_dados_da_pesquisa": "Preencha as três células e barras com população, dinheiro e preço. Cenário usa macro e referências em até três fatos pertinentes. Regulação vem da camada regulação.",
    "h2": "PREENCHER: leitura clara do cenário e do preço comparável, sem exceder a evidência",
    "amarra": {
     "pilar": "PREENCHER: pilar do escopo",
@@ -135,7 +137,70 @@
    "_regulacao": "Quando pertinente, acrescentar regulacao:[{regra,fonte,efeito}]. Dizer o que a regra permite/proíbe na venda e comunicação; ausência de dado não comprova ausência de regulação."
   },
   {
+   "eyebrow": "01 · A praça",
+   "tela_de_camada": "populacao",
+   "_dados_da_pesquisa": "PREENCHER: use populacao (praças e dimensão da demanda). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
+  },
+  {
+   "eyebrow": "01 · O mercado em dinheiro",
+   "tela_de_camada": "dinheiro",
+   "_dados_da_pesquisa": "PREENCHER: use dinheiro (mercado em reais e limites do recorte). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
+  },
+  {
    "eyebrow": "02 · Tamanho do mercado (TAM, SAM e SOM)",
+   "_dados_da_pesquisa": "Elipses e contagem vêm de dinheiro, empresas ou população. Use a escada e compare fatia atual, fatia da meta e parcela igual.",
    "h2": "PREENCHER: título em frase completa com o achado sobre o mercado alcançável frente à meta. Título: não diz mais que os rótulos da tela; mantém o mesmo recorte e o mesmo tipo (hipótese continua hipótese). Ruim: “A fila faz o cliente sair”, com o rótulo “cancelamentos registrados em 2025”. Bom: “Os cancelamentos registrados em 2025 somam 120; a causa ainda é hipótese”.",
    "amarra": {
     "pilar": "PREENCHER: pilar do escopo",
@@ -162,8 +227,8 @@
       [
        "SOM",
        "Mercado Alcançável",
-       "PREENCHER: N <unidade do comprador> em 12 meses (conservador); médio e agressivo com premissa fundamentada, inclusive proposta pela consultoria. Distinguir tração observada, cenário condicional e previsão. Hipótese exige premissas com origem; sem base, declarar a lacuna e a verificação necessária, sem número.",
-       "PREENCHER: capacidade demonstrada e a premissa de cada cenário, com origem e limites; premissa proposta: autor, justificativa e teste; sem fundamento, lacuna no DOCX"
+       "PREENCHER: N <unidade do comprador> em 12 meses (conservador), médio e agressivo com premissa fundamentada, inclusive proposta pela consultoria. Distinga tração observada, cenário condicional e previsão. Siga a escada da estimativa do passo 6. Se ela terminar em lacuna, diga o que verificar, sem número.",
+       "PREENCHER: capacidade demonstrada e premissas com origem e limites. Para premissa proposta, dê autor, justificativa e teste. Registre a lacuna no DOCX quando a escada terminar nela."
       ]
      ]
     }
@@ -206,7 +271,7 @@
    ],
    "pausa": "A meta faz sentido frente a esse tamanho de mercado?",
    "tam_compradores": {
-    "valor": "PREENCHER: contagem, ordem de grandeza com premissas ou lacuna",
+    "valor": "PREENCHER: contagem de compradores, ordem de grandeza ou lacuna pela escada da estimativa do passo 6",
     "fonte": "PREENCHER: cadastro/fonte da contagem ou razão da lacuna"
    },
    "sam_compradores": {
@@ -217,7 +282,39 @@
   "_leitura_meta": "A leitura da meta tem uma única casa: leitura_meta. Com meta_declarada:true, informar participação da meta no SAM em dinheiro e/ou compradores, número e dono de cada um. Sem meta, a geração pergunta resultado e prazo, sem inventar meta."
   },
   {
+   "eyebrow": "02 · Onde estão os compradores",
+   "tela_de_camada": "empresas",
+   "_dados_da_pesquisa": "PREENCHER: use empresas (distribuição dos compradores por praça). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
+  },
+  {
    "eyebrow": "03 · Camadas e papéis",
+   "_dados_da_pesquisa": "Use comprador.segmentos, populacao.idade, empresas e comprador.perfil. Dê a contagem de cada grupo ou o limite após a escada.",
    "h2": "PREENCHER: grupos pertinentes e papel na compra",
    "fontes": [
     [
@@ -245,6 +342,7 @@
   },
   {
    "eyebrow": "04 · Concorrentes",
+   "_dados_da_pesquisa": "Use as linhas do esqueleto da Semana 2, com até quatro colunas de concorrente, do mais parecido com o cliente para o menos. Deixe no deck só as linhas com dado em duas colunas ou mais, até sete; o resto vai ao detalhe. Porte e Reputação e presença digital entram quando houver dado para duas colunas ou mais; célula sem dado diz não achado. A linha Preço usa preço publicado. Siga a escada da estimativa do passo 6 para os números em falta. A frase da tela diz onde o cliente ganha e onde perde, apontando a linha da matriz que sustenta. O cartão do substituto usa concorrentes.substitutos e o custo da alternativa.",
    "h2": "PREENCHER: o que a comparação permite decidir",
    "amarra": {
     "pilar": "PREENCHER: pilar do escopo",
@@ -258,38 +356,83 @@
      "cab": [
       "Critério",
       "PREENCHER: cliente",
-      "PREENCHER: concorrente confirmado; remover coluna se nenhum"
+      "PREENCHER: concorrente 1, o mais parecido com o cliente",
+      "PREENCHER: concorrente 2",
+      "PREENCHER: concorrente 3",
+      "PREENCHER: concorrente 4; remover as colunas sem concorrente"
      ],
      "linhas": [
       [
+       "Disputa o mesmo comprador?",
+       "PREENCHER: o comprador do cliente, com origem",
+       "PREENCHER: confirmado e a fonte, ou a confirmar e o que falta",
+       "PREENCHER: confirmado e a fonte, ou a confirmar e o que falta",
+       "PREENCHER: confirmado e a fonte, ou a confirmar e o que falta",
+       "PREENCHER: confirmado e a fonte, ou a confirmar e o que falta"
+      ],
+      [
        "Público-alvo",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado"
       ],
       [
        "Diferencial",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado"
       ],
       [
        "Atendimento",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado"
       ],
       [
        "Preço (unidade e período)",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado"
       ],
       [
        "Canal",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado"
       ],
       [
        "Como anunciam",
        "PREENCHER: dado ou estado da lacuna",
-       "PREENCHER: referência conferida ou sinal a coletar"
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado",
+       "PREENCHER: referência conferida, sinal a verificar ou não achado"
+      ],
+      [
+       "Porte",
+       "PREENCHER: porte com fonte e data",
+       "PREENCHER: porte do concorrente com fonte e data, ou não achado",
+       "PREENCHER: porte do concorrente com fonte e data, ou não achado",
+       "PREENCHER: porte do concorrente com fonte e data, ou não achado",
+       "PREENCHER: porte do concorrente com fonte e data, ou não achado"
+      ],
+      [
+       "Reputação e presença digital",
+       "PREENCHER: reputação e sinal de presença digital com fonte e data",
+       "PREENCHER: reputação e sinal de presença digital do concorrente com fonte e data, ou não achado",
+       "PREENCHER: reputação e sinal de presença digital do concorrente com fonte e data, ou não achado",
+       "PREENCHER: reputação e sinal de presença digital do concorrente com fonte e data, ou não achado",
+       "PREENCHER: reputação e sinal de presença digital do concorrente com fonte e data, ou não achado"
       ]
      ]
     }
@@ -301,7 +444,7 @@
      null
     ]
    ],
-   "_concorrentes": "Somente nomes com identidade e pertinência demonstradas; nenhum mínimo de vagas. Substituto entra se documentado: cartão Substituto · nome e coluna equivalente na matriz. Sem concorrente confirmado, registrar sinais, fonte a coletar, dono e prazo; não inventar player.",
+   "_concorrentes": "Use até quatro colunas de concorrente, do mais parecido com o cliente para o menos; o mais parecido nunca fica só no detalhe. Cada coluna é uma empresa de verdade que atua na categoria, com nome e fonte; a pertinência é a linha Disputa o mesmo comprador? (confirmado e a fonte, ou a confirmar e o que falta), e não porta de entrada. Nome sem prova de que a empresa existe fica de fora; não há mínimo de vagas. Substituto entra se documentado: cartão Substituto · nome e coluna equivalente na matriz. Sem empresa identificada, registrar sinais, fonte a verificar, dono e prazo; não inventar player.",
    "posicionamento": {
     "frase": "PREENCHER: posição defensável ou hipótese específica",
     "prova": "PREENCHER: evidência, origem, alcance e limite; uma premissa não se torna prova",
@@ -318,7 +461,70 @@
    }
   },
   {
+   "eyebrow": "04 · Substitutos",
+   "tela_de_camada": "concorrentes",
+   "_dados_da_pesquisa": "PREENCHER: use concorrentes (alternativa que o comprador tem e seu custo comparável). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
+  },
+  {
+   "eyebrow": "04 · Preços publicados",
+   "tela_de_camada": "preco",
+   "_dados_da_pesquisa": "PREENCHER: use preco (preços por unidade, período, praça e condição). Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
+  },
+  {
    "eyebrow": "05 · Forças, Fraquezas, Oportunidades e Ameaças (SWOT)",
+   "_dados_da_pesquisa": "Oportunidades e ameaças vêm de referencias.movimentos, macro e concorrentes.descoberta.",
    "h2": "PREENCHER: título em frase completa com o achado do SWOT. Título: não diz mais que os rótulos da tela; mantém o mesmo recorte e o mesmo tipo (hipótese continua hipótese). Ruim: “A fila faz o cliente sair”, com o rótulo “cancelamentos registrados em 2025”. Bom: “Os cancelamentos registrados em 2025 somam 120; a causa ainda é hipótese”.",
    "amarra": {
     "pilar": "PREENCHER: pilar do escopo",
@@ -370,10 +576,11 @@
      null
     ]
    ],
-   "_sem_fonte_externa": "SWOT permanece. Oportunidade/ameaça sem fonte externa vira sinal a coletar, onde coletar e quem confirma; não afirmar especulação."
+   "_sem_fonte_externa": "SWOT permanece. Oportunidade/ameaça sem fonte externa vira sinal a verificar, onde coletar e quem confirma; não afirmar especulação."
   },
   {
    "eyebrow": "06 · Perfil de Cliente Ideal e personas (ICP)",
+   "_dados_da_pesquisa": "Perfil, personas e comitê vêm de comprador. Inclua termos e intenção de procura quando documentados.",
    "h2": "PREENCHER: papéis na decisão de compra e critérios do público",
    "amarra": {
     "pilar": "PREENCHER: pilar do escopo",
@@ -419,7 +626,39 @@
    "_comite": "Obrigatório para B2B/B2G. Sem nome conhecido, explicitar papel pendente, quem verifica e quando; nunca inventar pessoa. B2C pode remover este campo."
   },
   {
+   "eyebrow": "06 · Como o comprador procura",
+   "tela_de_camada": "comprador",
+   "_dados_da_pesquisa": "PREENCHER: use comprador.busca: os termos que o comprador completa na busca (sugestões de busca do Google), agrupados por intenção (preço, fornecedor, confiança, comparação), mais canais e critérios de procura com fonte. Sugestão não é volume: diga o que as pessoas completam, sem número de buscas. Troque o link de exemplo pela fonte usada. Apague a tela se a camada não trouxe dado ou se o achado não muda a decisão.",
+   "h2": "PREENCHER: conclusão sustentada para o cliente",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Achado",
+      "Recorte",
+      "Valor ou evidência"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: dado de fora",
+       "PREENCHER: praça e período",
+       "PREENCHER: valor com unidade ou evidência"
+      ]
+     ]
+    }
+   ],
+   "e_dai": "PREENCHER: diga qual decisão, risco ou prioridade muda em até duas frases.",
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data",
+     "https://example.org/fonte"
+    ]
+   ]
+  },
+  {
    "eyebrow": "08 · Onde concentrar",
+   "_dados_da_pesquisa": "Use populacao.praca_comparada, empresas.onde_estao e dinheiro.por_regiao para a prioridade por praça. A tabela integral vai ao detalhe.",
    "h2": "PREENCHER: concentração sustentada ou provisória",
    "fontes": [
     [
@@ -568,7 +807,7 @@
    "blocos": [
     {
      "t": "lede",
-     "texto": "PREENCHER: identidade, pertinência, fonte/data, oferta e limites de cada concorrente efetivamente confirmado; sinais a coletar quando ausente."
+     "texto": "PREENCHER: identidade, pertinência, fonte/data, oferta e limites de cada concorrente efetivamente confirmado; sinais a verificar quando ausente."
     }
    ]
   },
@@ -624,6 +863,130 @@
     [
      "Mercados",
      "PREENCHER: fonte e ano de cada linha",
+     null
+    ]
+   ]
+  },
+  {
+   "eyebrow": "Detalhe · Setor",
+   "h2": "Dimensão e dinâmica do setor",
+   "so_docx": true,
+   "_dados_da_pesquisa": "PREENCHER: use os dados da camada dinheiro. Use estimativa identificada e sua faixa quando a dimensão resultar de conta. Apague a tela se a camada não trouxe dado (B4).",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Mercado ou subsegmento",
+      "Dimensão ou dinâmica",
+      "Recorte e período",
+      "Fonte"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: mercado ou subsegmento",
+       "PREENCHER: dimensão ou dinâmica",
+       "PREENCHER: recorte e período",
+       "PREENCHER: fonte"
+      ]
+     ]
+    }
+   ],
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data de cada linha",
+     null
+    ]
+   ]
+  },
+  {
+   "eyebrow": "Detalhe · Público e jornada de compra",
+   "h2": "Como o público decide e compra",
+   "so_docx": true,
+   "_dados_da_pesquisa": "PREENCHER: use os dados da camada comprador. Cubra perfis, etapas verificadas e sazonalidade quando houver evidência. Apague a tela se a camada não trouxe dado (B4).",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Perfil ou etapa",
+      "Critério ou comportamento",
+      "Intervenção de comunicação"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: perfil ou etapa",
+       "PREENCHER: critério ou comportamento",
+       "PREENCHER: intervenção de comunicação"
+      ]
+     ]
+    }
+   ],
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data de cada linha",
+     null
+    ]
+   ]
+  },
+  {
+   "eyebrow": "Detalhe · Tendências",
+   "h2": "Movimentos que mexem com a demanda",
+   "so_docx": true,
+   "_dados_da_pesquisa": "PREENCHER: use os dados da camada referencias. Escolha movimentos sustentados para o nicho e explique o que muda. Apague a tela se a camada não trouxe dado (B4).",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Movimento",
+      "Fonte e data",
+      "Consequência para o cliente"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: movimento",
+       "PREENCHER: fonte e data",
+       "PREENCHER: consequência para o cliente"
+      ]
+     ]
+    }
+   ],
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data de cada linha",
+     null
+    ]
+   ]
+  },
+  {
+   "eyebrow": "Detalhe · Preço e margem",
+   "h2": "Banda de preço e margem observada",
+   "so_docx": true,
+   "_dados_da_pesquisa": "PREENCHER: use os dados da camada preco. Inclua todas as referências, 5 ou mais quando houver. Com menos, diga o limite. Explique a banda e a margem quando conhecida. Apague a tela se a camada não trouxe dado (B4).",
+   "blocos": [
+    {
+     "t": "tabela",
+     "cab": [
+      "Praça, rede ou player",
+      "Produto e unidade",
+      "Preço",
+      "Fonte e período"
+     ],
+     "linhas": [
+      [
+       "PREENCHER: praça, rede ou player",
+       "PREENCHER: produto e unidade",
+       "PREENCHER: preço",
+       "PREENCHER: fonte e período"
+      ]
+     ]
+    }
+   ],
+   "fontes": [
+    [
+     "Pesquisa",
+     "PREENCHER: fonte e data de cada linha",
      null
     ]
    ]

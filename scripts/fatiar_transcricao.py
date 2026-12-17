@@ -35,10 +35,11 @@ import argparse, math, re, unicodedata
 from collections import Counter
 from pathlib import Path
 
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
+for fluxo in (sys.stdout, sys.stderr):
+    try:
+        fluxo.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 RAIZ = Path(__file__).resolve().parent.parent
 CHARS_POR_SEG = 14          # velocidade de fala usada só para estimar o fim de uma fala sem carimbo de fim

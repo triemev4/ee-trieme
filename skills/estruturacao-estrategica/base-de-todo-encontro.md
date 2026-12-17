@@ -2,7 +2,7 @@
 
 Vale para as 5 semanas. Leia antes do esqueleto da semana. Quem lê o material é o dono do negócio, que não é de marketing: escreva para ele entender sem perguntar. Onde aparece "(o verificador confere)", o script acusa sozinho; o resto é com você, no B12. Comandos: no guia da etapa. Termos: `padrao/glossario.md`.
 
-Esta base organiza os encontros e seus decks. Entregáveis de criação preservam contrato, evidência e revisão humana, mas seguem o formato do próprio guia. A LP usa `skills/landing-page/`, a marca do cliente e a linguagem do comprador, sem transportar moldes, teto de telas ou PSE visível para a página.
+Esta base organiza os encontros e seus decks. Entregáveis de criação preservam contrato, evidência e revisão humana, mas seguem o formato do próprio guia. Landing page é feita pelo time criativo da agência, fora do plugin, a partir dos decks da EE.
 
 ## B0 · Insumos primeiro, pela data
 - Antes de escrever, liste `0. Inputs e Transcrições/` por data e leia o que chegou desde a última entrega.
@@ -10,6 +10,7 @@ Esta base organiza os encontros e seus decks. Entregáveis de criação preserva
 - **Comparabilidade antes da contradição.** Confira entidade/objeto e contexto das duas fontes; quando aplicáveis, métrica, unidade e período. Lista parcial não define o universo inteiro; papéis citados separadamente não provam pessoas adicionais. Se o vínculo não está demonstrado, preserve valores e origens como contextos não conciliados e registre o que verificar. Diferença literal pode ser registrada; contradição exige incompatibilidade em base comparável.
 - Fontes que divergem viram pergunta ao cliente e linha em Pendências, com dono e data. Até a resposta vale, nesta ordem: contrato e documentos oficiais, a fala do cliente nas reuniões, o handoff da venda.
 - Valuation, rodada e participação societária ficam fora da tela.
+- Pergunte ao consultor o que já combinou com o cliente fora dos insumos (verba, prazo, escopo, quem faz). Grave em Decisões por encontro: autor, data, origem "relato do consultor".
 
 ## B1 · Nada de presumir
 Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Cenários e propostas seguem **Fato, cenário e proposta** de `padrao/estilo-de-escrita.md`: premissa da consultoria marcada, justificada e testável, sem inventar fato ou aceite.
@@ -17,7 +18,7 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 ## B2 · Número com dono, unidade e fonte
 - **Ficha primeiro.** Todo número nasce em Números-fonte (id, valor, unidade, período, dono, fonte, data), e o deck copia de lá. Valor que muda vira linha nova; a antiga fica "substituído". (o verificador compara deck e ficha)
 - **Conta pelo `calcular.py`.** Soma, percentual, TAM, SAM, SOM, forecast, funil, conversão e projeção: o script calcula e grava valor, fórmula e origem. O texto copia o valor no formato que ele devolve. O pesquisador traz as parcelas com fonte; a conta é do script.
-- **Fonte web com trecho.** Número de página da web vale só com o trecho achado nela (`coletar_fontes.py --procurar`); sem o trecho, o `calcular.py` recusa.
+- **Fonte web com trecho.** Número de página da web vale só com o trecho achado nela (`coletar_fontes.py --procurar`); sem o trecho, o `calcular.py` recusa. Na Pesquisa de Mercado, `dados_publicos.py` traz valores de bases públicas com a mesma prova na coleta.
 - **Fonte na tela.** Toda tela com dado tem `.fonte-rodape`: rótulo do dado, fonte, ano e link. Nos moldes, o link se escreve `[texto](https://...)`. No fim, o `checar_fontes.py` abre cada link: link que não abre vira fonte oficial equivalente, e número que a fonte não traz sai.
 - O que é do cliente cita a reunião ou o documento. Estimativa V4 mostra a conta. Print de evidência é um recorte legível, com o link de origem.
 - Números decisivos (trava, SOM, forecast, Mapa de Ações) ficam "decisivo = sim" na ficha e são conferidos um a um.
@@ -27,14 +28,16 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 ## B3 · Amarrado ao cliente (Semanas 2 a 5)
 - Toda tela de conteúdo tem a faixa `.amarra` logo abaixo do título: **Pilar do escopo** (o nome do escopo da semana) · **Dor que trata** (a fala do cliente entre aspas, com a reunião) · **Para [cliente]** (o que a tela significa para ele, com nomes próprios).
 - Concorrente sempre pelo nome. Célula sem fonte: "não informado"; critério que não cabe: "não se aplica".
+- **O que o cliente não sabia (Semanas 2 a 4).** Toda tela traz o que ele não trouxe: dado de mercado, concorrente, canal ou conta com os números dele. A fala dele é ponto de partida e prova, nunca a tela inteira. Teste: uma frase diz o que ela ensina? Sem resposta: B4, ou diga uma vez o que falta levantar. Fora: Ponte, Capa e Próximos passos.
 
 ## B4 · O esqueleto é o teto
-- A sequência do esqueleto dá a ordem e o máximo de telas, cada uma com o nome fixo. Tela "(opcional)" entra quando o caso pede. Tela nova entra só no lugar de outra, dizendo qual sai. (o verificador confere)
+- A sequência do esqueleto fixa a ordem e o máximo de telas principais e, na Semana 2, permite até seis telas de camada de pesquisa a mais, nas seções e com os campos que o esqueleto define para elas, com dado de fora que muda uma decisão. As telas principais têm nome fixo. Tela "(opcional)" entra quando o caso pede. Uma nova tela principal entra no lugar de outra, indicando qual sai. (o verificador confere)
 - Todo pilar permanece coberto. Cada lacuna aparece uma vez na apresentação; tópico sem achado próprio fica no DOCX, com fonte, limite e verificação. Na S2 use `so_docx: true`; nos moldes S3–S5, `opcionais.tela-NN: false` e conteúdo no detalhe. Preserve ponte, capa e fechamento/plano.
 - Condense na escrita ou na revisão única, registrando destino no JSON/índice do detalhe. O ensaio pode sugerir condensação; aprovação e envio continuam com o consultor.
 
 ## B5 · Uma ideia por tela, para quem não é de marketing
 - Uma ideia por tela: no máximo um número grande e uma leitura; uma pergunta "Anotando" por tópico.
+- **Uma ideia, uma casa.** Cada ideia se explica numa tela; nas outras, uma linha aponta para ela. Decisão pendente: numa tela e no fechamento. Número repetido como lembrete pode; explicação, não.
 - **Teste do leigo:** o dono do negócio entende a tela sem perguntar? Use a palavra dele e a do mercado ("diferencial", "como os concorrentes se posicionam") no lugar do jargão interno.
 - Escreva já curto: frase de até 20 palavras, até 3 itens por bloco. Por tela, até 350 palavras na Semana 2 e até 400 nas Semanas 3 a 5. (o verificador avisa acima disso) O resto vai para o DOCX.
 - Termo técnico ou sigla (funil, Pixel, GA4, PUV, H1) ganha, na primeira vez, uma frase em palavras do cliente (`.explicador`, sem autor; o autor vai para o DOCX). Tela que ensina ferramenta fica fora.
@@ -86,7 +89,7 @@ Fatos do cliente vêm dos insumos e reuniões; ausência permanece ausência. Ce
 ## B11 · Mercado
 - Um nível de mercado por vez, o que os insumos sustentam. O outro nível aparece só como fato da situação do cliente, nunca alternado na mesma frase.
 - Cada mercado que o cliente declara tem bloco próprio na S2; grupos e camadas seguem os compradores reais, sem cardinalidade fixa. A prioridade entre eles é decidida em "Onde concentrar", com fundamento no ICP, compra, economia e capacidade. TAM/SAM/SOM continuam três dimensões distintas, sem confundir com a quantidade de segmentos.
-- O SOM distingue tração observada, cenário condicional e previsão, com premissas, período e limites. A meta é referência de comparação, não parcela da conta. Sem base para estimar, declare a lacuna e a verificação necessária; o rótulo de hipótese não autoriza um número sem premissas.
+- O SOM distingue tração observada, cenário condicional e previsão, com premissas, período e limites. A meta é referência de comparação, não parcela da conta. Na Pesquisa de Mercado, aplique a escada do passo 6. Se ela terminar em lacuna, declare as tentativas e a próxima verificação.
 - A decisão por contas considera acesso às contas, ciclo de compra, concorrência e capacidade, além do tamanho da meta. Querer poucos clientes grandes, sozinho, não justifica ABM.
 
 ## B12 · Antes de entregar

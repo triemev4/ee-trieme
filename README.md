@@ -2,7 +2,16 @@
 
 Plugin público `ee-trieme` para apoiar consultores na execução da Estruturação Estratégica (EE) com Claude Code. Reúne guias por etapa, padrões, modelos, moldes HTML e scripts locais. Os exemplos distribuídos são fictícios; dados e conclusões do projeto devem vir das fontes de cada cliente.
 
-Versão **1.5.0**. [Baixar a versão](https://github.com/triemev4/ee-trieme/releases/tag/v1.5.0) · [Verificações da distribuição](docs/validacao.md).
+Versão **2.0.0**. [Baixar a versão](https://github.com/triemev4/ee-trieme/releases/tag/v2.0.0) · [Verificações da distribuição](docs/validacao.md).
+
+## O que muda na 2.0
+
+- A investigação procura uma explicação alternativa, verifica a origem dos dados e leva a recomendação à apresentação. Quando falta evidência, a equipe define um teste, um responsável e uma data para rever a escolha.
+- No planejamento, a projeção recorrente separa o número de contas ativas, o ritmo mensal e o saldo para a meta. Consulte [as regras de cálculo](padrao/projecoes.md).
+- A EE Pocket usa a matriz contratual para separar diagnóstico, planejamento com ofertas e fluxo de campanhas. As [prévias](skills/ee-pocket/references/mercado.md) ficam disponíveis por etapa após o aceite necessário.
+- As entregas recebem o visual EE V4. Gráficos com dados conferidos têm texto para consulta no Word. Uma correção localizada segue [as regras de revisão](padrao/revisao-local.md).
+
+**Migração da 1.5** · A produção de páginas passou ao time criativo. Os antigos comandos de criação de landing page e configuração do serviço de design saíram do plugin. A Pocket pode conferir uma página existente se o contrato incluir essa atividade. Em fichas antigas, confira a matriz com o consultor antes de retomar. Veja [a decisão de escopo](docs/decisoes/0055-landing-page-com-o-time-criativo.md). Preserve as entregas e revisões já aceitas.
 
 ## Requisitos
 
@@ -32,14 +41,14 @@ O repositório público pode ser baixado sem autenticação GitHub. O uso do Cla
 
 ## Instalar pelo ZIP
 
-Baixe o ZIP da versão `v1.5.0`.
+Baixe o ZIP da versão `v2.0.0`.
 
-[Baixar ee-trieme-1.5.0.zip](https://github.com/triemev4/ee-trieme/releases/download/v1.5.0/ee-trieme-1.5.0.zip)
+[Baixar ee-trieme-2.0.0.zip](https://github.com/triemev4/ee-trieme/releases/download/v2.0.0/ee-trieme-2.0.0.zip)
 
 Extraia o arquivo e adicione a pasta extraída como marketplace local:
 
 ```text
-claude plugin marketplace add "C:\caminho\para\ee-trieme-1.5.0" --scope user
+claude plugin marketplace add "C:\caminho\para\ee-trieme-2.0.0" --scope user
 claude plugin install ee-trieme@ee-trieme --scope user
 ```
 
@@ -62,9 +71,9 @@ claude plugin install ee-trieme@ee-trieme --scope user
 4. Depois da instalação, feche e reabra a sessão do Claude Code dentro da pasta `EE/` para carregar as instruções e permissões locais.
 5. Para abrir um projeto, execute `/ee-trieme:novo-cliente <Nome>` e confirme Pocket ou Normal. Use `/ee-trieme:estruturacao-estrategica <Nome>` para retomar o trabalho pela etapa registrada na ficha.
 
-A Normal tem cinco encontros. A Pocket trabalha mercado, oferta, LP conforme a matriz, acompanhamento e resumo executivo. A modalidade organiza o trabalho. O contrato define prazo, encontros e entregáveis em cada projeto.
+A Normal tem cinco encontros. A Pocket trabalha mercado, oferta, conferência da página que o cliente já tem (quando está na matriz), acompanhamento e resumo executivo. Landing page nova é feita pelo time criativo da agência, fora do plugin. A modalidade organiza o trabalho. O contrato define prazo, encontros e entregáveis em cada projeto.
 
-O instalador orienta a dependência Python do pacote e verifica a instalação. Recursos opcionais, como Stitch, Playwright e OCR, são configurados apenas quando o fluxo correspondente for usado.
+O instalador orienta a dependência Python do pacote e verifica a instalação. Recursos opcionais, como Playwright e OCR, são configurados apenas quando o fluxo correspondente for usado.
 
 ## O que contém
 

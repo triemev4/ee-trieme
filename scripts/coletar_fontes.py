@@ -34,14 +34,16 @@ import argparse, gzip, hashlib, io, json, re, ssl, time, zlib
 import urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from importlib import import_module
 from pathlib import Path
 from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-try:
-    sys.stdout.reconfigure(encoding="utf-8")
-except Exception:
-    pass
+for fluxo in (sys.stdout, sys.stderr):
+    try:
+        fluxo.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 MAX_BYTES = 30 * 1024 * 1024
@@ -380,10 +382,22 @@ ESCALA_TXT = {"mil": 10 ** 3, "k": 10 ** 3, "thousand": 10 ** 3, "milhao": 10 **
               "trillion": 10 ** 12, "trillions": 10 ** 12}
 _PCT = r"%|por[  ]cento|percent"
 # número com milhar (1.234,5 / 1,234.5 / 1 234) ou simples (1234,5 / 12.5), sem colar em outro número
-TOKEN = re.compile(r"(?<![\d.,])(\d{1,3}(?:[.,\u0020\u00a0\u2009\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)(?!\d|[.,]\d)")
+# Um hífen entre dígitos separa datas e intervalos. Fora deles o sinal pertence ao valor.
+_MOEDA = r"(?:R\$|US\$|€|\$)"
+_SINAL = rf"(?P<sinal>[-+−])(?:[ \u00a0]*{_MOEDA})?[ \u00a0]*"
+TOKEN = re.compile(rf"(?<!\d)(?:{_SINAL}|(?<![.,]))"
+                   r"(?P<n>\d{1,3}(?:[.,\u0020\u00a0\u2009\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)(?!\d|[.,]\d)", re.I)
 # TOKEN_ESPACO foi fundido no TOKEN: um grupo de milhar solto ("261" de "361 261") nunca vira número sozinho
 SUFIXO = re.compile(r"[  ]{0,2}(?:(?P<esc>" + _ESC + r")(?![" + LETRA + r"]))?[  ]{0,2}(?P<pct>(?:" + _PCT + r")(?![" + LETRA + r"]))?", re.I)
-TERMO_NUMERO = re.compile(r"^\s*(?:R\$|US\$|€|\$)?\s*[-+]?(?P<n>\d[\d.,\u0020\u00a0\u2009\u202f]*)\s*(?:(?P<esc>" + _ESC + r")(?![" + LETRA + r"]))?\s*(?P<pct>(?:" + _PCT + r"))?\s*$", re.I)
+TERMO_NUMERO = re.compile(rf"^\s*{_MOEDA}?\s*(?:{_SINAL})?"
+                          r"(?P<n>\d[\d.,\u0020\u00a0\u2009\u202f]*)\s*(?:(?P<esc>" + _ESC + r")(?![" + LETRA + r"]))?\s*(?P<pct>(?:" + _PCT + r"))?\s*$", re.I)
+OBSERVACAO_API = re.compile(r"valor brasileiro (?P<valor>[+−-]?[\d.,]+) \| unidade (?P<unidade>[^|\r\n]+)")
+
+
+def valor_api_com_unidade(observacao):
+    unidade = observacao["unidade"].strip()
+    sufixo = "%" if unidade.startswith("%") else " mil" if unidade.casefold() == "mil reais" else ""
+    return observacao["valor"] + sufixo
 
 
 def sem_acento(s):
@@ -421,23 +435,51 @@ def leituras(tok):
         return []
 
 
+def leituras_com_sinal(m):
+    valores = leituras(m['n'])
+    return [-v for v in valores] if m['sinal'] in ('-', '−') else valores
+
+
 def alvo_numerico(termo):
     """Termo numérico ("7,6 milhões", "12,5%", "R$ 54,50", "1,234.5") -> (valor, percentual) ou None."""
     m = TERMO_NUMERO.match(str(termo))
     if not m:
         return None
-    lei = leituras(m.group("n"))
+    lei = leituras_com_sinal(m)
     if not lei:
         return None
     mult = ESCALA_TXT[sem_acento(m.group("esc"))] if m.group("esc") else 1
     return lei[0] * mult, bool(m.group("pct"))
 
 
+def separar_unidade(valor, unidade):
+    """Separa um sufixo de unidade de um número e completa a unidade vazia."""
+    texto = str(valor).strip()
+    unidade = str(unidade or '').strip()
+    if alvo_numerico(texto) is not None:
+        return None
+    inicios = list(re.finditer(r'(?<![^\W\d_])[^\W\d_]|/', texto))
+    for inicio in reversed(inicios):
+        numero, sufixo = texto[:inicio.start()].rstrip(), texto[inicio.start():]
+        if alvo_numerico(numero) is None:
+            continue
+        moeda = re.match(r'R\$|US\$|€|\$', numero, re.I)
+        marca = moeda[0] if moeda else '%' if numero.endswith('%') else ''
+        completa = f'{marca} {sufixo}'.strip()
+        if unidade:
+            if sem_acento(unidade) in (sem_acento(sufixo), sem_acento(completa)):
+                return numero, unidade
+        elif (not re.search(r'\d', sufixo)
+              or re.fullmatch(r'(?:por|a cada)\s+\d+(?:[.,]\d+)?\s*[^\W\d_][^\d]*', sem_acento(sufixo))):
+            return numero, completa
+    return None
+
+
 def _ocorrencias_numero(texto, alvo, pct, ignora_escala=False):
     """Posições (início, fim) dos números do texto que valem `alvo`, em qualquer formato."""
     achados = []
     for m in TOKEN.finditer(texto):
-        lei = leituras(m.group(1))
+        lei = leituras_com_sinal(m)
         if not lei:
             continue
         suf = SUFIXO.match(texto, m.end(), min(len(texto), m.end() + 30))
@@ -480,7 +522,7 @@ def _trecho(texto, ini, fim, raio=150):
     return texto[lo:hi].strip()
 
 
-def procurar_termo(corpo, entrada):
+def procurar_termo(corpo, entrada, *, api=False):
     """Procura um número ou termo no texto coletado. `entrada`: {termo, id?, contexto?}. Devolve o registro
     que vai para o índice: achou, status, trecho literal, posição (caractere do texto; arquivo e linha vêm depois)."""
     termo = str(entrada.get("termo", "")).strip()
@@ -491,15 +533,29 @@ def procurar_termo(corpo, entrada):
         reg["id"] = str(entrada["id"])
     if contexto:
         reg["contexto"] = contexto
+    contexto_normalizado = [sem_acento(c) for c in contexto]
     alvo = alvo_numerico(termo)
-    if alvo:
+    if alvo and api:
+        reg["tipo"] = "numero"
+        posicoes = []
+        for m in OBSERVACAO_API.finditer(corpo):
+            if alvo not in (alvo_numerico(m["valor"]), alvo_numerico(valor_api_com_unidade(m))):
+                continue
+            if contexto_normalizado:
+                inicio = corpo.rfind("\n", 0, m.start()) + 1
+                fim = corpo.find("\n", m.end())
+                linha = sem_acento(corpo[inicio:] if fim == -1 else corpo[inicio:fim])
+                if not all(c in linha for c in contexto_normalizado):
+                    continue
+            posicoes.append(m.span("valor"))
+    elif alvo:
         reg["tipo"] = "numero"
         posicoes = _ocorrencias_numero(corpo, alvo[0], alvo[1])
     else:
         posicoes = _ocorrencias_texto(corpo, termo)
-    if contexto:
-        cs = [sem_acento(c) for c in contexto]
-        posicoes = [(a, b) for a, b in posicoes if all(c in sem_acento(corpo[max(0, a - 250):b + 250]) for c in cs)]
+    if contexto_normalizado and not (alvo and api):
+        posicoes = [(a, b) for a, b in posicoes
+                    if all(c in sem_acento(corpo[max(0, a - 250):b + 250]) for c in contexto_normalizado)]
     if not posicoes:
         reg["motivo"] = ("número não aparece no texto limpo da página" if alvo else "termo não aparece no texto limpo da página") + \
             (" com o contexto pedido" if contexto else "") + " (pode estar em imagem, gráfico ou montado por JavaScript)"
@@ -550,7 +606,7 @@ def aplicar_procurar(pasta, reg, entradas):
     corpo, mapa = ler_corpo(pasta, reg)
     saida = []
     for e in entradas:
-        r = procurar_termo(corpo, e)
+        r = procurar_termo(corpo, e, api=bool(reg.get("api")))
         if r["achou"]:
             r["arquivo"], r["linha"] = onde(corpo, mapa, r["posicao"])
         saida.append(r)
@@ -596,7 +652,21 @@ def mesma_url(a, b):
     return str(a).strip().split("#")[0].rstrip("/") == str(b).strip().split("#")[0].rstrip("/")
 
 
-def conferir_na_coleta(link, valor, ident, pasta):
+def termo_com_unidade(termo, valor, unidade, trecho):
+    if trecho and termo not in trecho:
+        return False
+    separado = separar_unidade(termo, unidade)
+    if separado and sem_acento(separado[0]) == sem_acento(valor):
+        return True
+    rotulo, pontuacao, numero = termo.rpartition(':')
+    if not trecho or not pontuacao or sem_acento(numero) != sem_acento(valor):
+        return False
+    sufixo = re.sub(r'^(?:r\$|us\$|€|\$|%)\s*', '', sem_acento(unidade))
+    sufixo = re.sub(r'^(?:por\s+|/\s*)', '', sufixo)
+    return bool(sufixo and re.search(rf'(?<!\w){re.escape(sufixo)}$', sem_acento(rotulo)))
+
+
+def conferir_na_coleta(link, valor, ident, pasta, *, unidade=None, trecho=None, exigir_unidade=False):
     """Para o calcular.py: o valor desta linha do pesquisador foi achado na página da coleta? Reabre o texto salvo
     e refaz a busca (não confia no que está gravado no índice). Devolve (ok, descrição ou motivo)."""
     pasta = Path(pasta)
@@ -611,16 +681,23 @@ def conferir_na_coleta(link, valor, ident, pasta):
         return False, f"a coleta de {link} falhou ({reg.get('motivo') or 'sem motivo'})"
     alvo = alvo_numerico(valor)
     candidatas = []
+    literais = []
     for b in reg.get("procurar") or []:
-        if not b.get("achou"):
-            continue
-        ba = alvo_numerico(b.get("termo", ""))
+        termo = str(b.get("termo", "")).strip()
+        ba = alvo_numerico(termo)
         if alvo is not None:
             mesmo = ba is not None and ba[0] == alvo[0] and (ba[1] == alvo[1] or not (ba[1] or alvo[1]))
+            if ba is None and unidade and not reg.get("api"):
+                trecho_do_indice = b.get('trecho')
+                if (termo_com_unidade(termo, valor, unidade, trecho)
+                        and (not trecho or not trecho_do_indice or trecho_do_indice in trecho)):
+                    literais.append(b)
         else:
-            mesmo = str(b.get("termo", "")).strip() == str(valor).strip()
-        if mesmo:
+            mesmo = termo == str(valor).strip()
+        if mesmo and b.get('achou'):
             candidatas.append(b)
+    if literais or exigir_unidade:
+        candidatas = [b for b in literais if b.get('achou')]
     if not candidatas:
         return False, f"o valor {valor!r} não foi procurado na página (rode o coletor com --procurar) ou não foi achado"
     try:
@@ -628,7 +705,12 @@ def conferir_na_coleta(link, valor, ident, pasta):
     except OSError as e:
         return False, f"texto coletado ilegível: {e}"
     for b in sorted(candidatas, key=lambda b: b.get("id") != ident):
-        r = procurar_termo(corpo, b)
+        busca = b
+        if b in literais:
+            ancora = b.get('trecho') or trecho
+            if ancora:
+                busca = {**b, 'termo': ancora}
+        r = procurar_termo(corpo, busca, api=bool(reg.get("api")))
         if r["achou"]:
             arq, linha = onde(corpo, mapa, r["posicao"])
             return True, f"{arq} linha {linha}"
@@ -667,6 +749,17 @@ def principal():
     ap.add_argument("--paralelo", type=int, default=4, help="downloads ao mesmo tempo (padrão 4)")
     ap.add_argument("--procurar", help="JSON {url: [termos]}: procura cada número ou termo no texto coletado e grava o trecho")
     a = ap.parse_args()
+
+    faltam = []
+    for modulo, pacote in (("bs4", "beautifulsoup4"), ("pypdf", "pypdf")):
+        try:
+            import_module(modulo)
+        except ImportError:
+            faltam.append(pacote)
+    if faltam:
+        print(f"ERRO: dependências indisponíveis: {', '.join(faltam)}. "
+              "Rode o comando como está escrito, sem -I e sem -s, ou use a skill instalar.", file=sys.stderr)
+        return 1
 
     procurar = {}
     if a.procurar:

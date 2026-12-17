@@ -6,7 +6,8 @@ Consultor: {{CONSULTOR}}, {{CARGO}}.
 Na EE Normal, o roteiro prevê 5 encontros de cerca de 1h30: Kickoff, Pesquisa de Mercado,
 Diagnóstico de Marketing, Diagnóstico Comercial e Planejamento Estratégico + Entregáveis.
 Cada encontro gera um HTML apresentado ao vivo e um DOCX de consulta. Na EE Pocket, o trabalho
-passa por mercado, oferta, LP conforme a matriz, acompanhamento e resumo executivo. As datas,
+passa por mercado, oferta, conferência da página existente conforme a matriz, acompanhamento e
+resumo executivo. As datas,
 os encontros e as peças seguem o contrato. As duas modalidades chegam ao encerramento ou ao
 Handoff quando o cliente contrata o Executar.
 
@@ -26,7 +27,7 @@ Handoff quando o cliente contrata o Executar.
 - Dizer "próximo passo da <Nome>": o guia-mãe lê a seção Status da ficha e decide.
 - Ao pedirem para começar uma EE nova, pergunte “Qual é a modalidade desta EE: Pocket ou Normal?” antes de orientar o cadastro. Se o pedido já indicar uma modalidade, confirme essa escolha. Use `/ee-trieme:novo-cliente <Nome>` após a resposta, depois `/ee-trieme:passagem-venda <Nome>`.
 - Antes de produzir, leia a modalidade na ficha e a base comum. Normal segue o esqueleto da semana. Pocket segue `/ee-trieme:ee-pocket`. Ficha legada permite consultar andamento; na primeira retomada produtiva, confirme e registre a modalidade preservando o histórico.
-- Para LP, confira a peça da matriz. `/ee-trieme:landing-page <Nome>` retoma a revisão no guia da modalidade. Stitch é usado quando a produção aprovada da página pedir.
+- Landing page: quem faz é o time criativo da agência. A EE não produz protótipo nem briefing; o time criativo parte dos decks da EE. Na matriz, registre só o status que ele informar.
 
 ## Regras que valem sempre (a regra completa mora no ponteiro)
 1. Fontes que divergem viram pergunta ao cliente e linha na ficha: nunca escolher um lado em
